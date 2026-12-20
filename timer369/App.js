@@ -33,9 +33,11 @@ export default function App() {
 function Main() {
   const system = useColorScheme();
   const pur = usePurchases();
-  const own = pur.own;
   const [loaded, setLoaded] = useState(false);
   const [data, setData] = useState({ timer: T.initialState(), sessions: [], settings: { ...DEFAULT_SETTINGS } });
+  // 購入の状態:RevenueCat の返事が来るまでは、前回の状態(proCache)を使う
+  const proNow = pur.known ? pur.own.pro : data.settings.proCache;
+  const own = useMemo(() => ({ pro: !!proNow }), [proNow]);
   const ref = useRef(data);
   const [now, setNow] = useState(Date.now());
   const [tab, setTab] = useState("timer");
@@ -130,8 +132,11 @@ function Main() {
     return () => sub.remove();
   }, [doTick, persist]);
 
-  // 購入の状態が変わったら(リズムが変わることがある)お知らせを入れ直す
+  // 購入の状態が変わったら(リズムが変わることがある)お知らせを入れ直す。RevenueCat の返事は次の起動のために覚えておく
   useEffect(() => { if (loaded) resync(ref.current); }, [own.pro]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (loaded && pur.known && ref.current.settings.proCache !== pur.own.pro) commit({ settings: { ...ref.current.settings, proCache: pur.own.pro } }, [], { notify: false });
+  }, [loaded, pur.known, pur.own.pro]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!toast) return;

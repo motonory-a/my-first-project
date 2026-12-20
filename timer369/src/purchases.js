@@ -21,6 +21,7 @@ export function usePurchases() {
   const [ready, setReady] = useState(false);
   const [pkg, setPkg] = useState(null);
   const [own, setOwn] = useState({ pro: false });
+  const [known, setKnown] = useState(false); // RevenueCat から購入の状態を受け取ったか
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const can = !!RC_KEY && Platform.OS !== "web";
@@ -35,6 +36,7 @@ export function usePurchases() {
         const all = o.current?.availablePackages || [];
         setPkg(all.find((p) => p.product?.identifier === PRODUCT.id) || null);
         setOwn(entitled(await P.getCustomerInfo()));
+        setKnown(true);
         setReady(true);
       } catch {}
     })();
@@ -45,7 +47,7 @@ export function usePurchases() {
     const P = load();
     if (!pkg || !P || busy) return;
     setBusy(true); setMsg("");
-    try { const r = await P.purchasePackage(pkg); setOwn(entitled(r?.customerInfo)); setMsg("proThanks"); }
+    try { const r = await P.purchasePackage(pkg); setOwn(entitled(r?.customerInfo)); setKnown(true); setMsg("proThanks"); }
     catch (e) { if (!e?.userCancelled) setMsg("proFailed"); }
     setBusy(false);
   }, [pkg, busy]);
@@ -53,11 +55,11 @@ export function usePurchases() {
   const restore = useCallback(async () => {
     const P = load(); if (!P || busy) return;
     setBusy(true); setMsg("");
-    try { const e = entitled(await P.restorePurchases()); setOwn(e); setMsg(e.pro ? "proRestored" : "proNothing"); }
+    try { const e = entitled(await P.restorePurchases()); setOwn(e); setKnown(true); setMsg(e.pro ? "proRestored" : "proNothing"); }
     catch { setMsg("proRestoreFailed"); }
     setBusy(false);
   }, [busy]);
 
   const price = (lang) => pkg?.product?.priceString || (lang === "ja" ? PRODUCT.priceJa : PRODUCT.priceUs);
-  return { can, ready: ready && !!pkg, own, busy, msg, buy, restore, price };
+  return { can, ready: ready && !!pkg, own, known, busy, msg, buy, restore, price };
 }

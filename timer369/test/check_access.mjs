@@ -35,7 +35,8 @@ const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
 const lowC = THEMES.flatMap((x) => ["dark", "light"].flatMap((m) => [["text", 4.5], ["sub", 4.5]].filter(([k, need]) => ratio(x[m][k], x[m].bg) < need).map(([k]) => `${x.id}.${m}.${k}`)));
 check("どのテーマでも、文字と背景のコントラストが十分(4.5 以上)", !lowC.length, lowC.join(" "));
 check("ボタンの濃い文字とアクセント色のコントラストが十分", THEMES.every((x) => ratio("#101318", x.accent) >= 4.5));
-check("画面は access.js の決まりで判断している(own.pro を直接見ない)", !/own\.pro\b(?!\]\))/.test(read("App.js").replace("[own.pro]", "")));
+const screens = read("App.js").slice(read("App.js").indexOf("// ---------- タイマー"));
+check("各画面は access.js の決まり(isPro・canExport など)で判断している(own.pro を直接見ない)", screens.length > 1000 && !/own\.pro/.test(screens) && /canExport\(own\)/.test(screens) && /canUseTheme\(own, x\.id\)/.test(screens));
 
 // --- 保存の形 ---
 check("保存の鍵は timer369:v1", STORAGE_KEY === "timer369:v1");
@@ -46,6 +47,9 @@ const broken = parseSaved("{not json");
 check("保存が壊れていても、初期の状態で起動できる", broken.timer.phase === "ready" && broken.sessions.length === 0 && broken.settings.mode === "dark");
 check("設定の変な値は初期値に戻す", JSON.stringify(sanitizeSettings({ lang: "fr", mode: 3, themeId: "x", notif: "yes", rhythm: { focusMin: -1 } })) === JSON.stringify({ ...DEFAULT_SETTINGS, rhythm: { ...DEFAULT_RHYTHM, focusMin: 5 } }));
 check("初期設定:お知らせはオン・許可はまだ聞いていない・ことばはスマホに合わせる", DEFAULT_SETTINGS.notif === true && DEFAULT_SETTINGS.askedNotif === false && DEFAULT_SETTINGS.lang === "auto");
+check("起動直後は前回の購入の状態を使い、RevenueCat の返事が来たらそちらを優先して覚え直す",
+  DEFAULT_SETTINGS.proCache === false && sanitizeSettings({ proCache: "true" }).proCache === false && sanitizeSettings({ proCache: true }).proCache === true
+  && /const proNow = pur\.known \? pur\.own\.pro : data\.settings\.proCache;/.test(read("App.js")) && /proCache: pur\.own\.pro/.test(read("App.js")) && /setKnown\(true\)/.test(pur));
 check("記録を全部消せる(確認してから)", /eraseConfirm/.test(read("App.js")) && /commit\(\{ sessions: \[\] \}/.test(read("App.js")) && /next\.sessions \?\? prev\.sessions/.test(read("App.js")));
 
 // --- 費用0円・オフラインの約束 ---
