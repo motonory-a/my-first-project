@@ -1,0 +1,63 @@
+// 有料の機能「369 プロ」(買い切り・RevenueCat)。形だけ用意してある。
+// 鍵(RevenueCat の公開キー appl_…)はまだ入れていない。空のあいだは「準備中」と出て、買う画面は動かない。
+// 鍵を入れる・商品を作るのは、App Store Connect と RevenueCat の設定が済んでから(総合担当が行う)。
+import { useEffect, useState, useCallback } from "react";
+import { Platform } from "react-native";
+import { PRODUCT, ENTITLEMENT } from "./access.js";
+
+export const RC_KEYS = { ios: "", android: "" };
+const RC_KEY = RC_KEYS[Platform.OS] || "";
+
+let Purchases = null;
+const load = () => {
+  if (Purchases || !RC_KEY || Platform.OS === "web") return Purchases;
+  try { Purchases = require("react-native-purchases").default; } catch { Purchases = null; }
+  return Purchases;
+};
+
+const entitled = (info) => ({ pro: !!info?.entitlements?.active?.[ENTITLEMENT] });
+
+export function usePurchases() {
+  const [ready, setReady] = useState(false);
+  const [pkg, setPkg] = useState(null);
+  const [own, setOwn] = useState({ pro: false });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const can = !!RC_KEY && Platform.OS !== "web";
+
+  useEffect(() => {
+    if (!can) return;
+    (async () => {
+      try {
+        const P = load(); if (!P) return;
+        P.configure({ apiKey: RC_KEY });
+        const o = await P.getOfferings();
+        const all = o.current?.availablePackages || [];
+        setPkg(all.find((p) => p.product?.identifier === PRODUCT.id) || null);
+        setOwn(entitled(await P.getCustomerInfo()));
+        setReady(true);
+      } catch {}
+    })();
+  }, [can]);
+
+  // 結果は文言の鍵(proThanks など)で返す。画面側で日本語・英語にする
+  const buy = useCallback(async () => {
+    const P = load();
+    if (!pkg || !P || busy) return;
+    setBusy(true); setMsg("");
+    try { const r = await P.purchasePackage(pkg); setOwn(entitled(r?.customerInfo)); setMsg("proThanks"); }
+    catch (e) { if (!e?.userCancelled) setMsg("proFailed"); }
+    setBusy(false);
+  }, [pkg, busy]);
+
+  const restore = useCallback(async () => {
+    const P = load(); if (!P || busy) return;
+    setBusy(true); setMsg("");
+    try { const e = entitled(await P.restorePurchases()); setOwn(e); setMsg(e.pro ? "proRestored" : "proNothing"); }
+    catch { setMsg("proRestoreFailed"); }
+    setBusy(false);
+  }, [busy]);
+
+  const price = (lang) => pkg?.product?.priceString || (lang === "ja" ? PRODUCT.priceJa : PRODUCT.priceUs);
+  return { can, ready: ready && !!pkg, own, busy, msg, buy, restore, price };
+}

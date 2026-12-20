@@ -1,0 +1,47 @@
+{
+  "expo": {
+    "name": "369集中タイマー",
+    "slug": "timer369",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#0E1220",
+    "platforms": [
+      "ios"
+    ],
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0E1220"
+    },
+    "ios": {
+      "bundleIdentifier": "jp.co.ryuride.timer369",
+      "supportsTablet": false,
+      "icon": "./assets/icon.png",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "369タイマー",
+        "CFBundleDevelopmentRegion": "ja",
+        "CFBundleLocalizations": [
+          "ja",
+          "en"
+        ]
+      }
+    },
+    "owner": "ryuride",
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#0E1220"
+        }
+      ]
+    ],
+    "locales": {
+      "ja": "./locales/ja.json",
+      "en": "./locales/en.json"
+    }
+  }
+}
