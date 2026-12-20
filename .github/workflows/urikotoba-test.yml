@@ -1,0 +1,31 @@
+# ウリコトバ(urikotoba/)の自動テスト。urikotoba/ に変更があったときだけ動く。
+# テストを走らせるだけで、何も書き込まない・公開しない。本物のAIは呼ばない(お金はかからない)。
+name: ウリコトバの自動テスト
+on:
+  push:
+    branches: [main]
+    paths: ['urikotoba/**', '.github/workflows/urikotoba-test.yml']
+  pull_request:
+    paths: ['urikotoba/**', '.github/workflows/urikotoba-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: urikotoba-test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: urikotoba/app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: urikotoba/app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
