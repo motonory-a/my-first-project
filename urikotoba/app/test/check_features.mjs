@@ -97,7 +97,9 @@ const CFG = (url) => [/config\.js$/, `export const API_URL=${JSON.stringify(url)
   check("Instagram は本文の下にハッシュタグ", kindText(R, "instagram") === "本文\n\n#a #b");
   check("POP は見出しと説明、LINE は本文、ネットショップは商品名と説明", kindText(R, "pop") === "見出し\n説明" && kindText(R, "line") === "配信" && kindText(R, "shop") === "商品名\n\n説明文");
   const R2 = setField(R, "instagram", "hashtags", "#x  #y ");
-  check("ハッシュタグを書きかえると並びに戻り、元の結果は変わらない", JSON.stringify(R2.instagram.hashtags) === '["#x","#y"]' && R.instagram.hashtags.length === 2);
+  check("ハッシュタグを書きかえると並びに戻り、元の結果は変わらない", JSON.stringify(R2.instagram.hashtags.filter(Boolean)) === '["#x","#y"]' && R.instagram.hashtags.length === 2);
+  check("打っている途中の空白は消えない(次のタグを打てる)", R2.instagram.hashtags.join(" ") === "#x #y ");
+  check("コピーする文には空のタグを入れない", kindText(R2, "instagram") === "本文\n\n#x #y");
 }
 
 // 5. 端末の印(サーバーの決まりに合う形)
