@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "ウリコトバ",
+    "slug": "urikotoba",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios"],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#E8762B"
+    },
+    "ios": {
+      "bundleIdentifier": "jp.co.ryuride.urikotoba",
+      "supportsTablet": false,
+      "icon": "./assets/icon.png",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "ウリコトバ",
+        "CFBundleDevelopmentRegion": "ja"
+      }
+    },
+    "owner": "ryuride",
+    "plugins": [
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ]
+    ]
+  }
+}

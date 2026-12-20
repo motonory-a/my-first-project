@@ -1,0 +1,49 @@
+# ウリコトバ(仮名)の中継サーバー(Cloudflare Workers)
+# 公開(npx wrangler deploy)・鍵の登録は、代表の許可のあとで総合担当が行う。このファイルには鍵を書かない。
+# 手順書:urikotoba/server/DEPLOY.md
+name = "urikotoba-api"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+# 住所は https://urikotoba-api.<アカウントの workers.dev 名>.workers.dev になる
+workers_dev = true
+
+# ログ(Workers Logs)は使わない。入力(商品の情報)はもともとログに出さないが、端末の印などの手がかりも残さないため。
+[observability]
+enabled = false
+
+# 回数の記録係(Durable Object)。無料プランでも使える SQLite 方式(omikuji-lens と同じ作り)。KV は使わない。
+# 入力は保存しない。ここに入るのは回数(数字)だけ。
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "Limiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limiter"]
+
+# 秘密の値はファイルに書かず、次のコマンドで登録する(総合担当が実行)
+#   npx wrangler secret put ANTHROPIC_API_KEY    (文を作るAIの鍵。必須)
+#   npx wrangler secret put REVENUECAT_SECRET    (月額・年額の確認。RevenueCat の秘密キー sk_...。無いあいだは全員「無料」扱い)
+# 鍵が無いあいだは、サーバーはAIを呼ばずに「準備中」を返す。
+
+[vars]
+# 文を作るモデル(一番安い Haiku 5.5)
+MODEL = "claude-haiku-5-5"
+# 1端末1日あたり(ちゃんと作れた回数):無料3回 / 月額・年額の会員50回
+FREE_PER_DAY = "3"
+PAID_PER_DAY = "50"
+# 1端末1日あたりのAIを呼んだ回数の上限(失敗も数える。費用の上限を守る)
+FREE_TRIES_PER_DAY = "6"
+PAID_TRIES_PER_DAY = "80"
+# 全体の安全弁(世界標準時の1日あたり)
+#   無料の人全体でAIを呼べるのは1日1,000回まで
+FREE_GLOBAL_PER_DAY = "1000"
+#   全員合わせてAIを呼べるのは1日3,000回まで
+AI_GLOBAL_PER_DAY = "3000"
+#   1日の費用の上限(ドル)。1回の費用の上限(約0.00176ドル)で割った回数と、AI_GLOBAL_PER_DAY の小さいほうで止まる
+#   3,000回 × 0.00176ドル = 約5.3ドル(1ドル=157円で約830円)が1日の最大。計算は DEPLOY.md の C
+DAILY_BUDGET_USD = "6"
+# 同じ所からの連続アクセスは1分にこの回数まで(文を作る / 残り回数の確認)
+RATE_PER_MIN = "6"
+STATUS_PER_MIN = "30"
+AI_TIMEOUT_MS = "30000"
