@@ -16,6 +16,7 @@ import { BUST, THUMB } from "./src/images.js";
 import { validBirth, todayCard, luckyDaysOf } from "./src/daily.js";
 import { askPermission, reschedule, cancelAll } from "./src/notify.js";
 import { usePurchases, MANAGE_URL } from "./src/purchases.js";
+import { canSeeDeep, canAddMatch, calendarLocked } from "./src/access.js";
 import {
   APP_NAME, COMPANY, COMPANY_URL, PRIVACY_URL, SHOP_URL, LINE_URL, TERMS_URL, DISCLAIMER, DISCLAIMER_SHORT,
   PRIVACY_SUMMARY, NOTIF_PERMISSION_NOTE, PASS_FEATURES, DEEP_FEATURES, SUBSCRIPTION_NOTE, FREE_MATCH_LIMIT, PRODUCTS,
@@ -270,9 +271,9 @@ function Result({ st, go }) {
   );
 }
 
-// ---------- 魂の設計図(有料:買い切り) サイトの deepHTML と同じ中身 ----------
+// ---------- 魂の設計図(有料:買い切り、または深掘りパス) サイトの deepHTML と同じ中身 ----------
 function Deep({ st, own, go }) {
-  if (!own.deep) return <Locked kind="deep" go={go} />;
+  if (!canSeeDeep(own)) return <Locked kind="deep" go={go} />;
   const [y, m, d] = st.birth.split("-").map(Number), now = new Date();
   const S1 = sanmei(st.birth, now), si = sunSign(m, d), J = planetAt(JUP, now), Sa = planetAt(SAT, now), M = maya(st.birth);
   const jh = (J.sign - si + 12) % 12, sh = (Sa.sign - si + 12) % 12;
@@ -332,7 +333,7 @@ function Match({ st, setSt, own, go }) {
   const [birth, setBirth] = useState(null);
   const [key, setKey] = useState(0);
   const friends = st.friends || [];
-  const canAdd = own.pass || friends.length < FREE_MATCH_LIMIT;
+  const canAdd = canAddMatch(own, friends.length);
   const add = () => {
     if (!birth) return;
     setSt({ ...st, friends: [...friends, { name: name.trim() || `登録${friends.length + 1}`, birth }] });
@@ -426,7 +427,7 @@ function Calendar({ st, own, go }) {
       <H>開運カレンダー</H>
       {months.map((m, i) => {
         const LD = luckyDaysOf(st.birth, m);
-        const locked = i > 0 && !own.pass;
+        const locked = calendarLocked(own, i);
         return (
           <Card key={i}>
             <Text style={s.b}>{m.getFullYear()}年{m.getMonth() + 1}月</Text>

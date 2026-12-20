@@ -1,5 +1,6 @@
 // アプリで新しく書いた文章(サイトから写した文章は engine.js にあり、そちらは書き換えない)。
 // 占いの言い切り表現は使わない。test/check_wording.mjs が禁止語を機械で探す。
+import { DAILY_HINTS_ADD } from "./daily_hints_add.js";
 
 export const APP_NAME = "魂の系統鑑定";
 export const COMPANY = "リュウライド株式会社";
@@ -33,7 +34,8 @@ export const GROUP_LEAD = {
 };
 
 // 日替わりのひとこと(「〜しやすい日」「〜かもしれません」のやわらかい言い方でそろえる)
-export const DAILY_HINTS = [
+// 新しく足すときは、ここではなく src/daily_hints_add.js に1行ずつ追記する(下で自動的に後ろへつながる)
+export const DAILY_HINTS_BASE = [
   "今日は、人の話を最後まで聞くと、いい流れに乗りやすい日です。",
   "朝いちばんに窓を開けて、深呼吸をひとつ。気持ちが切り替わるきっかけになるかもしれません。",
   "気になっていた連絡を一つ返すと、心が軽くなりやすい日です。",
@@ -77,6 +79,7 @@ export const DAILY_HINTS = [
   "姿勢を正して深呼吸。気持ちが落ち着きやすい日です。",
   "楽しみな予定を一つ決めておくと、毎日に張りが出やすくなりそうです。",
 ];
+export const DAILY_HINTS = [...DAILY_HINTS_BASE, ...DAILY_HINTS_ADD];
 
 export const LUCKY_TODAY = "今日はあなたのラッキーデー。大事な連絡や新しい一歩に向いている日といわれます。";
 export const LUCKY_EVE = (name) => `${name}のあなたへ。明日はあなたのラッキーデー。大事な連絡は明日がおすすめです。`;
@@ -90,8 +93,16 @@ export const PRODUCTS = {
 };
 // RevenueCat の「権利」の名前
 export const ENTITLEMENTS = { pass: "pass", deep: "deep" };
-export const PASS_FEATURES = ["相性を見る人数が無制限(無料は1人まで)", "開運カレンダーの来月以降(今月の分は無料)"];
-export const DEEP_FEATURES = ["魂の設計図(算命学・西洋占星術・マヤ暦のくわしい読み解き)をずっと読めます"];
+// 2026-12-20 代表の決定:深掘りパス(月額・年額)を持つ人は、魂の設計図も読める。買い切りだけの人は魂の設計図のみ。
+export const PASS_FEATURES = [
+  "魂の設計図(算命学・西洋占星術・マヤ暦のくわしい読み解き)も、パスの期間中は読めます",
+  "相性を見る人数が無制限(無料は1人まで)",
+  "開運カレンダーの来月以降(今月の分は無料)",
+];
+export const DEEP_FEATURES = [
+  "魂の設計図(算命学・西洋占星術・マヤ暦のくわしい読み解き)をずっと読めます",
+  "深掘りパス(月額・年額)をお持ちの方は、パスの期間中は買わなくても読めます",
+];
 export const SUBSCRIPTION_NOTE =
   "深掘りパスは自動更新の定期購入です。期間が終わる24時間前までに解約しない限り、自動で更新され、Apple ID に請求されます。解約は iPhone の「設定」→ 自分の名前 →「サブスクリプション」からできます。";
 
