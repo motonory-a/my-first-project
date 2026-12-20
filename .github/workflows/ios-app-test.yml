@@ -1,0 +1,31 @@
+# iPhone アプリ(ios-app/)の自動テスト。ios-app/ に変更があったときだけ動く。
+# テストを走らせるだけで、何も書き込まない・公開しない(サイトの公開 GitHub Pages には関係しない)。
+name: iPhoneアプリの自動テスト
+on:
+  push:
+    branches: [main]
+    paths: ['ios-app/**', '.github/workflows/ios-app-test.yml']
+  pull_request:
+    paths: ['ios-app/**', '.github/workflows/ios-app-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-app-test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ios-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: ios-app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm test

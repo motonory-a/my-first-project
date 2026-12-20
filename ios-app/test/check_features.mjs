@@ -6,7 +6,9 @@ import path from "path";
 import { createHash } from "crypto";
 import * as E from "../src/engine.js";
 import { dailyMessage, planNotifications, luckyDaysOf, isLuckyDay, validBirth, soulOfBirth, todayCard } from "../src/daily.js";
-import { PRODUCTS, ENTITLEMENTS, DISCLAIMER, PRIVACY_URL, FREE_MATCH_LIMIT } from "../src/texts.js";
+import { PRODUCTS, ENTITLEMENTS, DISCLAIMER, PRIVACY_URL, FREE_MATCH_LIMIT, PASS_FEATURES, DEEP_FEATURES, DAILY_HINTS, DAILY_HINTS_BASE } from "../src/texts.js";
+import { DAILY_HINTS_ADD } from "../src/daily_hints_add.js";
+import { canSeeDeep, canAddMatch, calendarLocked } from "../src/access.js";
 
 const ROOT = new URL("../", import.meta.url);
 const read = (f) => fs.readFileSync(new URL(f, ROOT), "utf8");
@@ -44,9 +46,21 @@ check("値段の表示が決定どおり(月480円・年3,800円・買い切り9
 check("RevenueCat の鍵は空のまま", /RC_KEYS = \{ ios: "", android: "" \}/.test(pur));
 check("鍵らしい文字列がどこにも入っていない", !/appl_[A-Za-z0-9]{10,}|goog_[A-Za-z0-9]{10,}|sk_[A-Za-z0-9]{10,}|-----BEGIN/.test(app + pur + texts + notify));
 check("鑑定結果(Result)は有料の確認なしで出る", !/function Result[\s\S]*?own\./.test(app.slice(app.indexOf("function Result"), app.indexOf("// ---------- 魂の設計図"))));
-check("魂の設計図は買い切り(deep)で開く", /if \(!own\.deep\) return <Locked kind="deep"/.test(app) && ENTITLEMENTS.deep === "deep");
-check(`相性は無料で${FREE_MATCH_LIMIT}人まで、それ以上は深掘りパス`, /own\.pass \|\| friends\.length < FREE_MATCH_LIMIT/.test(app) && FREE_MATCH_LIMIT === 1);
-check("開運カレンダーは今月だけ無料、来月以降は深掘りパス", /const locked = i > 0 && !own\.pass/.test(app));
+// 2026-12-20 代表の決定:深掘りパス(月額・年額)を持つ人は魂の設計図も見られる。買い切りだけの人は魂の設計図のみ
+const NONE = { pass: false, deep: false }, PASS = { pass: true, deep: false }, DEEP = { pass: false, deep: true }, BOTH = { pass: true, deep: true };
+check("画面は、見られるかどうかを src/access.js の決まりで判断している",
+  /if \(!canSeeDeep\(own\)\) return <Locked kind="deep"/.test(app) && /const canAdd = canAddMatch\(own, friends\.length\)/.test(app) && /const locked = calendarLocked\(own, i\)/.test(app)
+  && !/own\.(pass|deep)/.test(app.slice(app.indexOf("function Deep"), app.indexOf("// ---------- 5. 94の図鑑")))
+  && !/own\.(pass|deep)/.test(app.slice(app.indexOf("function Calendar"), app.indexOf("// ---------- 7. 石とブレスレット")).replace("{!own.pass ? <Btn", "")));
+check("魂の設計図:何も買っていない人は見られない", canSeeDeep(NONE) === false && canSeeDeep(undefined) === false && canSeeDeep({}) === false);
+check("魂の設計図:買い切り(980円)の人は見られる", canSeeDeep(DEEP) === true && ENTITLEMENTS.deep === "deep");
+check("魂の設計図:深掘りパス(月額・年額)の人も見られる", canSeeDeep(PASS) === true && canSeeDeep(BOTH) === true && ENTITLEMENTS.pass === "pass");
+check(`相性:無料と買い切りだけの人は${FREE_MATCH_LIMIT}人まで、深掘りパスの人は無制限`, FREE_MATCH_LIMIT === 1
+  && canAddMatch(NONE, 0) && !canAddMatch(NONE, 1) && canAddMatch(DEEP, 0) && !canAddMatch(DEEP, 1) && canAddMatch(PASS, 1) && canAddMatch(PASS, 50) && canAddMatch(BOTH, 50));
+check("開運カレンダー:今月は全員無料、来月以降は深掘りパスの人だけ(買い切りだけでは見られない)",
+  [NONE, DEEP, PASS, BOTH].every((o) => !calendarLocked(o, 0)) && calendarLocked(NONE, 1) && calendarLocked(DEEP, 5) && !calendarLocked(PASS, 1) && !calendarLocked(BOTH, 11));
+check("購入画面の説明が決定どおり(パスに魂の設計図が入る・買い切りの欄にパスなら読めると書く)",
+  PASS_FEATURES.some((x) => x.includes("魂の設計図")) && DEEP_FEATURES.some((x) => x.includes("深掘りパス") && x.includes("読めます")));
 check("購入の復元・定期購入の説明・利用規約がある", /pur\.restore/.test(app) && /SUBSCRIPTION_NOTE/.test(app) && /open\(TERMS_URL\)/.test(app));
 
 // --- 生年月日の入力 ---
@@ -66,6 +80,13 @@ for (let i = 0; i < 94; i++) {
 }
 check(`今日のひとことが、次の日と同じ文にならない(${total}日分)`, sameNext === 0);
 check("同じ日なら何度開いても同じ文", dailyMessage("1974-04-15", new Date(2026, 11, 20, 7)).text === dailyMessage("1974-04-15", new Date(2026, 11, 20, 23)).text);
+// 追加の置き場所(src/daily_hints_add.js)に足した文も、決まりを守っているか
+const hintLen = (x) => [...x].length;
+const badHint = DAILY_HINTS_ADD.filter((x) => typeof x !== "string" || hintLen(x) < 15 || hintLen(x) > 70 || !x.endsWith("。") || /[\n\r"{}]/.test(x));
+check(`追加のひとこと(${DAILY_HINTS_ADD.length}件)が 15〜70文字・「。」で終わる・改行や記号が入っていない`, badHint.length === 0, badHint.map((x) => `\n    「${x}」`).join(""));
+const dup = DAILY_HINTS.filter((x, i) => DAILY_HINTS.indexOf(x) !== i);
+check(`今日のひとこと 全${DAILY_HINTS.length}件(はじめからの${DAILY_HINTS_BASE.length}件+追加${DAILY_HINTS_ADD.length}件)に同じ文がない`, dup.length === 0, dup.join(" / "));
+check("追加したひとことは、アプリの今日のひとことに自動で入る", DAILY_HINTS.length === DAILY_HINTS_BASE.length + DAILY_HINTS_ADD.length && DAILY_HINTS_ADD.every((x) => DAILY_HINTS.includes(x)));
 check("今日のひとことに系統の名前が入る", dailyMessage("1974-04-15", new Date(2026, 11, 20)).text.includes(soulOfBirth("1974-04-15").name));
 
 // --- お知らせ ---
