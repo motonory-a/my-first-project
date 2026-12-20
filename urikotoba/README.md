@@ -50,3 +50,7 @@ GitHub Actions(`.github/workflows/urikotoba-test.yml`)でも、`urikotoba/` が�
 | 6 | EAS のプロジェクト番号(`npx eas init`)、中継サーバーの住所(`node scripts/set_api_url.mjs`) | 総合担当 |
 
 本番ビルド(`eas build --profile production`)は、上の 2・3・5・6 のどれかが仮のままだと `app/scripts/check_release.mjs` が止める。
+
+## 開発
+
+- 画面を作る・直すときは `app/DESIGN.md`(見た目の決まり)に従う。新しい色・文字の大きさ・角の丸みを使うときは、先に `app/DESIGN.md` に足す。
