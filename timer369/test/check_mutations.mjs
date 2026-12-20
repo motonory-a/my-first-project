@@ -1,0 +1,70 @@
+// わざと壊して、テストが本当に「不合格」を出すかを確かめる。 node test/check_mutations.mjs
+// アプリ一式を一時フォルダに写し、1か所だけ壊して、その場所を見張るテストを走らせる。不合格になれば合格。
+// (テストが何も見ていない「空振り」になっていないことの確認)
+import fs from "fs";
+import os from "os";
+import path from "path";
+import { spawnSync } from "child_process";
+
+const ROOT = new URL("../", import.meta.url).pathname;
+let ok = true;
+const check = (n, c, extra = "") => { console.log((c ? "OK  " : "NG  ") + n + extra); ok &&= !!c; };
+
+function copyApp() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "timer369-mut-"));
+  for (const f of fs.readdirSync(ROOT)) {
+    if (f === "node_modules") fs.symlinkSync(path.join(ROOT, f), path.join(dir, f));
+    else fs.cpSync(path.join(ROOT, f), path.join(dir, f), { recursive: true });
+  }
+  return dir;
+}
+const run = (dir, test, tz = "Asia/Tokyo") => spawnSync(process.execPath, ["--no-warnings", path.join(dir, "test", test)], { env: { ...process.env, TZ: tz }, encoding: "utf8" }).status;
+
+// [説明, ファイル, 元の文字列, 壊した文字列, 見張るテスト, 時間帯]
+const MUTANTS = [
+  ["集中の長さを25分に変える", "src/timer.js", "focusMin: 30,", "focusMin: 25,", "check_timer.mjs"],
+  ["時計が戻ったときの直しを消す", "src/timer.js", "if (!shift && dw < -JUMP_TOL) shift = dw;", "", "check_timer.mjs"],
+  ["経過時間(mono)を、スリープ明けでも信じてしまう", "src/timer.js", "dm >= 0 && dm <= MONO_MAX_GAP &&", "dm >= 0 &&", "check_timer.mjs"],
+  ["裏に回っている間に終わった集中を、戻った時刻で記録してしまう", "src/timer.js", "ev.push({ type: \"focus\", s: s.segStart, e: end, done: true });", "ev.push({ type: \"focus\", s: s.segStart, e: wall, done: true });", "check_timer.mjs"],
+  ["休憩のあと勝手に次の集中を始めてしまう", "src/timer.js", "s = { ...s, phase: \"ready\", status: \"idle\", endsAt: null, remaining: null, phaseLen: null, segStart: null };", "s = { ...s, phase: \"focus\", status: \"running\", endsAt: end + focusLenMs(r), phaseLen: focusLenMs(r), segStart: end };", "check_timer.mjs"],
+  ["一時停止しても止まらない", "src/timer.js", "if (st.status === \"paused\") return Math.max(0, st.remaining);", "if (st.status === \"paused\") return 0;", "check_timer.mjs"],
+  ["お知らせの前の予約を取り消さない", "src/notify_core.js", "try { await api.cancelScheduledNotificationAsync(id); } catch {}", "", "check_notify.mjs"],
+  ["長い休憩の予約時刻をまちがえる", "src/notify_core.js", "out.push({ id: IDS.breakEnd, at: st.endsAt + breakLenMs(r, round)", "out.push({ id: IDS.breakEnd, at: st.endsAt + breakLenMs(r, st.round)", "check_notify.mjs"],
+  ["お知らせがオフでも予約してしまう", "src/notify_core.js", "if (!enabled || !granted) return [];", "", "check_notify.mjs"],
+  ["状態が変わってもお知らせを入れ直さない", "App.js", "if (notify) resync(d);", "", "check_notify.mjs"],
+  ["記録を全部消しても消えない(前の記録で上書きされる)", "App.js", "const base = next.sessions ?? prev.sessions;", "const base = prev.sessions;", "check_access.mjs"],
+  ["日付の境目を24時間で計算する(夏時間の国でずれる)", "src/stats.js", "const next = addDays(startOfDay(a), 1);", "const next = startOfDay(a) + 864e5;", "check_stats.mjs", "America/Los_Angeles"],
+  ["今日まだやっていないと連続日数が0になる", "src/stats.js", "if (!has(d)) d = addDays(d, -1);", "", "check_stats.mjs"],
+  ["やり切った回数を始めた日に数える", "src/stats.js", "if (x.done) (m[dayKey(x.e)]", "if (x.done) (m[dayKey(x.s)]", "check_stats.mjs"],
+  ["今週を日曜はじまりにしてしまう", "src/stats.js", "const back = (new Date(today).getDay() - weekStart + 7) % 7;", "const back = new Date(today).getDay();", "check_stats.mjs"],
+  ["英語の文言を1つ消す", "src/i18n.js", "    skip: \"Skip\",\n", "", "check_texts.mjs"],
+  ["英語の差し込み {goal} を消す", "src/i18n.js", "roundOf: \"Today {n} / {goal}\",", "roundOf: \"Today {n}\",", "check_texts.mjs"],
+  ["合格を約束する言い方を入れる", "src/i18n.js", "cheerGoal: \"今日のゴール達成。ゆっくり休んでください。\",", "cheerGoal: \"必ず合格できます。\",", "check_texts.mjs"],
+  ["画面に日本語を直接書く", "App.js", "<Text style={s.sub}>{L(\"paused\")}</Text>", "<Text style={s.sub}>一時停止中</Text>", "check_texts.mjs"],
+  ["無料の人に自由なリズムを使わせてしまう", "src/access.js", "(isPro(own) ? clampRhythm(saved || DEFAULT_RHYTHM) : { ...DEFAULT_RHYTHM })", "clampRhythm(saved || DEFAULT_RHYTHM)", "check_access.mjs"],
+  ["RevenueCat の鍵を入れてしまう", "src/purchases.js", "RC_KEYS = { ios: \"\", android: \"\" }", "RC_KEYS = { ios: \"appl_ABCDEFGHIJKLMNOP\", android: \"\" }", "check_access.mjs"],
+  ["AI の部品を足してしまう", "package.json", "\"acorn\": \"^8.14.0\",", "\"acorn\": \"^8.14.0\",\n    \"openai\": \"^5.0.0\",", "check_access.mjs"],
+  ["外へ送る通信を入れてしまう", "src/stats.js", "export function totals(sessions) {", "export function totals(sessions) {\n  fetch(\"https://example.com\");", "check_access.mjs"],
+  ["問い合わせ先を個人のアドレスにする", "src/links.js", "\"info@ryuride.co.jp\"", "\"someone@gmail.com\"", "check_legal.mjs"],
+  ["bundleId を変える", "app.json", "\"jp.co.ryuride.timer369\"", "\"jp.co.ryuride.timer\"", "check_app_json.mjs"],
+  ["書き方の誤り(閉じかっこを消す)", "App.js", "const open = (u) => Linking.openURL(u).catch(() => {});", "const open = (u) => Linking.openURL(u).catch(() => {};", "check_syntax.mjs"],
+];
+
+// 壊す前のコピーでは、見張るテストが全部合格すること(壊したから落ちた、と言えるように)
+const base = copyApp();
+const tests = [...new Set(MUTANTS.map((m) => m[4] + "|" + (m[5] || "Asia/Tokyo")))];
+check(`壊す前のコピーでは、見張るテスト ${tests.length} 種類が全部合格`, tests.every((x) => { const [t, tz] = x.split("|"); return run(base, t, tz) === 0; }));
+fs.rmSync(base, { recursive: true, force: true });
+
+for (const [name, file, from, to, test, tz] of MUTANTS) {
+  const dir = copyApp();
+  const p = path.join(dir, file);
+  const src = fs.readFileSync(p, "utf8");
+  if (!src.includes(from)) { check(`壊す場所が見つかる:${name}`, false, `(${file} に「${from.slice(0, 40)}…」がない)`); fs.rmSync(dir, { recursive: true, force: true }); continue; }
+  fs.writeFileSync(p, src.replace(from, to));
+  const status = run(dir, test, tz);
+  check(`わざと壊すと不合格になる:${name}(${test})`, status !== 0);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+console.log(ok ? "\nすべて合格" : "\n不合格あり");
+process.exit(ok ? 0 : 1);
