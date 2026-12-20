@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "魂の系統鑑定",
+    "slug": "tamashii-keitou",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "platforms": ["ios"],
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1B1F4B"
+    },
+    "ios": {
+      "bundleIdentifier": "jp.co.ryuride.tamashii",
+      "supportsTablet": false,
+      "icon": "./assets/icon.png",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "魂の系統鑑定"
+      }
+    },
+    "owner": "ryuride",
+    "plugins": [
+      "expo-image",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#1B1F4B"
+        }
+      ]
+    ]
+  }
+}
