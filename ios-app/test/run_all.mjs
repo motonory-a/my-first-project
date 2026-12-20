@@ -8,6 +8,7 @@ const runs = [
   ["check_wording.mjs", "Asia/Tokyo"],
   ["check_app_json.mjs", "Asia/Tokyo"],
   ["check_syntax.mjs", "Asia/Tokyo"],
+  ["check_design.mjs", "Asia/Tokyo"],
   ...TZS.map((tz) => ["check_features.mjs", tz]),
 ];
 let ok = true; const fp = new Map(); const lines = [];
