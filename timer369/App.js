@@ -1,4 +1,4 @@
-// 369集中タイマー(仮名)— リュウライド株式会社
+// みろく自習室(英語名 Miroku Study Room)— リュウライド株式会社
 // AI・音声合成・サーバーは使わない。記録はこのスマホの中だけ。お知らせもスマホの中で予約する。
 // 計算の決まりは src/ にあり、test/ で確かめている。この画面のファイルには文言を直接書かない(src/i18n.js の鍵を使う)。
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
@@ -339,7 +339,7 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, s
       <View style={s.card}>
         <Text style={s.h2}>{L("proTitle")}</Text>
         <Text style={s.body}>{L("proPrice", { price: pur.price(lang) })}</Text>
-        {["proFeature1", "proFeature2", "proFeature3", "proFeature4"].map((k) => <Text key={k} style={s.body}>・{L(k)}</Text>)}
+        {["proFeature1", "proFeature2", "proFeature3"].map((k) => <Text key={k} style={s.body}>・{L(k)}</Text>)}
         {pro ? <Text style={s.body}>{L("proOwned")}</Text> : pur.ready ? <Btn s={s} primary label={L("proBuy")} onPress={pur.buy} disabled={pur.busy} /> : <Text style={s.small}>{L("proNotReady")}</Text>}
         {pur.can && <Pressable onPress={pur.restore}><Text style={s.link}>{L("proRestore")}</Text></Pressable>}
         {!!pur.msg && <Text style={s.small}>{L(pur.msg)}</Text>}

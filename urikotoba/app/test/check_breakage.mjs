@@ -12,6 +12,7 @@ const copy = () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "urikotoba-break-"));
   for (const d of ["legal", "server"]) fs.cpSync(path.join(BASE, d), path.join(dir, d), { recursive: true, filter: (s) => !s.includes("node_modules") });
   fs.cpSync(APP, path.join(dir, "app"), { recursive: true, filter: (s) => !s.includes("node_modules") });
+  fs.copyFileSync(path.join(BASE, "README.md"), path.join(dir, "README.md"));
   return dir;
 };
 const edit = (file, fn) => { const before = fs.readFileSync(file, "utf8"); const after = fn(before); if (after === before) throw new Error("壊せなかった(置き換える文が見つからない): " + file); fs.writeFileSync(file, after); };
@@ -34,7 +35,7 @@ const CASES = [
   // 各画面の文言
   ["文言:壊していない写しは合格する(基準)", "check_texts.mjs", () => {}, 0],
   ["文言:画面の文に「必ず」を入れると不合格", "check_texts.mjs", (d) => edit(A(d, "src/texts.js"), (s) => s.replace('tagline: "商品のことを書くだけで、', 'tagline: "必ず売れる。商品のことを書くだけで、')), 1],
-  ["文言:画面の文に「日本一」を入れると不合格", "check_texts.mjs", (d) => edit(A(d, "src/texts.js"), (s) => s.replace('appName: "ウリコトバ"', 'appName: "日本一のウリコトバ"')), 1],
+  ["文言:画面の文に「日本一」を入れると不合格", "check_texts.mjs", (d) => edit(A(d, "src/texts.js"), (s) => s.replace('appName: "ウレコトバ"', 'appName: "日本一のウレコトバ"')), 1],
   ["文言:自動更新の説明から「24時間前まで」を消すと不合格", "check_texts.mjs", (d) => edit(A(d, "src/texts.js"), (s) => s.replace("期間が終わる24時間前までに解約しないと", "解約しないと")), 1],
   ["文言:同意の文から「30日以内」を消すと不合格", "check_texts.mjs", (d) => edit(A(d, "src/texts.js"), (s) => s.replace("30日以内に自動で削除します", "削除します")), 1],
   ["文言:App.js に日本語を直接書くと不合格", "check_texts.mjs", (d) => edit(A(d, "App.js"), (s) => s.replace("<Text style={s.h1}>{T.resultTitle}</Text>", "<Text style={s.h1}>できた文</Text>")), 1],
@@ -49,8 +50,15 @@ const CASES = [
   ["法務:「保存しません」を消すと不合格", "check_legal.mjs", (d) => edit(L(d, "privacy.html"), (s) => s.replace("当社は入力した内容を保存しません。", "")), 1],
   ["法務:問い合わせ先を別の宛先にすると不合格", "check_legal.mjs", (d) => edit(L(d, "terms.html"), (s) => s.replace("mailto:info@ryuride.co.jp", "mailto:info@example.com")), 1],
   ["法務:出典で確かめていない「学習に使いません」を足すと不合格", "check_legal.mjs", (d) => edit(L(d, "privacy.html"), (s) => s.replace("<h2>お問い合わせ</h2>", "<p>AIの学習には使われません。</p><h2>お問い合わせ</h2>")), 1],
-  ["法務:特商法に電話番号を書くと不合格(個人の連絡先を載せない)", "check_legal.mjs", (d) => edit(L(d, "tokushoho.html"), (s) => s.replace("<td>【代表が記入】(または「請求があれば遅滞なく開示します」とする)</td></tr>\n<tr><th>メール", "<td>03-1234-5678</td></tr>\n<tr><th>メール")), 1],
+  ["法務:特商法に電話番号を書くと不合格(個人の連絡先を載せない)", "check_legal.mjs", (d) => edit(L(d, "tokushoho.html"), (s) => s.replace("<th>電話番号</th><td>請求があった場合には遅滞なく開示いたします</td>", "<th>電話番号</th><td>03-1234-5678</td>")), 1],
+  ["法務:特商法の運営責任者を消すと不合格", "check_legal.mjs", (d) => edit(L(d, "tokushoho.html"), (s) => s.replace("<td>穐本源法</td>", "<td></td>")), 1],
+  ["法務:特商法の所在地を「請求があれば開示」以外にすると不合格", "check_legal.mjs", (d) => edit(L(d, "tokushoho.html"), (s) => s.replace("<th>所在地</th><td>請求があった場合には遅滞なく開示いたします</td>", "<th>所在地</th><td>【代表が記入】</td>")), 1],
   ["法務:出典のリンクを消すと不合格", "check_legal.mjs", (d) => edit(L(d, "privacy.html"), (s) => s.replace('<a href="https://privacy.claude.com/en/articles/7996866">https://privacy.claude.com/en/articles/7996866</a>', "")), 1],
+  // アプリの名前
+  ["名前:壊していない写しは合格する(基準)", "check_names.mjs", () => {}, 0],
+  ["名前:利用規約に前の仮の名前を戻すと不合格", "check_names.mjs", (d) => edit(L(d, "terms.html"), (s) => s.replace("<h1>ウレコトバ 利用規約</h1>", "<h1>ウリ" + "コトバ 利用規約</h1>")), 1],
+  ["名前:サーバーの説明に前の仮の名前を戻すと不合格", "check_names.mjs", (d) => edit(S(d, "src/index.js"), (s) => s.replace("// ウレコトバの中継サーバー", "// ウリ" + "コトバの中継サーバー")), 1],
+  ["名前:画面のアプリ名を変えると不合格", "check_names.mjs", (d) => edit(A(d, "src/texts.js"), (s) => s.replace('appName: "ウレコトバ"', 'appName: "ウレコト"')), 1],
   // 大事な決まり(同意・保存・確認)
   ["決まり:壊していない写しは合格する(基準)", "check_features.mjs", () => {}, 0],
   ["決まり:同意なしで送るように変えると不合格", "check_features.mjs", (d) => edit(A(d, "src/api.js"), (s) => s.replace('if (!consent) return { ok: false, error: "no_consent" };', "")), 1],

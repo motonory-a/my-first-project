@@ -46,6 +46,9 @@ const MUTANTS = [
   ["AI の部品を足してしまう", "package.json", "\"acorn\": \"^8.14.0\",", "\"acorn\": \"^8.14.0\",\n    \"openai\": \"^5.0.0\",", "check_access.mjs"],
   ["外へ送る通信を入れてしまう", "src/stats.js", "export function totals(sessions) {", "export function totals(sessions) {\n  fetch(\"https://example.com\");", "check_access.mjs"],
   ["問い合わせ先を個人のアドレスにする", "src/links.js", "\"info@ryuride.co.jp\"", "\"someone@gmail.com\"", "check_legal.mjs"],
+  ["利用規約の名前を前の仮の名前に戻す", "legal/terms.html", "<h1>利用規約(みろく自習室)</h1>", "<h1>利用規約(369集中" + "タイマー)</h1>", "check_names.mjs"],
+  ["英語のアプリ名を前の仮の名前に戻す", "src/i18n.js", "appName: \"Miroku Study Room\",", "appName: \"369 Focus" + " Timer\",", "check_names.mjs"],
+  ["プロ版の説明に「広告なし」を戻す", "src/i18n.js", "proFeature3: \"記録を書き出せる(CSV)\",", "proFeature3: \"記録を書き出せる(CSV)・広告なし\",", "check_texts.mjs"],
   ["bundleId を変える", "app.json", "\"jp.co.ryuride.timer369\"", "\"jp.co.ryuride.timer\"", "check_app_json.mjs"],
   ["書き方の誤り(閉じかっこを消す)", "App.js", "const open = (u) => Linking.openURL(u).catch(() => {});", "const open = (u) => Linking.openURL(u).catch(() => {};", "check_syntax.mjs"],
 ];

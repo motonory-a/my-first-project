@@ -7,11 +7,11 @@ const app = JSON.parse(fs.readFileSync(new URL("app.json", ROOT), "utf8")).expo;
 let ok = true;
 const check = (n, c, extra = "") => { console.log((c ? "OK  " : "NG  ") + n + extra); ok &&= !!c; };
 
-check("アプリ名が「369集中タイマー」(仮名)", app.name === "369集中タイマー");
+check("アプリ名が「みろく自習室」(代表の決定 2026-12-20)", app.name === "みろく自習室");
 check("bundleIdentifier が jp.co.ryuride.timer369", app.ios?.bundleIdentifier === "jp.co.ryuride.timer369");
-check("ホーム画面の表示名が短い(日本語「369タイマー」・英語「369 Timer」)", app.ios?.infoPlist?.CFBundleDisplayName === "369タイマー"
-  && JSON.parse(fs.readFileSync(new URL(app.locales.ja, ROOT), "utf8")).CFBundleDisplayName === "369タイマー"
-  && JSON.parse(fs.readFileSync(new URL(app.locales.en, ROOT), "utf8")).CFBundleDisplayName === "369 Timer");
+check("ホーム画面の表示名(日本語「みろく自習室」・英語「Miroku Study Room」)", app.ios?.infoPlist?.CFBundleDisplayName === "みろく自習室"
+  && JSON.parse(fs.readFileSync(new URL(app.locales.ja, ROOT), "utf8")).CFBundleDisplayName === "みろく自習室"
+  && JSON.parse(fs.readFileSync(new URL(app.locales.en, ROOT), "utf8")).CFBundleDisplayName === "Miroku Study Room");
 check("日本語と英語の両方に対応と申告", JSON.stringify(app.ios?.infoPlist?.CFBundleLocalizations) === '["ja","en"]');
 check("暗い画面・明るい画面の両方に対応(userInterfaceStyle: automatic)", app.userInterfaceStyle === "automatic");
 check("暗号化の申告(ITSAppUsesNonExemptEncryption=false)がある", app.ios?.infoPlist?.ITSAppUsesNonExemptEncryption === false);

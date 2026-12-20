@@ -6,7 +6,7 @@ export const LANGS = ["ja", "en"];
 
 export const STRINGS = {
   ja: {
-    appName: "369集中タイマー",
+    appName: "みろく自習室",
     tabTimer: "タイマー",
     tabRecords: "記録",
     tabSettings: "設定",
@@ -104,7 +104,6 @@ export const STRINGS = {
     proFeature1: "テーマ色を選べる",
     proFeature2: "集中・休憩の長さと1日のゴールを自由に決められる",
     proFeature3: "記録を書き出せる(CSV)",
-    proFeature4: "広告なし(今後、無料版に広告を入れても表示されません)",
     proBuy: "購入する",
     proRestore: "購入を復元",
     proOwned: "ご購入ありがとうございます。すべての機能が使えます。",
@@ -135,7 +134,7 @@ export const STRINGS = {
   },
 
   en: {
-    appName: "369 Focus Timer",
+    appName: "Miroku Study Room",
     tabTimer: "Timer",
     tabRecords: "Records",
     tabSettings: "Settings",
@@ -233,7 +232,6 @@ export const STRINGS = {
     proFeature1: "Choose theme colors",
     proFeature2: "Set your own focus and break lengths and daily goal",
     proFeature3: "Export your records (CSV)",
-    proFeature4: "No ads (even if ads are added to the free version later)",
     proBuy: "Buy",
     proRestore: "Restore purchase",
     proOwned: "Thank you for your purchase. All features are unlocked.",

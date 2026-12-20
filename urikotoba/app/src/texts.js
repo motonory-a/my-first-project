@@ -20,7 +20,7 @@ export const FORM = [
 ];
 
 export const T = {
-  appName: "ウリコトバ",
+  appName: "ウレコトバ",
   tagline: "商品のことを書くだけで、販促の文ができあがります。",
   homeLead: "Instagram・POP・LINE・ネットショップの文を、1回で4種類まとめてつくります。",
   seasonNote: "「限定」や値引きのことは、ここに書いたときだけ文に入ります。",
@@ -58,7 +58,7 @@ export const T = {
   removeTitle: "この文を消しますか?",
   removeBody: "消した文は元に戻せません。",
   settings: "設定",
-  planTitle: "ウリコトバ会員",
+  planTitle: "ウレコトバ会員",
   planBody: "1日{paid}回まで文をつくれます(無料は1日{free}回)。",
   buyMonthly: "月額 {price} ではじめる",
   buyYearly: "年額 {price} ではじめる",
