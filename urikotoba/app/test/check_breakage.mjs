@@ -72,6 +72,8 @@ const CASES = [
   ["app.json:bundleIdentifier を変えると不合格", "check_app_json.mjs", (d) => edit(A(d, "app.json"), (s) => s.replace("jp.co.ryuride.urikotoba", "com.example.x")), 1],
   ["app.json:アイコンの指定を消すと不合格", "check_app_json.mjs", (d) => edit(A(d, "app.json"), (s) => s.replace(/    "icon": "\.\/assets\/icon\.png",\n/, "")), 1],
   ["構文:App.js の書き方を壊すと不合格", "check_syntax.mjs", (d) => edit(A(d, "App.js"), (s) => s.replace("export default function App() {", "export default function App() {{")), 1],
+  ["見た目:壊していない写しは合格する(基準)", "check_design.mjs", () => {}, 0],
+  ["見た目:DESIGN.md に無い色を画面に足すと不合格", "check_design.mjs", (d) => edit(A(d, "App.js"), (s) => s.replace('ng: "#C0392B"', 'ng: "#C0392C"')), 1],
 ];
 for (const [name, script, breakIt, want] of CASES) {
   const dir = copy();
