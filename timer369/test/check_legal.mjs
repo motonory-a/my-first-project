@@ -7,7 +7,7 @@ const read = (f) => fs.readFileSync(new URL("../" + f, import.meta.url), "utf8")
 const priv = read("legal/privacy.html"), terms = read("legal/terms.html"), app = read("App.js");
 
 check("問い合わせ先は info@ryuride.co.jp", CONTACT_EMAIL === "info@ryuride.co.jp" && CONTACT_URL.startsWith("mailto:info@ryuride.co.jp") && priv.includes("mailto:info@ryuride.co.jp") && terms.includes("mailto:info@ryuride.co.jp"));
-check("個人のメールアドレス・電話番号・住所を載せていない", !/gmail\.com|akimoto@|090-|〒/.test(priv + terms + app + read("src/links.js")));
+check("個人のメールアドレス・電話番号・住所を載せていない", !/@gmail\.com|@yahoo\.|@icloud\.com|0[789]0-?\d{4}-?\d{4}|〒/.test(priv + terms + app + read("src/links.js")));
 check("ページの場所(GitHub Pages)が、このフォルダの legal/ と一致", LEGAL_BASE === "https://motonory-a.github.io/my-first-project/timer369/legal/" && PRIVACY_URL.endsWith("/privacy.html") && TERMS_URL.endsWith("/terms.html"));
 check("設定画面からプライバシーポリシー・利用規約・問い合わせを開ける", /open\(PRIVACY_URL\)/.test(app) && /open\(TERMS_URL\)/.test(app) && /open\(CONTACT_URL\)/.test(app));
 for (const [name, h] of [["プライバシーポリシー", priv], ["利用規約", terms]]) {
