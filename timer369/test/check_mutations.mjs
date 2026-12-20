@@ -50,6 +50,7 @@ const MUTANTS = [
   ["英語のアプリ名を前の仮の名前に戻す", "src/i18n.js", "appName: \"Miroku Study Room\",", "appName: \"369 Focus" + " Timer\",", "check_names.mjs"],
   ["プロ版の説明に「広告なし」を戻す", "src/i18n.js", "proFeature3: \"記録を書き出せる(CSV)\",", "proFeature3: \"記録を書き出せる(CSV)・広告なし\",", "check_texts.mjs"],
   ["bundleId を変える", "app.json", "\"jp.co.ryuride.timer369\"", "\"jp.co.ryuride.timer\"", "check_app_json.mjs"],
+  ["DESIGN.md に無い色を画面に足す", "App.js", "danger: { color: \"#D98080\",", "danger: { color: \"#D98081\",", "check_design.mjs"],
   ["書き方の誤り(閉じかっこを消す)", "App.js", "const open = (u) => Linking.openURL(u).catch(() => {});", "const open = (u) => Linking.openURL(u).catch(() => {};", "check_syntax.mjs"],
 ];
 
