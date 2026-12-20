@@ -71,7 +71,8 @@ check("ことば選び:日本の端末は日本語、それ以外は英語、手
 check("残り時間の表示 mm:ss(端数は切り上げ。0未満にしない。60分以上は h:mm:ss)",
   fmtClock(30 * 60000) === "30:00" && fmtClock(1) === "00:01" && fmtClock(59001) === "01:00" && fmtClock(-5) === "00:00" && fmtClock(90 * 60000) === "1:30:00");
 check("時間の表示:75分 →「1時間15分」/「1 h 15 min」、45分 →「45分」", fmtDuration("ja", 75) === "1時間15分" && fmtDuration("en", 75) === "1 h 15 min" && fmtDuration("ja", 45) === "45分");
-check("アプリ名(仮)が日英で決まっている", ja.appName === "369集中タイマー" && en.appName === "369 Focus Timer");
+check("アプリ名が日英で決まっている(みろく自習室 / Miroku Study Room)", ja.appName === "みろく自習室" && en.appName === "Miroku Study Room");
+check("プロ版の説明に「広告なし」がない(無料版にも広告がないため)", !LANGS.some((l) => Object.entries(STRINGS[l]).some(([k, v]) => k.startsWith("pro") && /広告|\bads?\b|ad-free/i.test(v))));
 
 console.log(ok ? "\nすべて合格" : "\n不合格あり");
 process.exit(ok ? 0 : 1);

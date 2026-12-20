@@ -1,4 +1,4 @@
-# ウリコトバ(仮名)の中継サーバー(Cloudflare Workers)
+# ウレコトバの中継サーバー(Cloudflare Workers)
 # 公開(npx wrangler deploy)・鍵の登録は、代表の許可のあとで総合担当が行う。このファイルには鍵を書かない。
 # 手順書:urikotoba/server/DEPLOY.md
 name = "urikotoba-api"

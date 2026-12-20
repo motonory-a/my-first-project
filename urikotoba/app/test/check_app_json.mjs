@@ -6,8 +6,8 @@ import { p, checker } from "./_root.mjs";
 const { check, done } = checker();
 const app = JSON.parse(fs.readFileSync(p("app.json"), "utf8")).expo;
 
-check("アプリ名が「ウリコトバ」", app.name === "ウリコトバ");
-check("ホーム画面の表示名も「ウリコトバ」", app.ios?.infoPlist?.CFBundleDisplayName === "ウリコトバ");
+check("アプリ名が「ウレコトバ」", app.name === "ウレコトバ");
+check("ホーム画面の表示名も「ウレコトバ」", app.ios?.infoPlist?.CFBundleDisplayName === "ウレコトバ");
 check("bundleIdentifier が jp.co.ryuride.urikotoba", app.ios?.bundleIdentifier === "jp.co.ryuride.urikotoba");
 check("iPhone 向け(platforms が ios だけ)", JSON.stringify(app.platforms) === '["ios"]');
 check("暗号化の申告(ITSAppUsesNonExemptEncryption=false)がある", app.ios?.infoPlist?.ITSAppUsesNonExemptEncryption === false);

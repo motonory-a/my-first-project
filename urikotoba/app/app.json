@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ウリコトバ",
+    "name": "ウレコトバ",
     "slug": "urikotoba",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -18,7 +18,7 @@
       "icon": "./assets/icon.png",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "CFBundleDisplayName": "ウリコトバ",
+        "CFBundleDisplayName": "ウレコトバ",
         "CFBundleDevelopmentRegion": "ja"
       }
     },

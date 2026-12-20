@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "369集中タイマー",
+    "name": "みろく自習室",
     "slug": "timer369",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -21,7 +21,7 @@
       "icon": "./assets/icon.png",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "CFBundleDisplayName": "369タイマー",
+        "CFBundleDisplayName": "みろく自習室",
         "CFBundleDevelopmentRegion": "ja",
         "CFBundleLocalizations": [
           "ja",
