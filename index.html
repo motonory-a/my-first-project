@@ -647,6 +647,11 @@ html,body{overflow-x:clip}
 .akkibox{margin-top:12px;padding:12px 14px;border-radius:14px;background:linear-gradient(160deg,#FFF8EC,#FDEFF3);border:1px solid #F0D9C2}
 .akkibox p{margin:6px 0 0;font-family:var(--f-display);font-size:15px;line-height:1.75}
 .dly b{vertical-align:1px}
+.gcard{padding:18px;border:1.5px solid #E3B76A;border-radius:20px;background:#FFFBF3;display:flex;flex-direction:column;gap:12px}
+.gcard h3{margin:0;font-size:20px;line-height:1.5}.gcard h3 b{display:block;font-size:26px;color:#A2645A}
+.gbody{display:flex;gap:14px;align-items:center}.gbody canvas{width:124px!important;height:124px!important;flex:none;border-radius:16px;background:#fff}
+.gbody p{margin:0;font-size:16px;line-height:1.7}.gbody p b{display:block}
+.gcard .btn{margin:0;font-size:18px}.gnote{margin:0;text-align:center;font-size:15px}.abouth{margin:10px 0 0}
 .gstone{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px 12px;border:1px dashed #E3B76A;border-radius:14px;background:#FFFBF3}
 .gstone canvas{width:56px;height:56px;flex:none;border-radius:50%}
 .gstone small{display:block;font-size:11.5px;color:#8A5A2B;font-weight:700}.gstone b{font-size:16px}.gstone p{margin:2px 0 0}
@@ -1652,9 +1657,7 @@ const MALE_TEXT=[["キラキラのジュエリー・リップ","上質なアク�
 const gtext=h=>S.gender==="m"?MALE_TEXT.reduce((a,[f,t])=>a.split(f).join(t),h):h;
 function fortuneHTML(F){return gtext(fortuneHTML0(F))}
 function fortuneHTML0(F){
-  const Y=YEAR_READ[F.yearPal.k], L=STAR_LUCKY[F.hon], LD=luckyDays(F), SO=F.soul;
-  const colorChips=F.colors.map(c=>{const x=COLORS.find(z=>z[0]===c);return `<span class="lc"><span class="sw" style="background:${x[2]}"></span>${x[1]}</span>`}).join("");
-  const col=EL_COLOR[SO.el], M=matchTrio(SO);
+  const SO=F.soul, col=EL_COLOR[SO.el];
   return `<section class="soul" style="--sc:${col}">
       <div class="latin">Your Soul</div><h2>あなたの魂の系統は？</h2>
       <div class="soulcard${SOUL_BUST[SO.name]?" hasbust":""}">
@@ -1663,26 +1666,35 @@ function fortuneHTML0(F){
         <div class="sn">${SO.name}</div><div class="se">${SO.en}</div><p class="st">${SO.trait}</p>
         ${SO.akki?`<p class="akkimark">アッキーの「ニギハヤヒと俺日記」に登場</p>`:""}
       </div>
+      <div class="gcard" id="gcard"><h3>あなたの守護石<b>${STONES[SO.stone].name}</b></h3>
+        <div class="gbody"><canvas id="gcv" role="img" aria-label="開運重視デザインの完成イメージ"></canvas><p><b>開運重視デザイン</b>守護石が入ったデザイン例です。</p></div>
+        <button class="btn rose cta" id="toGuard" type="button">LINEで守護石を相談する</button>
+        <p class="gnote">相談無料・お値段は相談してから</p></div>
+      <h3 class="abouth">あなたの魂について</h3>
       <dl class="sdl"><dt>分類</dt><dd>${SO.sub}</dd><dt>出身・伝承</dt><dd>${SO.origin}</dd><dt>立場</dt><dd>${SO.stance}(${STANCE_NOTE[SO.stance]})</dd></dl>
       <p>${SO.text}</p>
       <p class="small"><b>地球での使命：</b>${SO.mission}</p>
-      <p class="small"><b>守護石：</b>${STONES[SO.stone].name}(「開運重視」デザインに入っています)</p>
-      ${zukanHTML(SO)}
       ${FRIEND?friendHTML(SO):""}
+    </section>`;
+}
+function moreHTML(F){return gtext(moreHTML0(F))}
+function moreHTML0(F){
+  const SO=F.soul, M=matchTrio(SO);
+  return `<section class="soul" style="--sc:${EL_COLOR[SO.el]}">
+    ${soulExtrasHTML(SO)}
+      ${zukanHTML(SO)}
       <div class="stack" style="gap:8px"><h3>あなたと縁のある魂</h3>
         <p class="small muted">あなたのまわりにも、こんな魂の人がいるかもしれません。思い当たる人はいますか？</p>
         <div class="matches">${M.map(x=>`<div class="mt" style="--sc:${EL_COLOR[x.b.el]}"><span class="mkind k-${x.kind}">${{best:"相性ぴったり",good:"心地よい仲間",spark:"刺激をくれる相手"}[x.kind]}</span><div class="mth">${soulImg(x.b,"sm")}<div class="mtn"><small>${x.b.g}</small><b>${x.b.name}</b></div><span>相性 ${x.s}%</span></div><p><em>こんな人：</em>${x.b.text.split("。").slice(1).join("。")}</p><small class="mtag">${x.b.stance}・守護石は${STONES[x.b.stone].name}</small></div>`).join("")}</div>
         <div class="sharebox"><b>友だちと魂の系統をくらべよう</b><p class="small">あなたの結果をLINEで送ると、受け取った人が鑑定したときに、あなたとの相性が表示されます。生年月日は送られません。</p>
           <a class="btn line" data-track="share_friend" href="${shareSoulURL(SO)}" target="_blank" rel="noopener">LINEで友だちに送る</a><a class="btn xpost" data-track="share_x" href="${shareXURL(SO)}" target="_blank" rel="noopener">𝕏 でシェアする</a></div></div>
-    ${soulExtrasHTML(SO)}
     </section>
     <section class="fortune">
     <div class="stack" style="gap:2px"><div class="latin">Your Star</div><h2>今年と来年の運勢</h2>
       <p class="small muted">${F.honName}・ライフパス${F.lp}(${F.lpInfo[0]})</p></div>
     ${(()=>{const F2=nextYearFortune(F); return `<div class="yrtabs" role="tablist">${[F,F2].map((x,i)=>`<button type="button" role="tab" data-yr="${i}" aria-selected="${i===0}">${i?"来年":"今年"}<b>${x.kigakuYear}年</b></button>`).join("")}</div>
     <div class="yrpanel" data-yp="0">${yearPanelHTML(F,true)}</div><div class="yrpanel" data-yp="1" hidden>${yearPanelHTML(F2,false)}</div>`})()}
-    </section>
-    ${deepHTML(F)}`;
+    </section>`;
 }
 /* ---------- 詳しい鑑定(算命学・西洋占星術・マヤ暦) ---------- */
 const KAN=["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"], SHI=["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"];
@@ -1928,13 +1940,6 @@ function resultHTML(){
       <p class="small muted">気になるデザインをタップしてください</p></div>
       <div class="tabs" role="tablist">${designs.map((x,i)=>`<button class="tab" role="tab" type="button" data-t="${i}" aria-selected="${i===S.sel}"><canvas data-th="${i}" aria-hidden="true"></canvas>${x.mode.name}<small>DESIGN ${i+1}</small></button>`).join("")}</div>
       <div class="stack" id="detail">${detailHTML(D)}</div></section>
-    <section class="works" id="works" hidden></section>
-    <section class="perk" id="perk">
-      <div class="perkhead"><span class="perkbadge">LINE登録特典</span></div>
-      <p class="perkmain">1万円以上ご注文で<br><b>3,000<small>円引き！</small></b></p>
-      <p class="perksub">アッキーの公式LINEに友だち登録した方限定。<br>ご注文の相談のときに「LINE特典を使います」とお伝えください。</p>
-      <a class="btn line" data-track="line_add_perk" href="${LINE_ADD}" target="_blank" rel="noopener">LINE登録で特典を受け取る</a>
-    </section>
     <section class="ctacard" id="ctacard">
       <div class="ctthumb"><canvas id="ctcv" aria-hidden="true"></canvas></div>
       <p class="cteye">世界にひとつの、あなたのブレスレット</p>
@@ -1960,6 +1965,15 @@ function resultHTML(){
       <button class="btn rose cta shine coral" id="toOrder" type="button"><span class="lbl"><span id="ctname">${D.mode.name}</span>デザインを<br>アッキーに相談する</span><span class="arr">›</span></button>
       <p class="ctnote">ワンタップで送信。気軽にどうぞ！</p>
     </section>
+    ${deepHTML(F)}
+    <section class="perk" id="perk">
+      <div class="perkhead"><span class="perkbadge">LINE登録特典</span></div>
+      <p class="perkmain">1万円以上ご注文で<br><b>3,000<small>円引き！</small></b></p>
+      <p class="perksub">アッキーの公式LINEに友だち登録した方限定。<br>ご注文の相談のときに「LINE特典を使います」とお伝えください。</p>
+      <a class="btn line" data-track="line_add_perk" href="${LINE_ADD}" target="_blank" rel="noopener">LINE登録で特典を受け取る</a>
+    </section>
+    ${moreHTML(F)}
+    <section class="works" id="works" hidden></section>
     <div class="ctabar hide" id="ctabar2" aria-hidden="true"><button class="btn rose cta shine coral" id="ctago2" type="button" tabindex="-1">このデザインで相談する（無料）<span class="arr">›</span></button></div>
     <a class="xban" href="https://motonory-a.github.io/japan-power-spots/?utm_source=bracelet&utm_medium=banner&utm_content=result" target="_blank" rel="noopener" data-track="ps_banner"><picture><source type="image/webp" srcset="banners/powerspot-banner-800.webp 800w, banners/powerspot-banner-1200.webp 1200w" sizes="(max-width:720px) 100vw, 640px"><img src="banners/powerspot-banner-1200.jpg" srcset="banners/powerspot-banner-800.jpg 800w, banners/powerspot-banner-1200.jpg 1200w" sizes="(max-width:720px) 100vw, 640px" width="1200" height="600" loading="lazy" decoding="async" alt="開運パワースポット巡り　次のお休み、どこに行こうか?　あなたに合う聖地を探す"></picture></a>
     <a class="xban" href="https://motonory-a.github.io/kippoui-hikkoshi/?utm_source=bracelet&utm_medium=banner&utm_content=result" target="_blank" rel="noopener" data-track="kh_banner"><picture><source type="image/webp" srcset="banners/kippoui-banner-800.webp 800w, banners/kippoui-banner-1200.webp 1200w" sizes="(max-width:720px) 100vw, 640px"><img src="banners/kippoui-banner-1200.jpg" srcset="banners/kippoui-banner-800.jpg 800w, banners/kippoui-banner-1200.jpg 1200w" sizes="(max-width:720px) 100vw, 640px" width="1200" height="600" loading="lazy" decoding="async" alt="開運！吉方位　引越しナビ　いつ、どの方位へ動くか。引越しの吉方位を調べる"></picture></a>
@@ -2105,7 +2119,9 @@ function bind(cur){
   if(cur.k==="order") bindOrder();
 }
 function bindResult(){
-  const R=S.result;
+  const R=S.result, gi=Math.max(0,R.designs.findIndex(x=>x.mode.key==="luck"));
+  if($("gcv")) drawBracelet($("gcv"),R.designs[gi].d,1);
+  if($("toGuard")) $("toGuard").onclick=()=>{S.sel=gi; track("guard_consult",{soul:R.F.soul.name}); go(1)};
   R.designs.forEach((x,i)=>{const c=app.querySelector(`canvas[data-th="${i}"]`); drawBracelet(c,x.d,1)});
   app.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{S.sel=+t.dataset.t; app.querySelectorAll(".tab").forEach(z=>z.setAttribute("aria-selected",z===t)); $("detail").innerHTML=detailHTML(R.designs[S.sel]); bindDetail()});
   bindDetail();
