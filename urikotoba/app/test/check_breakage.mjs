@@ -101,7 +101,7 @@ const IX = (d) => S(d, "src/index.js");
 const SERVER = [
   ["サーバー:壊していない写しは合格する(基準)", () => {}, 0],
   ["サーバー:鍵が無いときの安全な止まり方を外すと不合格", (d) => edit(IX(d), (s) => s.replace('if (!env.ANTHROPIC_API_KEY || !env.LIMITER) return json({ error: "not_ready" }, 503);', "")), 1],
-  ["サーバー:入力を回数の記録係に渡すように変えると不合格", (d) => edit(IX(d), (s) => s.replace('const g = await gate(env, "begin", { deviceId, paid, requestId, who: await who(request) });', 'const g = await gate(env, "begin", { deviceId, paid, requestId, who: await who(request), input });')), 1],
+  ["サーバー:入力を回数の記録係に渡すように変えると不合格", (d) => edit(IX(d), (s) => s.replace('const g = await gate(env, "begin", { id, paid, requestId, who: await who(request) });', 'const g = await gate(env, "begin", { id, paid, requestId, who: await who(request), input });')), 1],
   ["サーバー:入力をログに出すと不合格", (d) => edit(IX(d), (s) => s.replace("const { deviceId, tone, input } = body;", "const { deviceId, tone, input } = body; console.log(input);")), 1],
   ["サーバー:無料の1日3回の上限を外すと不合格", (d) => edit(IX(d), (s) => s.replace("if (!again && st.left <= 0)", "if (false)")), 1],
   ["サーバー:全員合わせた1日の上限を外すと不合格", (d) => edit(IX(d), (s) => s.replace("if (c.gAll >= L.AI_GLOBAL_EFFECTIVE)", "if (false)")), 1],
@@ -109,6 +109,9 @@ const SERVER = [
   ["サーバー:失敗した回を「AIを呼んだ回数」に数えないと不合格", (d) => edit(IX(d), (s) => s.replace("[kTry]: String(c.tries + 1), ", "")), 1],
   ["サーバー:送り直しを二重に数えると不合格", (d) => edit(IX(d), (s) => s.replace("(again ? 0 : 1)", "1")), 1],
   ["サーバー:同じ依頼を同時に2つ受けると不合格", (d) => edit(IX(d), (s) => s.replace("this.busy.set(b, now + BUSY_MS);", "")), 1],
+  ["サーバー:会員を端末ごとに数えると不合格", (d) => edit(IX(d), (s) => s.replace("const id = paid ? member.owner : deviceId;", "const id = deviceId;")), 1],
+  ["サーバー:送り直しの失敗で回数を戻すと不合格", (d) => edit(IX(d), (s) => s.replace(/    if \(again\) return this\.view[^\n]*\n/, "")), 1],
+  ["サーバー:会員の上限を80回に戻すと不合格", (d) => edit(S(d, "wrangler.toml"), (s) => s.replace('PAID_TRIES_PER_DAY = "55"', 'PAID_TRIES_PER_DAY = "80"')), 1],
   ["サーバー:失敗したときに回数を戻さないと不合格", (d) => edit(IX(d), (s) => s.replace("if (n > 0) await this.storage.put(k, String(n - 1));", "")), 1],
   ["サーバー:1分あたりの回数制限を外すと不合格", (d) => edit(IX(d), (s) => s.replace('if (!this.hit(`r:${p.who}`, p.L.RATE_PER_MIN, now)) return { error: "too_fast" };', "")), 1],
   ["サーバー:出力後の機械チェックを外すと不合格", (d) => edit(IX(d), (s) => s.replace("const issues = checkResult(result, inText);", "const issues = {};")), 1],
