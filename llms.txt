@@ -42,9 +42,3 @@ A free Japanese website that reads your "soul lineage" — one of 94 types such 
 - YouTube: https://www.youtube.com/@nigihayahi03/videos
 - Instagram: https://www.instagram.com/nigihayahi03/
 - LINE公式「アッキーの『ニギハヤヒと俺日記』公式」: https://lin.ee/wHX3skr3
-## 使い方とよくある質問
-
-- [よくある質問](https://motonory-a.github.io/my-first-project/#faq)
-- [鑑定の先頭へ](https://motonory-a.github.io/my-first-project/#app)
-- [ブレスレットの案内](https://motonory-a.github.io/my-first-project/bracelet/)
-- [プライバシーポリシー](https://motonory-a.github.io/my-first-project/privacy/)
