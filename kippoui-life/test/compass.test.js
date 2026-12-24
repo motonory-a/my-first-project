@@ -1,0 +1,49 @@
+const test=require('node:test');
+const a=require('node:assert/strict');
+const {reading,record,watch}=require('../src/compassLogic');
+const {declination}=require('../src/core');
+const tokyo={lat:35.68,lon:139.76};
+const good={accuracy:3,magHeading:2,trueHeading:0};
+test('真北0も実測として優先',()=>a.equal(reading(good,tokyo).angle,0));
+test('西偏を引いて360を折り返す',()=>{
+  const r=reading({...good,trueHeading:-1},tokyo);
+  a.equal(r.angle,362-declination(tokyo.lat,tokyo.lon));
+  a.match(r.mode,/磁北/);
+});
+test('存在しない方位・不正値・低精度に角度を足さない',()=>{
+  for(const v of [undefined,{},...[-1,0,1,4,NaN,null].map(accuracy=>({...good,accuracy})),
+    {...good,trueHeading:-1,magHeading:NaN},{...good,trueHeading:360,magHeading:-1}])
+    a.equal(reading(v,tokyo).angle,undefined);
+  a.equal(reading({...good,trueHeading:-1}).angle,undefined);
+});
+test('実測なし・地図角なしでは記録不可、北を挟む差は2度',()=>{
+  a.equal(record({},'公園','20'),null);
+  for(const deg of ['',' ', '-1','360','x'])a.equal(record(reading(good),'公園',deg),null);
+  const item=record(reading({...good,trueHeading:359}),'公園','1');
+  a.equal(item.diff,2);a.equal(item.map,1);a.equal(item.angle,359);
+});
+const wait=()=>new Promise(r=>setImmediate(r));
+const device={requestForegroundPermissionsAsync:async()=>({granted:true}),hasServicesEnabledAsync:async()=>true};
+test('許可なし・サービスなし・センサーなしでは角度なし',async()=>{
+  for(const overrides of [{requestForegroundPermissionsAsync:async()=>({granted:false})},
+     {hasServicesEnabledAsync:async()=>false},{watchHeadingAsync:async()=>{throw Error()}}]){
+    let result;
+    const stop=watch({...device,...overrides},r=>result=r);
+    await wait();stop();a.ok(result.reason);a.equal(result.angle,undefined);
+  }
+});
+test('端末の値に追従し低精度になると古い数字を消す',async()=>{
+  let send,r;
+  const stop=watch({...device,watchHeadingAsync:async cb=>{send=cb;return {remove(){}}}},x=>r=x);
+  await wait();
+  for(const h of [0,51.3,298,14.9]){send({...good,trueHeading:h});a.equal(r.angle,h)}
+  send({...good,accuracy:1});a.equal(r.angle,undefined);a.match(r.reason,/合わせ/);
+  stop();send(good);a.equal(r.angle,undefined);
+});
+test('計測なしのタイムアウトと遅れて届く購読の解除',async()=>{
+  let finish,result,removed=0;
+  const stop=watch({...device,watchHeadingAsync:()=>new Promise(r=>finish=r)},r=>result=r,15);
+  await new Promise(r=>setTimeout(r,35));
+  a.match(result.reason,/感知/);a.equal(result.angle,undefined);
+  stop();finish({remove:()=>removed++});await wait();a.equal(removed,1);
+});
