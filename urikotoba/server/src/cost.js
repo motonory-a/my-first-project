@@ -22,5 +22,13 @@ export const OVERHEAD_TOKENS = 200;
 
 export const inputTokensMax = (systemChars, userChars) => (systemChars + userChars) * TOKENS_PER_CHAR_MAX + OVERHEAD_TOKENS;
 export const costUsd = (inTok, outTok) => (inTok * PRICE.inputUsdPerMTok + outTok * PRICE.outputUsdPerMTok) / 1e6;
+// ---- 1人の会員で赤字にならない条件(代表の決定「赤字は出ない設定にして」2026-12-25) ----
+// 手取り = 税込みの値段から消費税(10%)を除き、ストアの手数料(小さな会社 15%・それ以外 30%)を引いた額。
+// 為替と手数料の率は「この値で計算した」というだけで、変わることがある。変わったらここを直してテストを流す。
+export const YEN_PER_USD = 157;
+export const takeHomeYen = (priceYen, feeRate) => (priceYen / 1.1) * (1 - feeRate);
+export const monthlyCostYen = (callsPerDay, perCallUsd, yen = YEN_PER_USD) => callsPerDay * 31 * perCallUsd * yen;
+// 毎日この回数までなら、31日使い切られてもAI代が手取りを超えない
+export const safeCallsPerDay = (priceYen, feeRate, perCallUsd, yen = YEN_PER_USD) => Math.floor(takeHomeYen(priceYen, feeRate) / (31 * perCallUsd * yen));
 // 1日の費用の上限から、1日にAIを呼べる回数を決める(切り捨て)
 export const callsForBudget = (budgetUsd, perCallUsd) => (perCallUsd > 0 ? Math.floor(budgetUsd / perCallUsd) : 0);

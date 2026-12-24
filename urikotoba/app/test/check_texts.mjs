@@ -57,6 +57,11 @@ check("限定・値引きは入力に書いたときだけ文に入る、と伝�
 check("回数の表示(無料・会員)", fmt(T.leftFree, { n: 2, max: 3 }) === "今日はあと2回つくれます(無料は1日3回)" && fmt(T.leftPaid, { n: 49, max: 50 }) === "今日はあと49回つくれます(会員は1日50回)");
 check("会員の説明に1日50回・無料1日3回", fmt(T.planBody, { paid: 50, free: 3 }) === "1日50回まで文をつくれます(無料は1日3回)。");
 check("無料の回数を使い切ったときの文言で会員の回数(50回)を伝える", /50回/.test(ERROR_TEXT.free_used_up));
+const when = ["free_used_up", "day_limit", "too_many_tries", "ai_paused", "free_paused"];
+check("回数や上限で止まったときは、いつ戻るか(朝9時)を書く", when.every((k) => /朝9時/.test(ERROR_TEXT[k])), when.filter((k) => !/朝9時/.test(ERROR_TEXT[k])).join(","));
+check("1日の上限で止まったときに「混み合っています」と書かない(待っても直らないため)", !/混み合/.test(ERROR_TEXT.ai_paused + ERROR_TEXT.free_paused));
+check("つくれなかったときは、回数が減っていないことを書く", ["ai_paused", "free_paused", "ai_busy", "ai_failed", "ai_bad_answer", "unsafe_answer", "not_suitable"].every((k) => /回数は減っていません/.test(ERROR_TEXT[k] || "")));
+check("つながらない・時間切れのときは、送り直しても二重に数えないことを書く", ["offline", "timeout"].every((k) => /二重には数えません/.test(ERROR_TEXT[k] || "")));
 check("問い合わせ先は info@ryuride.co.jp", /export const CONTACT_MAIL = "info@ryuride\.co\.jp";/.test(cfgSrc) && /\{mail\}/.test(T.contact));
 
 // 4. サーバー・料金と同じ決まり

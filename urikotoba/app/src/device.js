@@ -6,13 +6,16 @@ import { CONSENT_V } from "./config.js";
 const ID_KEY = "urikotobaDeviceId";
 const CONSENT_KEY = "urikotobaAiConsent";
 
-const randomId = () => {
+const randomId = (head = "uk_") => {
   const a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  let s = "uk_";
+  let s = head;
   const bytes = globalThis.crypto?.getRandomValues ? globalThis.crypto.getRandomValues(new Uint8Array(29)) : Array.from({ length: 29 }, () => Math.floor(Math.random() * 256));
   for (const b of bytes) s += a[b % a.length];
   return s;
 };
+
+// 依頼の番号(「文をつくる」を1回押すごとに1つ)
+export const newRequestId = () => randomId("rq_");
 
 export async function getDeviceId() {
   let id = null;

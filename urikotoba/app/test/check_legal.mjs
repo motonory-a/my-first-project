@@ -28,7 +28,7 @@ check("ポリシー:規約違反の疑いのときは最長2年(出典どおり)
 check(`ポリシー:出典(${SRC})へのリンクがある`, pv.includes(`href="${SRC}"`));
 check("ポリシー:Anthropic社のプライバシーポリシーへのリンクがある", pv.includes('href="https://www.anthropic.com/legal/privacy"'));
 check("ポリシー:保存した文は iPhone の中だけ", /iPhone の中だけに保存されます/.test(pvT));
-check("ポリシー:記録するのは端末の番号と回数だけ(日付が変わると消す)", /でたらめな番号/.test(pvT) && /日付が変わると消します/.test(pvT));
+check("ポリシー:記録するのは端末の番号と回数だけ(日付が変わると消す)", /でたらめな番号/.test(pvT) && /日付が変わったあと最初に使われたときに消します/.test(pvT));
 check("ポリシー:RevenueCat と Apple のことが書いてある", /RevenueCat/.test(pvT) && /Apple/.test(pvT));
 check("ポリシー:個人の情報を入力しないよう書いてある", /個人の情報は入力しないでください/.test(pvT));
 check("ポリシー:広告なし・追跡なし・売らない", /広告はありません/.test(pvT) && /追跡はしません/.test(pvT) && /売ることはしません/.test(pvT));

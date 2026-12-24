@@ -4,7 +4,8 @@ import worker, {
   Limiter, SYSTEM, MODEL_DEFAULT, MAX_TOKENS, INPUT_LIMITS, TONES, CATEGORIES, buildUserMessage, cleanResult, limits,
   USER_CHARS_MAX, INPUT_TOKENS_MAX, COST_PER_CALL_MAX_USD,
 } from "../src/index.js";
-import { PRICE, costUsd, TOKENS_PER_CHAR_MAX } from "../src/cost.js";
+import * as COST from "../src/cost.js";
+const { PRICE, costUsd, TOKENS_PER_CHAR_MAX } = COST;
 
 let ok = true;
 const check = (name, cond, extra = "") => { console.log((cond ? "OK  " : "NG  ") + name + (cond ? "" : extra)); ok &&= !!cond; };
@@ -38,6 +39,7 @@ const GOOD = {
 globalThis.fetch = async (url, opt = {}) => {
   const u = String(url);
   if (u.includes("revenuecat")) {
+    if (globalThis.RC_DOWN) return new Response("{}", { status: 503 });
     const id = decodeURIComponent(u.split("/").pop());
     const e = RC[id] === "active" ? { pro: { expires_date: new Date(realNow() + 30 * 86400000).toISOString() } }
       : RC[id] === "expired" ? { pro: { expires_date: new Date(realNow() - 86400000).toISOString() } } : {};
@@ -45,6 +47,7 @@ globalThis.fetch = async (url, opt = {}) => {
   }
   if (u.includes("api.anthropic.com")) {
     aiCalls++; lastAI = { headers: opt.headers, body: JSON.parse(opt.body) };
+    if (globalThis.AI_WAIT) await new Promise((r) => setTimeout(r, globalThis.AI_WAIT));
     const q = AIQ.length ? AIQ.shift() : GOOD;
     if (q === "timeout") { const e = new Error("aborted"); e.name = "AbortError"; throw e; }
     if (typeof q === "number") return new Response("{}", { status: q });
@@ -161,7 +164,7 @@ const envA = baseEnv();
   const id = dev(8); const env = baseEnv();
   AIQ.push(500);
   let [s, d] = await call(env, "/generate", gen(id));
-  check("AIがエラーのときは 502 で止まる", s === 502 && d.error === "ai_failed");
+  check("AIの側が止まっているときは 502 で止まり、混んでいると分かる答えを返す", s === 502 && d.error === "ai_busy");
   AIQ.push("timeout");
   [s, d] = await call(env, "/generate", gen(id));
   check("AIが時間切れのときも安全に止まる", s === 502 && d.error === "ai_failed");
@@ -283,6 +286,42 @@ const envA = baseEnv();
   const env3 = { ...baseEnv(), STATUS_PER_MIN: "2" }; const id = dev(33);
   await call(env3, "/status?deviceId=" + id, null, "GET"); await call(env3, "/status?deviceId=" + id, null, "GET");
   check("残り回数の確認も、同じ所から1分に決まった回数まで", (await call(env3, "/status?deviceId=" + id, null, "GET"))[0] === 429);
+}
+
+// 10b. 回数を二重に数えない・会員を取りちがえない・赤字の条件
+{
+  const env = baseEnv(); const id = dev(80); const q = { requestId: "req_abcdefgh01" };
+  const [, a] = await call(env, "/generate", gen(id, q));
+  const [s, b] = await call(env, "/generate", gen(id, q)); // 返事が届かず、同じ依頼をもう一度送った
+  check("同じ依頼の送り直しは、回数を1回しか数えない", a.status.left === 2 && s === 200 && b.ok && b.status.left === 2);
+  check("別の依頼は、別に数える", (await call(env, "/generate", gen(id, { requestId: "req_abcdefgh02" })))[1].status.left === 1);
+  await call(env, "/generate", gen(id, { requestId: "req_abcdefgh03" }));
+  check("使い切ったあとでも、数えた依頼の送り直しはできる(残り0のまま)", (await call(env, "/generate", gen(id, { requestId: "req_abcdefgh03" })))[1].status?.left === 0);
+  const [s4, d4] = await call(env, "/generate", gen(id, { requestId: "req_abcdefgh04" }));
+  check("使い切ったあとの新しい依頼は止まる", s4 === 429 && d4.error === "free_used_up");
+  const n = aiCalls; for (let i = 0; i < 9; i++) await call(env, "/generate", gen(id, { requestId: "req_abcdefgh03" }));
+  check("送り直しをくり返しても、AIを呼ぶのは1日6回まで(費用の上限は守る)", aiCalls - n === 1, `(${aiCalls - n})`);
+  const id2 = dev(81), env2 = baseEnv(), before = aiCalls;
+  globalThis.AI_WAIT = 50;
+  const two = await Promise.all([call(env2, "/generate", gen(id2, q)), call(env2, "/generate", gen(id2, q))]);
+  globalThis.AI_WAIT = 0;
+  check("同じ依頼が同時に2つ来たら、AIを呼ぶのは1回だけ", aiCalls === before + 1 && two.some((x) => x[1].ok) && two.some((x) => x[1].error === "in_progress"));
+  AIQ.push(500); const id3 = dev(82), env3 = baseEnv(); await call(env3, "/generate", gen(id3, q));
+  check("失敗した依頼を送り直して成功したら、1回だけ数える", (await call(env3, "/generate", gen(id3, q)))[1].status.left === 2);
+  check("おかしい依頼の番号は断る", (await call(env, "/generate", gen(id, { requestId: "x y" })))[0] === 400);
+  check("記録係に残るのは、今も数字だけ", [...env.LIMITER.m.values()].every((v) => /^\d+$/.test(v)));
+
+  const env4 = baseEnv(); const id4 = dev(83); for (let i = 0; i < 3; i++) await call(env4, "/generate", gen(id4));
+  globalThis.RC_DOWN = true; const [, d5] = await call(env4, "/generate", gen(id4)); globalThis.RC_DOWN = false;
+  check("会員かを確かめられないときは「無料の回数を使った」と言わず、確かめられないと伝える", d5.error === "member_unknown");
+  const b6 = aiCalls; const [s6] = await call({ ...baseEnv(), MODEL: "claude-opus-5-5" }, "/generate", gen(dev(84)));
+  check("費用を計算していないモデルに変わっていたら、AIを呼ばない", s6 === 503 && aiCalls === b6);
+
+  const m = (n, yen) => COST.monthlyCostYen?.(n, COST_PER_CALL_MAX_USD, yen);
+  const worst = COST.takeHomeYen?.(9800 / 12, 0.30);
+  check("赤字にならない条件:1日50回を31日使い切っても、年額・手数料30%の手取りを超えない", m(50) < worst, `(${m(50)} / ${worst})`);
+  const dep = fs.readFileSync(new URL("../DEPLOY.md", import.meta.url), "utf8");
+  check("手順書の「赤字にならない回数」が計算と合っている", [[980, 0.15], [980, 0.30], [9800 / 12, 0.15], [9800 / 12, 0.30]].every(([p, f]) => dep.includes(`${Math.floor(COST.takeHomeYen?.(p, f))}円`) && dep.includes(`1日${COST.safeCallsPerDay?.(p, f, COST_PER_CALL_MAX_USD)}回`)));
 }
 
 // 11. コードと設定の決まり

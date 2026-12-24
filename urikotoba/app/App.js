@@ -2,20 +2,22 @@
 // 商品名・特徴・値段・お店の雰囲気を入れる → AIが販促の文を4種類つくる(Instagram・POP・LINE・ネットショップ)。
 // 危ない言い切り(景品表示法・薬機法)は、AIへの指示とあとの機械チェックの二重で防ぐ。見つかったら言い換え候補を出す。
 // 入力をAIに送るのは、同意の画面で「同意してはじめる」を押した後だけ(Apple の決まり 5.1.2)。
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { SafeAreaView, ScrollView, View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Linking, Alert, Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { T, ERROR_TEXT, FORM, TONES, CATEGORIES, KIND_LABEL, FIELD_LABEL, INPUT_LIMITS, fmt } from "./src/texts.js";
 import { FIELDS, KINDS, checkResult, findIssues, replaceWord, fieldValue, hasNg } from "./src/checker.js";
 import { PRIVACY_URL, TERMS_URL, TOKUSHOHO_URL, CONTACT_MAIL, MANAGE_URL, FREE_PER_DAY, PAID_PER_DAY } from "./src/config.js";
 import { findPersonal } from "./src/personal.js";
-import { getDeviceId, loadConsent, saveConsent } from "./src/device.js";
+import { getDeviceId, newRequestId, loadConsent, saveConsent } from "./src/device.js";
 import { generate, fetchStatus } from "./src/api.js";
 import { loadSaved, saveItem, updateItem, deleteItem } from "./src/storage.js";
 import { kindText, setField } from "./src/compose.js";
 import { usePurchases } from "./src/purchases.js";
 
 const C = { main: "#E8762B", ink: "#2B2622", sub: "#6E6259", bg: "#FFF8F1", line: "#F0DCCB", ng: "#C0392B", caution: "#B7791F", ok: "#2E7D4F" };
+// 返事が届かなかった失敗。同じ内容で送り直すときは同じ番号を使い、回数を二重に数えない
+const RETRY_SAME = ["offline", "timeout", "in_progress", "server_error"];
 const EMPTY_FORM = { name: "", features: "", price: "", mood: "", season: "", category: "other" };
 
 function Btn({ label, onPress, kind = "main", disabled }) {
@@ -87,7 +89,7 @@ function Consent({ onAgree, onLater }) {
 }
 
 // できあがった文(作った直後も、保存した文を開いたときも同じ画面)
-function Result({ removed, result, setResult, inputText, onSave, saved, onBack }) {
+function Result({ removed, saveError, result, setResult, inputText, onSave, saved, onBack }) {
   const issues = useMemo(() => checkResult(result, inputText), [result, inputText]);
   const [msg, setMsg] = useState("");
   const guard = (kind, then) => {
@@ -122,6 +124,7 @@ function Result({ removed, result, setResult, inputText, onSave, saved, onBack }
       ))}
       <Text style={s.note}>{T.checkNote}</Text>
       <Text style={s.note}>{T.photoNote}</Text>
+      {saveError && <View style={s.notice}><Text style={s.body}>{T.saveFailed}</Text></View>}
       {onSave && <Btn label={saved ? T.savedDone : T.saveAll} onPress={onSave} disabled={saved} />}
       <Btn kind="sub" label={T.back} onPress={onBack} />
     </ScrollView>
@@ -184,22 +187,22 @@ export default function App() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [tone, setTone] = useState("gentle");
   const [message, setMessage] = useState("");
-  const [result, setResult] = useState(null);
-  const [usedInput, setUsedInput] = useState(""); // いま表示している文をつくったときの入力(「入力にあれば許す」の判定にだけ使う。保存しない)
-  const [usedTitle, setUsedTitle] = useState(""); // いま表示している文の商品名(保存したときの一覧の名前)
-  const [savedId, setSavedId] = useState(null); // 保存した文を開いているときの番号
-  const [savedNow, setSavedNow] = useState(false);
+  // さっきつくった文 { result, input, title, tone, removed, savedId }。入力の画面にもどっても残す(input は「入力にあれば許す」の判定にだけ使い、保存しない)
+  const [last, setLast] = useState(null);
+  const [opened, setOpened] = useState(null); // 「保存した文」から開いた文
+  const busy = useRef(false); // つくっている途中(二度押しで2回送らない)
+  const req = useRef({ id: "", key: "" }); // いまの依頼の番号と中身
+  const [saveError, setSaveError] = useState(false);
   const [items, setItems] = useState([]);
   const [asking, setAsking] = useState(false); // 個人の情報らしいものがあり、送ってよいか聞いているところ
-  const [removed, setRemoved] = useState(0); // 使えない言い切りとして、サーバーが外した文の数
   const pur = usePurchases(deviceId);
 
   useEffect(() => { (async () => {
     const id = await getDeviceId(); setDeviceId(id);
     const agreed = await loadConsent(); setConsent(agreed);
     setItems(await loadSaved());
-    setStatus(await fetchStatus(id));
     setScreen(agreed ? "home" : "consent");
+    setStatus(await fetchStatus(id)); // 電波が悪くても画面は先に出す
   })(); }, []);
 
   const refresh = useCallback(async () => { if (deviceId) setStatus(await fetchStatus(deviceId)); }, [deviceId]);
@@ -211,20 +214,34 @@ export default function App() {
   const make = async (sure) => {
     if (!consent) { setScreen("consent"); return; }
     if (personal.length && sure !== true) { setAsking(true); return; }
+    if (busy.current) return;
+    busy.current = true;
     setAsking(false);
     setMessage(""); setScreen("making");
-    const out = await generate({ consent, deviceId, tone, form });
+    const key = JSON.stringify([tone, form]);
+    if (req.current.key !== key) req.current = { id: newRequestId(), key };
+    const out = await generate({ consent, deviceId, requestId: req.current.id, tone, form });
+    busy.current = false;
+    if (!RETRY_SAME.includes(out.error)) req.current = { id: "", key: "" };
+    else refresh();
     if (out.status) setStatus(out.status);
     if (!out.ok) { setMessage(ERROR_TEXT[out.error] || ERROR_TEXT.server_error); setScreen("home"); return; }
-    setUsedInput(Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n")); setUsedTitle(form.name.trim());
-    setRemoved(out.removed || 0); setResult(out.result); setSavedId(null); setSavedNow(false); setScreen("result");
+    setLast({ result: out.result, input: Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n"), title: form.name.trim(), tone, removed: out.removed || 0, savedId: null });
+    setOpened(null); setScreen("result");
   };
 
   // 保存した文を書きかえたら、そのまま保存し直す(この iPhone の中だけ)
+  const keep = (id, r) => updateItem(id, r).then((x) => { setItems(x); setSaveError(false); }).catch(() => setSaveError(true));
   const setResultAndKeep = (r) => {
-    setResult(r);
-    if (savedId) updateItem(savedId, r).then(setItems).catch(() => {});
+    if (opened) { setOpened({ ...opened, result: r }); keep(opened.id, r); return; }
+    setLast({ ...last, result: r });
+    if (last.savedId) keep(last.savedId, r);
   };
+  const saveLast = async () => {
+    try { const x = await saveItem({ title: last.title, tone: last.tone, result: last.result }); setItems(x); setLast((v) => ({ ...v, savedId: x[0].id })); setSaveError(false); }
+    catch { setSaveError(true); }
+  };
+  const cur = opened || last;
 
   if (screen === "loading") return <SafeAreaView style={s.root}><ActivityIndicator style={{ marginTop: 80 }} color={C.main} /></SafeAreaView>;
 
@@ -265,6 +282,7 @@ export default function App() {
           <Text style={s.h3}>{T.toneLabel}</Text>
           <Chips items={TONES} value={tone} onChange={setTone} />
           {!!left && <Text style={s.note}>{left}</Text>}
+          {!!left && <Text style={s.note}>{T.resetNote}</Text>}
           <Text style={s.note}>{T.sendNote}</Text>
           {asking ? (
             <View style={s.notice}>
@@ -275,6 +293,7 @@ export default function App() {
               </View>
             </View>
           ) : <Btn label={T.make} onPress={make} disabled={!form.name.trim()} />}
+          {!!last && <Btn kind="sub" label={T.backToResult} onPress={() => { setOpened(null); setScreen("result"); }} />}
           <View style={s.row}>
             <View style={{ flex: 1 }}><Btn kind="sub" label={T.toSaved} onPress={() => setScreen("saved")} /></View>
             <View style={{ flex: 1 }}><Btn kind="sub" label={T.settings} onPress={() => setScreen("settings")} /></View>
@@ -285,14 +304,16 @@ export default function App() {
       {screen === "making" && (
         <View style={[s.page, { alignItems: "center" }]}><ActivityIndicator size="large" color={C.main} /><Text style={s.body}>{T.making}</Text></View>
       )}
-      {screen === "result" && result && (
-        <Result removed={savedId ? 0 : removed} result={result} setResult={setResultAndKeep} inputText={savedId ? "" : usedInput} saved={savedNow || !!savedId}
-          onSave={savedId ? null : async () => { setItems(await saveItem({ title: usedTitle, tone, result })); setSavedNow(true); }}
-          onBack={() => setScreen(savedId ? "saved" : "home")} />
+      {screen === "result" && cur && (
+        <Result removed={cur.removed || 0} result={cur.result} setResult={setResultAndKeep} inputText={cur.input || ""} saved={!!opened || !!last?.savedId}
+          saveError={saveError} onSave={opened ? null : saveLast} onBack={() => setScreen(opened ? "saved" : "home")} />
       )}
       {screen === "saved" && (
-        <SavedList items={items} onBack={() => setScreen("home")} onRemove={async (id) => setItems(await deleteItem(id))}
-          onOpen={(x) => { setResult(x.result); setSavedId(x.id); setUsedInput(""); setScreen("result"); }} />
+        <SavedList items={items} onBack={() => setScreen("home")} onRemove={async (id) => {
+            try { setItems(await deleteItem(id)); } catch { return; }
+            if (last?.savedId === id) setLast({ ...last, savedId: null }); // 消した文は「保存した」扱いをやめる
+          }}
+          onOpen={(x) => { setOpened({ id: x.id, result: x.result }); setScreen("result"); }} />
       )}
       {screen === "settings" && (
         <Settings pur={pur} consent={consent} onBought={refresh}
