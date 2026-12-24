@@ -81,13 +81,11 @@ const size = Buffer.byteLength(serialize({ ...parseSaved(null), sessions: many }
 check("記録が上限でも、保存は 1.5MB まで(Android は1つ 2MB を超えると読めなくなる)", size < 1.5e6, String(size));
 h = await boot({ fresh: true, saved: { ...SAVED, settings: { ...SETTINGS, proCache: true }, sessions: many } });
 await h.press("開始");
-const t = process.hrtime.bigint(); await h.run(20000);
-const ms = Number(process.hrtime.bigint() - t) / 1e6 / 20;
-check("記録が上限でも、1秒ごとの処理が軽い(1回 15ミリ秒まで)", ms < 15, ms.toFixed(1) + "ミリ秒");
+h.S.dates = 0; await h.run(20000);
+check("タイマーが動いている20秒の間、2万件の記録を数え直さない", h.S.dates < 1000, `日付の計算 ${h.S.dates}回`);
 await h.press("記録");
-const t2 = process.hrtime.bigint(); await h.run(20000);
-const ms2 = Number(process.hrtime.bigint() - t2) / 1e6 / 20;
-check("記録の画面を開いたままでも、1秒ごとの処理が軽い(1回 15ミリ秒まで)", ms2 < 15, ms2.toFixed(1) + "ミリ秒");
+h.S.dates = 0; await h.run(20000);
+check("記録の画面を開いたままでも、数え直さない", h.S.dates < 1000, `日付の計算 ${h.S.dates}回`);
 await h.press("記録を書き出す(CSV)");
 check("書き出しは、文章ではなく CSV のファイルで渡す(長い記録でも落ちない)", h.S.sent?.length === 1 && h.S.sent[0].uri.endsWith(".csv") && h.S.sent[0].text.split("\n").length === MAX_SESSIONS + 2 && h.S.shared.length === 0);
 h.S.sendFails = true; await h.press("記録を書き出す(CSV)");

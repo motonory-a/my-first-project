@@ -46,6 +46,7 @@ const MUTANTS = [
   ["保存の失敗をだまっている", "src/store.js", "return true;\n    } catch { return false; }", "return true;\n    } catch { return true; }", "check_app_records.mjs"],
   ["全部消しても、書き出したファイルが残る", "App.js", "removeExport(); }", "}", "check_app_records.mjs"],
   ["今日の回数を1秒ごとに全部数え直す", "App.js", "[data.sessions, today]", "[data.sessions, now]", "check_app_records.mjs"],
+  ["記録の画面の集計を1秒ごとにやり直す", "App.js", "[sessions, today, lang]", "[sessions, now, lang]", "check_app_records.mjs"],
   ["長い記録を文章のまま渡す", "src/exporter.js", "if (text.length > MAX_TEXT) return false;", "", "check_app_records.mjs"],
   ["押す所の大きさを 40 にする", "src/layout.js", "TARGET = 48;", "TARGET = 40;", "check_app_touch.mjs"],
   ["文字を大きくすると時計がはみ出す", "src/layout.js", "return Math.min(CLOCK * fontScale, (width - SIDE) / em);", "return CLOCK * fontScale;", "check_app_touch.mjs"],
