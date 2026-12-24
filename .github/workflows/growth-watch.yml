@@ -1,0 +1,48 @@
+name: Weekly site watch · search and privacy
+on:
+  workflow_run:
+    workflows: ["Weekly site watch"]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency: growth-watch
+jobs:
+  verify:
+    if: >-
+      github.repository_owner == 'motonory-a' &&
+      github.event.repository.private == false &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/site-watch.yml'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    steps:
+      # Only the trusted default branch. No code, cache or artifacts from the triggering run.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check static pages and sitemap entries
+        timeout-minutes: 18
+        run: |
+          python3 -m venv "$RUNNER_TEMP/verify"
+          "$RUNNER_TEMP/verify/bin/pip" install -q lxml==6.1.1
+          "$RUNNER_TEMP/verify/bin/python" .github/growth_check.py > "$RUNNER_TEMP/growth.md"
+      - name: Record findings beside latest.md on site-watch
+        if: always() && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ job.status }}
+        run: |
+          cd "$RUNNER_TEMP"
+          echo "# Search and privacy · $(date -u +%FT%TZ) · $RESULT" > report.md
+          echo "$GITHUB_SHA" >> report.md
+          if [ -s growth.md ]; then cat growth.md >> report.md; else echo '検査未完了。Actions のログを確認。' >> report.md; fi
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          path="repos/$GITHUB_REPOSITORY/contents/growth.md"
+          params=()
+          if sha=$(gh api "$path?ref=site-watch" --jq '.sha'); then params=(-f "sha=$sha"); fi
+          gh api -X PUT "$path" -f branch=site-watch -f message='Search and privacy [skip ci]' \
+            -f content="$(base64 -w0 report.md)" "${params[@]}" --silent
