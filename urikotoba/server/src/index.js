@@ -369,13 +369,13 @@ async function write(env, { input, tone, g, undo, finish }) {
   if (isEmptyResult(cleaned)) return json({ ok: false, error: "not_suitable", status: await undo() });
 
   // 出力後の機械チェック(二重の守りの2つ目)。使えない言い切りの文を外し、主な文が残らなければ出さない(回数は戻す)
-  const { result, removed, blocked } = stopOverclaims(cleaned, input);
+  const { result, removed, removedList, blocked } = stopOverclaims(cleaned, input);
   if (blocked) return json({ ok: false, error: "unsafe_answer", status: await undo() });
   const inText = inputText(input);
   const issues = checkResult(result, inText);
   const inputIssues = findIssues(inText);
   await finish();
-  return json({ ok: true, result, removed, issues, inputIssues, status: g.status });
+  return json({ ok: true, result, removed, removedList, issues, inputIssues, status: g.status });
 }
 
 export default {

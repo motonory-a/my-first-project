@@ -144,7 +144,7 @@ const envA = baseEnv();
   AIQ.push({ ...GOOD, instagram: { text: "朝に作りました。必ず痩せる!日本一のスムージーです。究極の味。", hashtags: ["#最安", "#スムージー"] }, line: { text: "期間限定で半額です" } });
   const [s, d] = await call(env, "/generate", gen(dev(5)));
   const words = (k) => (d.issues?.[k] || []).map((x) => x.word);
-  check("AIが使えない言い切り(必ず・痩せる・日本一・最安)を書いたら、その文を外してから返す", s === 200 && d.removed === 3 && d.result.instagram.text === "朝に作りました。究極の味。" && JSON.stringify(d.result.instagram.hashtags) === '["#スムージー"]' && !/必ず|痩せ|日本一|最安/.test(JSON.stringify(d.result)));
+  check("AIが使えない言い切り(必ず・痩せる・日本一・最安)を書いたら、その文を外してから返す", s === 200 && d.removed === 3 && d.removedList?.[0]?.gone.includes("必ず痩せる!") && d.result.instagram.text === "朝に作りました。究極の味。" && JSON.stringify(d.result.instagram.hashtags) === '["#スムージー"]' && !/必ず|痩せ|日本一|最安/.test(JSON.stringify(d.result)));
   check("根拠があれば使える言葉(究極)は残して、注意を出す", words("instagram").includes("究極"));
   {
     const id = dev(70); AIQ.push({ ...GOOD, line: { text: "必ず治る!" } });
@@ -351,6 +351,23 @@ const envA = baseEnv();
     check("そのあと同じ番号で成功しても、二重に数えない", (await call(e, "/generate", gen(id, q2)))[1].status.left === 2);
     AIQ.push(500); const id2 = dev(321); const [, f2] = await call(e, "/generate", gen(id2, { requestId: "req_first00001" }));
     check("はじめての依頼が失敗したときは、今までどおり戻す", f2.status.left === 3);
+  }
+  // 日またぎ:23:59 に始めて、0時すぎに失敗したとき
+  {
+    const e = baseEnv(), a = dev(500), b = dev(501), left = async (id) => (await call(e, "/status?deviceId=" + id, null, "GET"))[1].left;
+    const midnight = (Math.floor(realNow() / 86400000) + 1) * 86400000; // 次の 0時(世界標準時)
+    NOW_SHIFT = midnight + 5000 - realNow(); // 0時5秒:今日の分を1回使っておく
+    await call(e, "/generate", gen(a, { requestId: "req_today0001" }));
+    NOW_SHIFT = midnight - 10000 - realNow(); // 23時59分50秒に始める
+    const day0 = new Date(Date.now()).toISOString().slice(0, 10);
+    globalThis.AI_WAIT = 60; AIQ.push(500); const p = call(e, "/generate", gen(a, { requestId: "req_yester001" }));
+    await new Promise((r) => setTimeout(r, 20)); const during = e.LIMITER.m.get(`d:${day0}:f:${a}`);
+    NOW_SHIFT = midnight + 20000 - realNow(); const [, r] = await p; globalThis.AI_WAIT = 0;
+    check("日またぎ:前の日に始めた依頼が0時すぎに失敗しても、今日の残りは増えない(2のまま)", r.error === "ai_busy" && r.status.left === 2 && (await left(a)) === 2, JSON.stringify(r));
+    check("日またぎ:回数を戻すのは、始めた日(前の日)の分", during === "1" && e.LIMITER.m.get(`d:${day0}:f:${a}`) === "0", `${during}→${e.LIMITER.m.get(`d:${day0}:f:${a}`)}`);
+    NOW_SHIFT = midnight - 10000 - realNow(); for (let i = 0; i < 3; i++) await call(e, "/generate", gen(b));
+    NOW_SHIFT = midnight + 5000 - realNow(); check("日またぎ:前の日に使い切っても、0時をすぎれば3回に戻る", (await left(b)) === 3);
+    NOW_SHIFT = 0;
   }
   // 同じ家や会社の IPv6 は、下の桁だけ変えても同じ所とみなす
   {

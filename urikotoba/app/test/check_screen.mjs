@@ -25,11 +25,11 @@ const out = await build({
 });
 
 const GOOD = { ok: true, result: { instagram: { text: "焼けました。", hashtags: ["#a"] }, pop: { headline: "タルト", body: "" }, line: { text: "来てね。" }, shop: { title: "タルト", body: "冷蔵。" } }, removed: 0, status: { paid: false, left: 2 } };
-async function open() {
+async function open(answer = GOOD) {
   const sent = [];
   const dom = new JSDOM('<!DOCTYPE html><div id="root"></div>', { runScripts: "outside-only", pretendToBeVisual: true, url: "http://localhost/" });
   const w = dom.window;
-  w.fetch = async (u, o) => { if (String(u).endsWith("/generate")) sent.push(JSON.parse(o.body)); return { ok: true, json: async () => (String(u).endsWith("/generate") ? GOOD : { paid: false, left: 3 }) }; };
+  w.fetch = async (u, o) => { if (String(u).endsWith("/generate")) sent.push(JSON.parse(o.body)); return { ok: true, json: async () => (String(u).endsWith("/generate") ? answer : { paid: false, left: 3 }) }; };
   Object.assign(w, { AbortController, TextEncoder });
   w.eval(out.outputFiles[0].text);
   const tick = () => new Promise((r) => setTimeout(r, 40));
@@ -57,5 +57,13 @@ try {
   await b.type(0, "いちごタルト"); await b.type(1, "朝摘みのいちごです"); await b.tap("文をつくる");
   check("個人の情報が無ければ、確認なしで1回送る", b.sent.length === 1, `(${b.sent.length}回)`);
   b.close();
+  const c = await open({ ...GOOD, removed: 1, removedList: [{ kind: "line", field: "text", gone: ["必ず痩せる。"], before: "来てね。必ず痩せる。" }] });
+  await c.type(0, "いちごタルト"); await c.tap("文をつくる"); await c.until(() => /できあがった文/.test(c.text()));
+  check("外した文があると知らせ、はじめは閉じている", /1か所を外しました/.test(c.text()) && !/必ず痩せる/.test(c.text()));
+  await c.tap("外した文と、元の文を見る");
+  check("押すと、外した文と元の文が見える", /必ず痩せる。/.test(c.text()) && /来てね。必ず痩せる。/.test(c.text()) && /LINE公式/.test(c.text()));
+  await c.tap("閉じる");
+  check("閉じられる", !/必ず痩せる/.test(c.text()));
+  c.close();
 } catch (e) { check("画面が最後まで動く", false, `\n    ${e.message}`); }
 done();
