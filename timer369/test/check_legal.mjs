@@ -9,7 +9,7 @@ const priv = read("legal/privacy.html"), terms = read("legal/terms.html"), app =
 check("問い合わせ先は info@ryuride.co.jp", CONTACT_EMAIL === "info@ryuride.co.jp" && CONTACT_URL.startsWith("mailto:info@ryuride.co.jp") && priv.includes("mailto:info@ryuride.co.jp") && terms.includes("mailto:info@ryuride.co.jp"));
 check("個人のメールアドレス・電話番号・住所を載せていない", !/@gmail\.com|@yahoo\.|@icloud\.com|0[789]0-?\d{4}-?\d{4}|〒/.test(priv + terms + app + read("src/links.js")));
 check("ページの場所(GitHub Pages)が、このフォルダの legal/ と一致", LEGAL_BASE === "https://motonory-a.github.io/my-first-project/timer369/legal/" && PRIVACY_URL.endsWith("/privacy.html") && TERMS_URL.endsWith("/terms.html"));
-check("設定画面からプライバシーポリシー・利用規約・問い合わせを開ける", /open\(PRIVACY_URL\)/.test(app) && /open\(TERMS_URL\)/.test(app) && /open\(CONTACT_URL\)/.test(app));
+check("設定画面からプライバシーポリシー・利用規約・問い合わせを開ける", /open\(PRIVACY_URL\)/.test(app) && /open\(TERMS_URL\)/.test(app) && /openURL\(CONTACT_URL\)/.test(app));
 for (const [name, h] of [["プライバシーポリシー", priv], ["利用規約", terms]]) {
   check(`${name}:日本語と英語の両方がある`, /<section lang="ja">/.test(h) && /<section lang="en">/.test(h));
   check(`${name}:会社名(日英)と日付がある`, h.includes("リュウライド株式会社") && h.includes("Ryuride Inc.") && h.includes("2026年12月20日") && h.includes("December 20, 2026"));

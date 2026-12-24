@@ -2,21 +2,23 @@
 // AI・音声合成・サーバーは使わない。記録はこのスマホの中だけ。お知らせもスマホの中で予約する。
 // 計算の決まりは src/ にあり、test/ で確かめている。この画面のファイルには文言を直接書かない(src/i18n.js の鍵を使う)。
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { View, Text, Pressable, ScrollView, StyleSheet, AppState, Alert, Linking, Share, Platform, useColorScheme } from "react-native";
+import { View, Text, Pressable, ScrollView, StyleSheet, AppState, Alert, Linking, Platform, useColorScheme } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import * as T from "./src/timer.js";
-import { applyEvents, todayDone, streak, weekBars, totals, toCsv } from "./src/stats.js";
+import { applyEvents, dayKey, todayDone, streak, weekBars, totals, toCsv } from "./src/stats.js";
 import { unlocked, newlyUnlocked, todayCheer, allRewards } from "./src/rewards.js";
 import { t, pickLang, deviceLocale, fmtClock, fmtDuration } from "./src/i18n.js";
 import { THEMES, isPro, effectiveRhythm, canCustomizeRhythm, canExport, canUseTheme, effectiveTheme, resolveMode } from "./src/access.js";
-import { STORAGE_KEY, parseSaved, serialize, DEFAULT_SETTINGS } from "./src/persist.js";
+import { DEFAULT_SETTINGS } from "./src/persist.js";
+import { createStore } from "./src/store.js";
+import { exportCsv, removeExport } from "./src/exporter.js";
 import { planNotifications, ringFor } from "./src/notify_core.js";
 import { applyPlan, askPermission, isGranted } from "./src/notify.js";
 import { usePurchases } from "./src/purchases.js";
-import { PRIVACY_URL, TERMS_URL, CONTACT_URL, COMPANY_URL } from "./src/links.js";
+import { PRIVACY_URL, TERMS_URL, CONTACT_URL, CONTACT_EMAIL, COMPANY_URL } from "./src/links.js";
 
 const VERSION = "1.0.0";
 const monoClock = () => (globalThis.performance && typeof performance.now === "function" ? performance.now() : null);
@@ -34,6 +36,8 @@ function Main() {
   const system = useColorScheme();
   const pur = usePurchases();
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false); // 保存を読めなかった
+  const [store] = useState(() => createStore(AsyncStorage));
   const [data, setData] = useState({ timer: T.initialState(), sessions: [], settings: { ...DEFAULT_SETTINGS } });
   // 購入の状態:RevenueCat の返事が来るまでは、前回の状態(proCache)を使う
   const proNow = pur.known ? pur.own.pro : data.settings.proCache;
@@ -47,6 +51,7 @@ function Main() {
   const [toast, setToast] = useState(null);
   const [denied, setDenied] = useState(false);
   const lastSave = useRef(0);
+  const saveNg = useRef(false);
   const asking = useRef(false);
 
   const lang = pickLang(data.settings.lang, deviceLocale());
@@ -59,8 +64,10 @@ function Main() {
   // 保存とお知らせの入れ直し
   const persist = useCallback(async (d) => {
     lastSave.current = Date.now();
-    try { await AsyncStorage.setItem(STORAGE_KEY, serialize(d)); } catch {}
-  }, []);
+    const ok = await store.save(d);
+    if (!ok && !saveNg.current) setToast({ text: t(pickLang(d.settings.lang, deviceLocale()), "saveFailed") }); // 失敗が続く間は1回だけ
+    saveNg.current = !ok;
+  }, [store]);
   // いまのリズム。起動直後は画面の data がまだ空なので、購入の状態は必ず渡された保存(d)から見る
   const purRef = useRef(pur);
   purRef.current = pur;
@@ -97,6 +104,7 @@ function Main() {
 
   // 1秒ごと・画面に戻ったときの確認
   const doTick = useCallback(() => {
+    if (!store.isReady()) return;
     const cur = ref.current;
     const { state, events } = T.tick(cur.timer, rhythmOf(cur), Date.now(), mono());
     if (events.length) commit({ timer: state }, events);
@@ -105,7 +113,7 @@ function Main() {
       setNow(Date.now());
       if (Date.now() - lastSave.current > 10000 && state.status === "running") persist(ref.current);
     }
-  }, [rhythmOf, commit, persist]);
+  }, [store, rhythmOf, commit, persist]);
 
   // お知らせの許可を確かめ直す(スマホの設定で変えて戻ってきたとき)
   const refreshDenied = useCallback(async () => {
@@ -114,20 +122,21 @@ function Main() {
   }, []);
 
   // 起動:保存を読み、止まっていた間の分を片づける
-  useEffect(() => {
-    (async () => {
-      let text = null;
-      try { text = await AsyncStorage.getItem(STORAGE_KEY); } catch {}
-      const d = parseSaved(text);
-      ref.current = d;
-      setData(d);
-      setLoaded(true);
-      const { state, events } = T.tick(d.timer, rhythmOf(d), Date.now(), mono());
-      commit({ timer: state }, events);
-      refreshDenied();
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const loadAll = useCallback(async () => {
+    setFailed(false);
+    let r = await store.load();
+    for (let i = 0; i < 3 && !r.ok; i++) { await new Promise((f) => setTimeout(f, 300)); r = await store.load(); }
+    if (!r.ok) return setFailed(true);
+    const d = r.data;
+    if (r.from === "bak") setToast({ text: t(pickLang(d.settings.lang, deviceLocale()), "restoredFromBackup") });
+    ref.current = d;
+    setData(d);
+    setLoaded(true);
+    const { state, events } = T.tick(d.timer, rhythmOf(d), Date.now(), mono());
+    commit({ timer: state }, events);
+    refreshDenied();
+  }, [store, rhythmOf, commit, refreshDenied]);
+  useEffect(() => { loadAll(); }, [loadAll]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -179,6 +188,16 @@ function Main() {
     resync(ref.current); // 許可が出たら、いまの回から予約を入れる
   };
 
+  if (failed) return (
+    <SafeAreaView style={s.root}>
+      <StatusBar style={th.mode === "dark" ? "light" : "dark"} />
+      <View style={s.center}>
+        <Text style={s.h1} accessibilityRole="header">{L("loadFailedTitle")}</Text>
+        <Text style={s.body}>{L("loadFailedBody")}</Text>
+        <View style={{ marginTop: 24 }}><Btn s={s} primary label={L("loadRetry")} onPress={loadAll} /></View>
+      </View>
+    </SafeAreaView>
+  );
   if (!loaded) return <View style={[s.root, { backgroundColor: th.bg }]} />;
 
   return (
@@ -187,7 +206,7 @@ function Main() {
       <View style={{ flex: 1 }}>
         {tab === "timer" && <TimerScreen {...{ s, th, L, data, now, rhythm, onStart, runTimer, denied }} />}
         {tab === "records" && <RecordsScreen {...{ s, th, L, lang, sessions: data.sessions, now, own }} />}
-        {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit }} />}
+        {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit, forget: () => { store.forget(); removeExport(); } }} />}
       </View>
       {toast && <View style={s.toast}><Text style={s.toastText}>{toast.text}</Text></View>}
       <SafeAreaView edges={["bottom"]} style={s.tabs}>
@@ -208,8 +227,10 @@ function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, denied })
   const shown = rem == null ? T.focusLenMs(rhythm) : rem;
   const long = tm.phase === "break" && tm.phaseLen === rhythm.longBreakMin * T.MIN && rhythm.longBreakMin !== rhythm.breakMin;
   const label = tm.phase === "focus" ? L("phaseFocus") : tm.phase === "break" ? L(long ? "phaseLongBreak" : "phaseBreak") : L("phaseReady");
-  const done = todayDone(data.sessions, now);
-  const cheer = todayCheer(data.sessions, now, rhythm.dailyGoal);
+  // 今日の回数は、記録か日付が変わったときだけ数え直す(1秒ごとに全部の記録を数えると、電池を使う)
+  const today = dayKey(now);
+  const done = useMemo(() => todayDone(data.sessions, now), [data.sessions, today]);
+  const cheer = todayCheer(done, rhythm.dailyGoal);
   const p = T.progress(tm, now);
   const color = tm.phase === "break" ? th.sub : th.accent;
 
@@ -250,21 +271,23 @@ function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, denied })
 
 // ---------- 記録 ----------
 function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
-  const bars = weekBars(sessions, now, lang === "ja" ? 1 : 0);
+  // 集計は、記録・日付・ことばが変わったときだけ(タイマーが動いている間も、1秒ごとには数えない)
+  const today = dayKey(now);
+  const { bars, tot, have, run, done } = useMemo(() => ({
+    bars: weekBars(sessions, now, lang === "ja" ? 1 : 0), tot: totals(sessions), have: new Set(unlocked(sessions)), run: streak(sessions, now), done: todayDone(sessions, now),
+  }), [sessions, today, lang]);
   const max = Math.max(30, ...bars.map((b) => b.minutes));
   const wd = L("weekdays").split(",");
-  const tot = totals(sessions);
-  const have = new Set(unlocked(sessions));
-  const exportCsv = () => {
+  const onExport = async () => {
     if (!sessions.length) return Alert.alert(L("exportEmpty"));
-    Share.share({ message: toCsv(sessions), title: "timer369.csv" }).catch(() => {});
+    if (!(await exportCsv(toCsv(sessions), L("exportBtn")))) Alert.alert(L("exportFailed"));
   };
   return (
     <ScrollView contentContainerStyle={s.page}>
       <Text style={s.h1} accessibilityRole="header">{L("recordsTitle")}</Text>
       <View style={s.row}>
-        <View style={[s.card, s.half]}><Text style={s.sub}>{L("streak")}</Text><Text style={s.big}>{L("days", { n: streak(sessions, now) })}</Text></View>
-        <View style={[s.card, s.half]}><Text style={s.sub}>{L("today")}</Text><Text style={s.big}>{L("times", { n: todayDone(sessions, now) })}</Text></View>
+        <View style={[s.card, s.half]}><Text style={s.sub}>{L("streak")}</Text><Text style={s.big}>{L("days", { n: run })}</Text></View>
+        <View style={[s.card, s.half]}><Text style={s.sub}>{L("today")}</Text><Text style={s.big}>{L("times", { n: done })}</Text></View>
       </View>
 
       <View style={s.card}>
@@ -301,13 +324,13 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
         </View>
       </View>
 
-      {canExport(own) ? <Btn s={s} label={L("exportBtn")} onPress={exportCsv} /> : <Text style={s.small}>{L("exportBtn")} — {L("proLocked")}</Text>}
+      {canExport(own) ? <Btn s={s} label={L("exportBtn")} onPress={onExport} /> : <Text style={s.small}>{L("exportBtn")} — {L("proLocked")}</Text>}
     </ScrollView>
   );
 }
 
 // ---------- 設定 ----------
-function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit }) {
+function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit, forget }) {
   const st = data.settings;
   const pro = isPro(own);
   const r = effectiveRhythm(own, st.rhythm);
@@ -315,7 +338,7 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, t
   const step = (k, d) => setSettings({ rhythm: T.clampRhythm({ ...r, [k]: r[k] + d }) });
   const erase = () => Alert.alert(L("eraseTitle"), L("eraseConfirm"), [
     { text: L("cancel"), style: "cancel" },
-    { text: L("eraseOk"), style: "destructive", onPress: () => { commit({ sessions: [] }, [], {}); Alert.alert(L("erased")); } },
+    { text: L("eraseOk"), style: "destructive", onPress: () => { forget(); commit({ sessions: [] }, [], {}); Alert.alert(L("erased")); } },
   ]);
   return (
     <ScrollView contentContainerStyle={s.page}>
@@ -369,7 +392,7 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, t
         <Text style={s.small}>{L("privacySummary")}</Text>
         <Pressable onPress={() => open(PRIVACY_URL)}><Text style={s.link}>{L("privacy")}</Text></Pressable>
         <Pressable onPress={() => open(TERMS_URL)}><Text style={s.link}>{L("terms")}</Text></Pressable>
-        <Pressable onPress={() => open(CONTACT_URL)}><Text style={s.link}>{L("contact")}</Text></Pressable>
+        <Pressable onPress={() => Linking.openURL(CONTACT_URL).catch(() => Alert.alert(L("contactTitle"), CONTACT_EMAIL))}><Text style={s.link}>{L("contact")}</Text></Pressable>
         <Pressable onPress={() => open(COMPANY_URL)}><Text style={s.small}>{L("company")} ・ {L("version", { v: VERSION })}</Text></Pressable>
       </View>
 

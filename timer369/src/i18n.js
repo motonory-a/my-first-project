@@ -120,6 +120,14 @@ export const STRINGS = {
     proRestoreFailed: "復元できませんでした。時間をおいてもう一度お試しください。",
     proLocked: "プロ",
 
+    loadFailedTitle: "記録を読み込めませんでした",
+    loadFailedBody: "記録は消えていません。守るために、読めるまでは何も書きこみません。もう一度読み込むか、アプリを閉じて開き直してください。",
+    loadRetry: "もう一度読み込む",
+    restoredFromBackup: "保存がこわれていたため、記録を控えから戻しました。",
+    saveFailed: "記録を保存できませんでした。スマホの空き容量を確かめてください。",
+    exportFailed: "書き出せませんでした。時間をおいてもう一度お試しください。",
+    contactTitle: "お問い合わせ先",
+
     aboutTitle: "このアプリについて",
     privacy: "プライバシーポリシー",
     terms: "利用規約",
@@ -252,6 +260,14 @@ export const STRINGS = {
     proNothing: "No purchase was found to restore.",
     proRestoreFailed: "Could not restore. Please try again later.",
     proLocked: "Pro",
+
+    loadFailedTitle: "Your records could not be loaded",
+    loadFailedBody: "They have not been erased. To protect them, nothing is written until they can be read. Try loading again, or close and reopen the app.",
+    loadRetry: "Load again",
+    restoredFromBackup: "The saved data was damaged, so your records were restored from the backup copy.",
+    saveFailed: "Your records could not be saved. Please check the free space on your phone.",
+    exportFailed: "The export did not work. Please try again later.",
+    contactTitle: "Contact address",
 
     aboutTitle: "About",
     privacy: "Privacy Policy",
