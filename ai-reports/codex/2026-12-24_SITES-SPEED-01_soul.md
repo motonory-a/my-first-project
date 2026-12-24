@@ -1,6 +1,7 @@
 # 魂の系統鑑定 ／ CODEX-SITES-SPEED-01
 
 ## 要点
+- 週次検査を1つに統合。SPEED-01の site-watch.yml が同じ環境で growth_check.py（導入済みの場合）を実行し、latest.md と growth.md を1回で保存します。後続ワークフローなし。
 - CODEX-SITES-SPEED-01 ／ 魂の系統鑑定。土台は `main`（2dc6b42）。
 - 公開リポジトリの標準Ubuntuで週1回。デプロイから独立し、site-watch ブランチの latest.md に保存。
 - リンク・題名と説明・測定タグ G-CX2WH9VGQ5・500 KiB超の画像・横幅を点検。既存の計測設定は変更しません。
