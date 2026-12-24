@@ -14,6 +14,7 @@ const { T, ERROR_TEXT, FORM, TONES, CATEGORIES, KIND_LABEL, FIELD_LABEL, INPUT_L
 
 // 1. 画面の文言に危ない言葉がない
 const all = [
+  ...Object.entries(X.REPORT_REASONS || {}).map(([k, v]) => [`REPORT.${k}`, v]),
   ...Object.entries(T).map(([k, v]) => [`T.${k}`, v]),
   ...Object.entries(ERROR_TEXT).map(([k, v]) => [`ERROR_TEXT.${k}`, v]),
   ...FORM.flatMap((f) => [[`FORM.${f.key}.label`, f.label], [`FORM.${f.key}.ph`, f.ph]]),
@@ -66,6 +67,8 @@ check("問い合わせ先は info@ryuride.co.jp", /export const CONTACT_MAIL = "
 
 // 4. サーバー・料金と同じ決まり
 const S = await imp(base("server/src/index.js"));
+check("報告の理由と、文の長さの上限がサーバーと同じ", !!X.REPORT_REASONS && JSON.stringify(Object.keys(X.REPORT_REASONS)) === JSON.stringify(S.REPORT_REASONS) && X.REPORT_MAX === S.REPORT_MAX && X.REPORT_MAX === 2000);
+check("報告で何を送り、いつ消すかを書いてある", /30日/.test(T.reportSends || "") && /AIには送りません/.test(T.reportSends || ""));
 check("入力の上限がサーバーと同じ", JSON.stringify(INPUT_LIMITS) === JSON.stringify(S.INPUT_LIMITS));
 check("トーンがサーバーと同じ", JSON.stringify(TONES) === JSON.stringify(S.TONES));
 check("業種がサーバーと同じ", JSON.stringify(CATEGORIES) === JSON.stringify(S.CATEGORIES));

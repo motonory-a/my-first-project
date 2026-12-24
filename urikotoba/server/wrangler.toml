@@ -21,9 +21,19 @@ class_name = "Limiter"
 tag = "v1"
 new_sqlite_classes = ["Limiter"]
 
+# AIの文の報告の保存場所(アプリで本人が送ったものだけ。30日で自動的に消す)。回数の記録係とは別
+[[durable_objects.bindings]]
+name = "REPORTS"
+class_name = "Reports"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Reports"]
+
 # 秘密の値はファイルに書かず、次のコマンドで登録する(総合担当が実行)
 #   npx wrangler secret put ANTHROPIC_API_KEY    (文を作るAIの鍵。必須)
 #   npx wrangler secret put REVENUECAT_SECRET    (月額・年額の確認。RevenueCat の秘密キー sk_...。無いあいだは全員「無料」扱い)
+#   npx wrangler secret put REPORT_READ_KEY      (届いた報告を読むための合言葉。16文字以上。無いあいだは、報告は届くがだれも読めない)
 # 鍵が無いあいだは、サーバーはAIを呼ばずに「準備中」を返す。
 
 [vars]
@@ -47,3 +57,5 @@ DAILY_BUDGET_USD = "6"
 RATE_PER_MIN = "6"
 STATUS_PER_MIN = "30"
 AI_TIMEOUT_MS = "30000"
+# 報告を受け取る数の上限(全員合わせて1日。お金はかからないが、いたずらで埋まらないように)
+REPORT_GLOBAL_PER_DAY = "300"

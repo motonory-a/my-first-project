@@ -9,6 +9,7 @@
 // ・鍵が無い・AIが失敗した・返事の形がおかしい、のどれでも、その人の回数は減らさない(AIを呼んだ回数=費用の上限は数える)。
 
 import { checkResult, findIssues, stopOverclaims, KINDS } from "./checker.js";
+import { Reports, REPORT_REASONS, REPORT_MAX, validateReport } from "./reports.js";
 import { PRICE, inputTokensMax, costUsd, callsForBudget } from "./cost.js";
 
 export const MODEL_DEFAULT = PRICE.model; // claude-haiku-5-5
@@ -308,11 +309,36 @@ export function validateInput(body) {
   return "";
 }
 
+async function readBody(request) {
+  if (Number(request.headers.get("content-length") || 0) > MAX_BODY) return { fail: json({ error: "too_large" }, 413) };
+  try { const raw = await request.text(); return raw.length > MAX_BODY ? { fail: json({ error: "too_large" }, 413) } : { body: JSON.parse(raw) }; }
+  catch { return { fail: json({ error: "bad_request" }, 400) }; }
+}
+
+// AIの文の報告。アプリで本人が「送る」を押した時だけ届く。AIには渡さない
+const reportBox = (env, op, payload = {}) => env.REPORTS.get(env.REPORTS.idFromName("global")).fetch(`https://reports/${op}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }).then((r) => r.json());
+async function report(request, env) {
+  const { body, fail } = await readBody(request);
+  if (fail) return fail;
+  if (!ID_RE.test(String(body?.deviceId || ""))) return json({ error: "bad_device" }, 400);
+  const bad = validateReport(body, KINDS);
+  if (bad) return json({ error: bad }, 400);
+  if (!env.REPORTS) return json({ error: "not_ready" }, 503);
+  const max = Number(env.REPORT_GLOBAL_PER_DAY || 300);
+  const r = await reportBox(env, "add", { device: await sha16(body.deviceId), who: await who(request), kind: body.kind, reason: body.reason, text: body.text, max });
+  return r.ok ? json({ ok: true }) : json({ error: r.error || "server_error" }, r.error ? 429 : 500);
+}
+// 報告を読む(会社の担当だけ)。秘密の鍵 REPORT_READ_KEY が無い・違うときは、道が無いのと同じ答えにする
+async function readReports(request, env) {
+  const key = String(env.REPORT_READ_KEY || "");
+  const got = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
+  if (key.length < 16 || !env.REPORTS || (await sha16(got)) !== (await sha16(key))) return json({ error: "not_found" }, 404);
+  return json(await reportBox(env, "list"));
+}
+
 async function generate(request, env) {
-  if (Number(request.headers.get("content-length") || 0) > MAX_BODY) return json({ error: "too_large" }, 413);
-  let raw; try { raw = await request.text(); } catch { return json({ error: "bad_request" }, 400); }
-  if (raw.length > MAX_BODY) return json({ error: "too_large" }, 413);
-  let body; try { body = JSON.parse(raw); } catch { return json({ error: "bad_request" }, 400); }
+  const { body, fail } = await readBody(request);
+  if (fail) return fail;
   const bad = validateInput(body);
   if (bad) return json({ error: bad }, 400);
   const { deviceId, tone, input } = body;
@@ -365,6 +391,8 @@ export default {
         return st.error === "too_fast" ? json(st, 429) : json(st);
       }
       if (url.pathname === "/generate" && request.method === "POST") return await generate(request, env);
+      if (url.pathname === "/report" && request.method === "POST") return await report(request, env);
+      if (url.pathname === "/reports" && request.method === "GET") return await readReports(request, env);
       return json({ error: "not_found" }, 404);
     } catch {
       // 中身(入力など)はログに出さない
@@ -373,4 +401,4 @@ export default {
   },
 };
 
-export { KINDS };
+export { KINDS, Reports, REPORT_REASONS, REPORT_MAX };

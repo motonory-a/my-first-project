@@ -5,12 +5,12 @@
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { SafeAreaView, ScrollView, View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Linking, Alert, Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { T, ERROR_TEXT, FORM, TONES, CATEGORIES, KIND_LABEL, FIELD_LABEL, INPUT_LIMITS, fmt } from "./src/texts.js";
+import { T, ERROR_TEXT, FORM, TONES, CATEGORIES, REPORT_REASONS, REPORT_MAX, REPORT_ERROR, KIND_LABEL, FIELD_LABEL, INPUT_LIMITS, fmt } from "./src/texts.js";
 import { FIELDS, KINDS, checkResult, findIssues, replaceWord, fieldValue, hasNg } from "./src/checker.js";
 import { PRIVACY_URL, TERMS_URL, TOKUSHOHO_URL, CONTACT_MAIL, MANAGE_URL, FREE_PER_DAY, PAID_PER_DAY } from "./src/config.js";
 import { findPersonal } from "./src/personal.js";
 import { getDeviceId, newRequestId, loadConsent, saveConsent } from "./src/device.js";
-import { generate, fetchStatus } from "./src/api.js";
+import { generate, fetchStatus, sendReport } from "./src/api.js";
 import { loadSaved, saveItem, updateItem, deleteItem } from "./src/storage.js";
 import { kindText, setField } from "./src/compose.js";
 import { usePurchases } from "./src/purchases.js";
@@ -89,7 +89,7 @@ function Consent({ onAgree, onLater }) {
 }
 
 // できあがった文(作った直後も、保存した文を開いたときも同じ画面)
-function Result({ removed, saveError, result, setResult, inputText, onSave, saved, onBack }) {
+function Result({ removed, saveError, result, setResult, inputText, onSave, saved, onReport, onBack }) {
   const issues = useMemo(() => checkResult(result, inputText), [result, inputText]);
   const [msg, setMsg] = useState("");
   const guard = (kind, then) => {
@@ -120,12 +120,46 @@ function Result({ removed, saveError, result, setResult, inputText, onSave, save
             <View style={{ flex: 1 }}><Btn kind="sub" label={T.copy} onPress={() => copy(kind)} /></View>
             <View style={{ flex: 1 }}><Btn kind="sub" label={T.share} onPress={() => share(kind)} /></View>
           </View>
+          <Btn kind="sub" label={T.report} onPress={() => onReport(kind, kindText(result, kind))} />
         </View>
       ))}
       <Text style={s.note}>{T.checkNote}</Text>
       <Text style={s.note}>{T.photoNote}</Text>
       {saveError && <View style={s.notice}><Text style={s.body}>{T.saveFailed}</Text></View>}
       {onSave && <Btn label={saved ? T.savedDone : T.saveAll} onPress={onSave} disabled={saved} />}
+      <Btn kind="sub" label={T.back} onPress={onBack} />
+    </ScrollView>
+  );
+}
+
+// AIの文の報告:理由を選ぶ → 送る中身を見る → 本人が押す
+function Report({ report, deviceId, onBack }) {
+  const [reason, setReason] = useState("");
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState("");
+  const send = async () => {
+    setSending(true); setError("");
+    const r = await sendReport({ deviceId, kind: report.kind, reason, text: report.text });
+    setSending(false);
+    if (r.ok) setDone(true); else setError(fmt(REPORT_ERROR[r.error] || REPORT_ERROR.other, { mail: CONTACT_MAIL }));
+  };
+  return (
+    <ScrollView contentContainerStyle={s.page}>
+      <Text style={s.h1}>{T.reportTitle}</Text>
+      {done ? <View style={s.notice}><Text style={s.body}>{T.reportDone}</Text></View> : (
+        <>
+          <Text style={s.h3}>{T.reportWhy}</Text>
+          <Chips items={REPORT_REASONS} value={reason} onChange={setReason} />
+          <Text style={s.note}>{T.reportSends}</Text>
+          <View style={s.card}>
+            <Text style={s.label}>{T.reportPreview}({KIND_LABEL[report.kind]})</Text>
+            <Text style={s.body}>{report.text}</Text>
+          </View>
+          {!!error && <View style={s.notice}><Text style={s.body}>{error}</Text></View>}
+          <Btn label={T.reportSend} onPress={send} disabled={!reason || sending} />
+        </>
+      )}
       <Btn kind="sub" label={T.back} onPress={onBack} />
     </ScrollView>
   );
@@ -192,6 +226,7 @@ export default function App() {
   const [opened, setOpened] = useState(null); // 「保存した文」から開いた文
   const busy = useRef(false); // つくっている途中(二度押しで2回送らない)
   const req = useRef({ id: "", key: "" }); // いまの依頼の番号と中身
+  const [report, setReport] = useState(null); // 報告しようとしている文 { kind, text }
   const [saveError, setSaveError] = useState(false);
   const [items, setItems] = useState([]);
   const [asking, setAsking] = useState(false); // 個人の情報らしいものがあり、送ってよいか聞いているところ
@@ -306,8 +341,9 @@ export default function App() {
       )}
       {screen === "result" && cur && (
         <Result removed={cur.removed || 0} result={cur.result} setResult={setResultAndKeep} inputText={cur.input || ""} saved={!!opened || !!last?.savedId}
-          saveError={saveError} onSave={opened ? null : saveLast} onBack={() => setScreen(opened ? "saved" : "home")} />
+          saveError={saveError} onReport={(kind, text) => { if (!text.trim()) return; setReport({ kind, text: text.slice(0, REPORT_MAX) }); setScreen("report"); }} onSave={opened ? null : saveLast} onBack={() => setScreen(opened ? "saved" : "home")} />
       )}
+      {screen === "report" && report && <Report report={report} deviceId={deviceId} onBack={() => setScreen("result")} />}
       {screen === "saved" && (
         <SavedList items={items} onBack={() => setScreen("home")} onRemove={async (id) => {
             try { setItems(await deleteItem(id)); } catch { return; }

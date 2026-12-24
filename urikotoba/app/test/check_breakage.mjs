@@ -74,6 +74,7 @@ const CASES = [
   ["決まり:同意の画面を飛ばすと不合格", "check_features.mjs", (d) => edit(A(d, "App.js"), (s) => s.replace('if (!consent) { setScreen("consent"); return; }', "")), 1],
   ["決まり:二度押しで2回送るようにすると不合格", "check_features.mjs", (d) => edit(A(d, "App.js"), (s) => s.replace("if (busy.current) return;", "")), 1],
   ["決まり:待つ長さの上限を外すと不合格", "check_features.mjs", (d) => edit(A(d, "src/api.js"), (s) => s.replace("late = true; ctl.abort();", "")), 1],
+  ["決まり:報告で入力も送るようにすると不合格", "check_features.mjs", (d) => edit(A(d, "src/api.js"), (s) => s.replace("sendReport({ deviceId,", "sendReport({ form, deviceId,").replace("body: JSON.stringify({ deviceId, kind,", "body: JSON.stringify({ form, deviceId, kind,")), 1],
   // app.json・構文
   ["app.json:壊していない写しは合格する(基準)", "check_app_json.mjs", () => {}, 0],
   ["app.json:bundleIdentifier を変えると不合格", "check_app_json.mjs", (d) => edit(A(d, "app.json"), (s) => s.replace("jp.co.ryuride.urikotoba", "com.example.x")), 1],

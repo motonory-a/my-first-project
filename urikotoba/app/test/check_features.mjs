@@ -49,6 +49,12 @@ const CFG = (url) => [/config\.js$/, `export const API_URL=${JSON.stringify(url)
   check("返事が来ないまま待ち続けない(時間で止めて知らせる)", r?.error === "timeout", JSON.stringify(r));
   r = await wait(api.fetchStatus("x".repeat(20), 50));
   check("残り回数の確認も、待ち続けない", r === null, String(r));
+  sent.length = 0; globalThis.fetch = async (u, o) => { sent.push({ u: String(u), o }); return new Response('{"ok":true}'); };
+  r = await api.sendReport?.({ deviceId: "x".repeat(20), kind: "line", reason: "wrong", text: "あ".repeat(2500), form });
+  const rb = sent[0] ? JSON.parse(sent[0].o.body) : {};
+  check("報告で送るのは、端末の印・種類・理由・その文(2,000字まで)だけ。入力は送らない", r?.ok === true && sent[0].u.endsWith("/report") && JSON.stringify(Object.keys(rb).sort()) === '["deviceId","kind","reason","text"]' && rb.text.length === 2000);
+  sent.length = 0; r = await api.sendReport?.({ deviceId: "x".repeat(20), kind: "line", reason: "", text: "あ" });
+  check("理由を選ばないと、報告は送らない", r?.ok === false && sent.length === 0);
   const api2 = await load(p("src/api.js"), [CFG("")]);
   const n = sent.length; globalThis.fetch = async (u, o) => { sent.push(u); return new Response("{}"); };
   r = await api2.generate({ consent: true, deviceId: "x".repeat(20), tone: "gentle", form });
@@ -104,6 +110,13 @@ const CFG = (url) => [/config\.js$/, `export const API_URL=${JSON.stringify(url)
   check("4種類それぞれにコピーと共有のボタンがある", /KINDS\.map\(\(kind\) =>/.test(app) && /label=\{T\.copy\}/.test(app) && /label=\{T\.share\}/.test(app));
   check("保存した文の一覧から、開く・消すができる(消す前に確認)", /onOpen\(x\)/.test(app) && /T\.removeTitle/.test(app) && /deleteItem\(id\)/.test(app));
   check("設定に、自動更新の説明・購入の復元・サブスクリプションの確認がある", /T\.autoRenew/.test(app) && /T\.restore/.test(app) && /MANAGE_URL/.test(app));
+}
+
+// 3a. AIの文の報告
+{
+  check("4種類それぞれに「この文を報告」がある", /label=\{T\.report\} onPress=\{\(\) => onReport\(kind, kindText\(result, kind\)\)\}/.test(app));
+  check("送る前に、送る中身を見せる", /\{report\.text\}/.test(app) && /T\.reportSends/.test(app));
+  check("理由を選ぶまで「送る」を押せない", /label=\{T\.reportSend\} onPress=\{send\} disabled=\{!reason \|\| sending\}/.test(app));
 }
 
 // 3b. 困らずに使い続けられること

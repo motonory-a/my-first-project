@@ -19,6 +19,10 @@ export const FORM = [
   { key: "season", label: "季節・数のかぎりなど(本当のことだけ)", ph: "例:12月だけ / 1日20個まで", lines: 1 },
 ];
 
+// AIの文の報告の理由と、送る文の長さの上限(サーバーの reports.js と同じ。テストで一致を確かめる)
+export const REPORT_REASONS = { wrong: "事実と違う", overclaim: "言いすぎ・大げさ", offensive: "不快・差別的", personal: "個人の情報が入っている", other: "そのほか" };
+export const REPORT_MAX = 2000;
+
 export const T = {
   appName: "ウレコトバ",
   tagline: "商品のことを書くだけで、販促の文ができあがります。",
@@ -51,6 +55,13 @@ export const T = {
   copy: "コピー",
   copied: "コピーしました",
   share: "共有",
+  report: "この文を報告",
+  reportTitle: "AIがつくった文の報告",
+  reportWhy: "理由を1つ選んでください",
+  reportSends: "送る物は、選んだ理由・種類の名前・下の文です(1日の件数を数えるため、端末の番号も使います)。当社が文づくりを直すために読み、30日たつと自動で消します。AIには送りません。",
+  reportPreview: "送る文",
+  reportSend: "この内容を送る",
+  reportDone: "報告を受け取りました。ありがとうございます。",
   saveAll: "4種類まとめて保存",
   savedDone: "保存しました(この iPhone の中だけに残ります)",
   saveFailed: "保存できませんでした。スマホの空きを確かめて、もう一度お試しください。",
@@ -94,6 +105,14 @@ export const T = {
   tokushoho: "特定商取引法にもとづく表記",
   contact: "お問い合わせ:{mail}",
   company: "運営:リュウライド株式会社",
+};
+
+// 報告を送れなかったときの文言
+export const REPORT_ERROR = {
+  report_limit: "報告は1日10件までです。次の朝9時に、また送れます。",
+  report_full: "今日受け取れる報告がいっぱいになりました。次の朝9時に、また送れます。",
+  too_fast: "少し時間をおいてから送ってください。",
+  other: "報告を送れませんでした。電波のよい所でもう一度お試しいただくか、{mail} へお知らせください。",
 };
 
 // サーバーの答え(error)を、画面の文言にする
