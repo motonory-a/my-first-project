@@ -2,7 +2,7 @@
 // AI・音声合成・サーバーは使わない。記録はこのスマホの中だけ。お知らせもスマホの中で予約する。
 // 計算の決まりは src/ にあり、test/ で確かめている。この画面のファイルには文言を直接書かない(src/i18n.js の鍵を使う)。
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { View, Text, Pressable, ScrollView, StyleSheet, AppState, Alert, Linking, Platform, useColorScheme } from "react-native";
+import { View, Text, Pressable, ScrollView, StyleSheet, AppState, BackHandler, Alert, Linking, Platform, useColorScheme, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -13,6 +13,7 @@ import { unlocked, newlyUnlocked, todayCheer, allRewards } from "./src/rewards.j
 import { t, pickLang, deviceLocale, fmtClock, fmtDuration } from "./src/i18n.js";
 import { THEMES, isPro, effectiveRhythm, canCustomizeRhythm, canExport, canUseTheme, effectiveTheme, resolveMode } from "./src/access.js";
 import { DEFAULT_SETTINGS } from "./src/persist.js";
+import { TARGET, CLOCK, clockSize } from "./src/layout.js";
 import { createStore } from "./src/store.js";
 import { exportCsv, removeExport } from "./src/exporter.js";
 import { planNotifications, ringFor } from "./src/notify_core.js";
@@ -154,6 +155,13 @@ function Main() {
     return () => sub.remove();
   }, [loaded, doTick, persist, resync, refreshDenied]);
 
+  // Android の戻るボタン:記録・設定からはタイマーへ。タイマーではいつもどおり(ホームへ出る。時間は進み続ける)
+  useEffect(() => {
+    if (Platform.OS !== "android" || tab === "timer") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { setTab("timer"); return true; });
+    return () => sub.remove();
+  }, [tab]);
+
   // 購入の状態が変わったら(リズムが変わることがある)お知らせを入れ直す。RevenueCat の返事は次の起動のために覚えておく
   useEffect(() => { if (loaded) resync(ref.current); }, [own.pro]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -207,8 +215,8 @@ function Main() {
         {tab === "timer" && <TimerScreen {...{ s, th, L, data, now, rhythm, onStart, runTimer, denied }} />}
         {tab === "records" && <RecordsScreen {...{ s, th, L, lang, sessions: data.sessions, now, own }} />}
         {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit, forget: () => { store.forget(); removeExport(); } }} />}
+        {toast && <View style={s.toast} accessibilityLiveRegion="polite"><Text style={s.toastText}>{toast.text}</Text></View>}
       </View>
-      {toast && <View style={s.toast}><Text style={s.toastText}>{toast.text}</Text></View>}
       <SafeAreaView edges={["bottom"]} style={s.tabs}>
         {[["timer", "tabTimer"], ["records", "tabRecords"], ["settings", "tabSettings"]].map(([k, label]) => (
           <Pressable key={k} onPress={() => setTab(k)} style={s.tab} accessibilityRole="tab" accessibilityState={{ selected: tab === k }}>
@@ -232,6 +240,8 @@ function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, denied })
   const done = useMemo(() => todayDone(data.sessions, now), [data.sessions, today]);
   const cheer = todayCheer(done, rhythm.dailyGoal);
   const p = T.progress(tm, now);
+  const { width, fontScale } = useWindowDimensions();
+  const clock = fmtClock(shown);
   const color = tm.phase === "break" ? th.sub : th.accent;
 
   const confirmReset = () => Alert.alert(L("resetTitle"), L("resetBody"), [
@@ -243,7 +253,7 @@ function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, denied })
     <ScrollView contentContainerStyle={s.center}>
       <Text style={s.phase} accessibilityRole="header">{label}</Text>
       {tm.status === "paused" && <Text style={s.sub}>{L("paused")}</Text>}
-      <Text style={[s.clock, { color: tm.phase === "ready" ? th.sub : th.text }]} accessibilityLabel={fmtClock(shown)}>{fmtClock(shown)}</Text>
+      <Text allowFontScaling={false} numberOfLines={1} style={[s.clock, { color: tm.phase === "ready" ? th.sub : th.text, fontSize: clockSize(width, clock, fontScale) }]} accessibilityLabel={clock}>{clock}</Text>
       <View style={s.bar}><View style={[s.barFill, { width: `${Math.round(p * 100)}%`, backgroundColor: color }]} /></View>
 
       <View style={s.row}>
@@ -252,7 +262,7 @@ function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, denied })
         {tm.status === "paused" && <Btn s={s} primary label={L("resume")} onPress={() => runTimer((st, r, w, m) => T.resume(st, w, m))} />}
         {tm.phase !== "ready" && <Btn s={s} label={L("skip")} onPress={() => runTimer(T.skip)} />}
       </View>
-      {tm.phase === "break" && <Pressable onPress={onStart}><Text style={s.link}>{L("startBreakEarly")}</Text></Pressable>}
+      {tm.phase === "break" && <LinkBtn s={s} label={L("startBreakEarly")} onPress={onStart} button />}
 
       <View style={s.dots} accessibilityLabel={L("roundOf", { n: done, goal: rhythm.dailyGoal })}>
         {Array.from({ length: rhythm.dailyGoal }, (_, i) => (
@@ -264,7 +274,7 @@ function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, denied })
       <Text style={[s.small, { marginTop: 24 }]}>{L("rhythmLine", { focus: rhythm.focusMin, brk: rhythm.breakMin, long: rhythm.longBreakMin, every: rhythm.longEvery })}</Text>
       {tm.phase !== "ready" || tm.status !== "idle" ? null : <Text style={s.small}>{L("notifHint")}</Text>}
       {denied && data.settings.notif && <Denied s={s} L={L} />}
-      {tm.phase !== "ready" && <Pressable onPress={confirmReset} style={{ marginTop: 28 }}><Text style={s.link}>{L("reset")}</Text></Pressable>}
+      {tm.phase !== "ready" && <View style={{ marginTop: 12 }}><LinkBtn s={s} label={L("reset")} onPress={confirmReset} button /></View>}
     </ScrollView>
   );
 }
@@ -349,12 +359,12 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, t
         {RH.map(([k, label, unit, d]) => (
           <View key={k} style={s.line}>
             <Text style={[s.body, { flex: 1 }]}>{L(label)}</Text>
-            {pro && <Btn s={s} small label="−" onPress={() => step(k, -d)} />}
+            {pro && <Btn s={s} small label="−" say={L("less", { name: L(label) })} onPress={() => step(k, -d)} />}
             <Text style={[s.body, s.num]}>{r[k]} {L(unit)}</Text>
-            {pro && <Btn s={s} small label="+" onPress={() => step(k, d)} />}
+            {pro && <Btn s={s} small label="+" say={L("more", { name: L(label) })} onPress={() => step(k, d)} />}
           </View>
         ))}
-        {canCustomizeRhythm(own) ? <Pressable onPress={() => setSettings({ rhythm: T.DEFAULT_RHYTHM })}><Text style={s.link}>{L("rhythmDefault")}</Text></Pressable> : <Text style={s.small}>{L("rhythmLockedNote")}</Text>}
+        {canCustomizeRhythm(own) ? <LinkBtn s={s} label={L("rhythmDefault")} onPress={() => setSettings({ rhythm: T.DEFAULT_RHYTHM })} button /> : <Text style={s.small}>{L("rhythmLockedNote")}</Text>}
       </View>
 
       <View style={s.card}>
@@ -363,7 +373,7 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, t
           {THEMES.map((x) => {
             const can = canUseTheme(own, x.id);
             return (
-              <Pressable key={x.id} disabled={!can} onPress={() => setSettings({ themeId: x.id })} style={[s.chip, { borderColor: st.themeId === x.id && can ? x.accent : th.line, opacity: can ? 1 : 0.5 }]} accessibilityState={{ disabled: !can, selected: st.themeId === x.id }}>
+              <Pressable key={x.id} disabled={!can} onPress={() => setSettings({ themeId: x.id })} accessibilityRole="radio" style={[s.chip, s.target, { borderColor: st.themeId === x.id && can ? x.accent : th.line, opacity: can ? 1 : 0.5 }]} accessibilityState={{ disabled: !can, selected: st.themeId === x.id }}>
                 <View style={[s.swatch, { backgroundColor: x.accent }]} />
                 <Text style={s.chipText}>{L("theme_" + x.id)}{can ? "" : ` (${L("proLocked")})`}</Text>
               </Pressable>
@@ -383,20 +393,20 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, t
         <Text style={s.body}>{L("proPrice", { price: pur.price(lang) })}</Text>
         {["proFeature1", "proFeature2", "proFeature3"].map((k) => <Text key={k} style={s.body}>・{L(k)}</Text>)}
         {pro ? <Text style={s.body}>{L("proOwned")}</Text> : pur.ready ? <Btn s={s} primary label={L("proBuy")} onPress={pur.buy} disabled={pur.busy} /> : <Text style={s.small}>{L("proNotReady")}</Text>}
-        {pur.can && <Pressable onPress={pur.restore}><Text style={s.link}>{L("proRestore")}</Text></Pressable>}
+        {pur.can && <LinkBtn s={s} label={L("proRestore")} onPress={pur.restore} button />}
         {!!pur.msg && <Text style={s.small}>{L(pur.msg)}</Text>}
       </View>
 
       <View style={s.card}>
         <Text style={s.h2}>{L("aboutTitle")}</Text>
         <Text style={s.small}>{L("privacySummary")}</Text>
-        <Pressable onPress={() => open(PRIVACY_URL)}><Text style={s.link}>{L("privacy")}</Text></Pressable>
-        <Pressable onPress={() => open(TERMS_URL)}><Text style={s.link}>{L("terms")}</Text></Pressable>
-        <Pressable onPress={() => Linking.openURL(CONTACT_URL).catch(() => Alert.alert(L("contactTitle"), CONTACT_EMAIL))}><Text style={s.link}>{L("contact")}</Text></Pressable>
-        <Pressable onPress={() => open(COMPANY_URL)}><Text style={s.small}>{L("company")} ・ {L("version", { v: VERSION })}</Text></Pressable>
+        <LinkBtn s={s} label={L("privacy")} onPress={() => open(PRIVACY_URL)} />
+        <LinkBtn s={s} label={L("terms")} onPress={() => open(TERMS_URL)} />
+        <LinkBtn s={s} label={L("contact")} onPress={() => Linking.openURL(CONTACT_URL).catch(() => Alert.alert(L("contactTitle"), CONTACT_EMAIL))} />
+        <Pressable accessibilityRole="link" style={s.target} onPress={() => open(COMPANY_URL)}><Text style={[s.small, { marginTop: 0 }]}>{L("company")} ・ {L("version", { v: VERSION })}</Text></Pressable>
       </View>
 
-      <Pressable onPress={erase} style={{ marginVertical: 24 }}><Text style={s.danger}>{L("eraseTitle")}</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={erase} style={[s.target, { marginVertical: 10 }]}><Text style={s.danger}>{L("eraseTitle")}</Text></Pressable>
     </ScrollView>
   );
 }
@@ -407,7 +417,7 @@ function Choice({ s, title, value, options, onChange }) {
       <Text style={s.h2}>{title}</Text>
       <View style={s.wrap}>
         {options.map(([v, label]) => (
-          <Pressable key={v} onPress={() => onChange(v)} style={[s.chip, value === v && s.chipOn]} accessibilityRole="radio" accessibilityState={{ checked: value === v }}>
+          <Pressable key={v} onPress={() => onChange(v)} style={[s.chip, s.target, value === v && s.chipOn]} accessibilityRole="radio" accessibilityState={{ checked: value === v }}>
             <Text style={s.chipText}>{label}</Text>
           </Pressable>
         ))}
@@ -421,14 +431,19 @@ function Denied({ s, L }) {
   return (
     <View>
       <Text style={s.small}>{L("notifDenied")}</Text>
-      <Pressable accessibilityRole="link" onPress={() => Linking.openSettings().catch(() => {})}><Text style={s.link}>{L("openSettings")}</Text></Pressable>
+      <LinkBtn s={s} label={L("openSettings")} onPress={() => Linking.openSettings().catch(() => {})} />
     </View>
   );
 }
 
-function Btn({ s, label, onPress, primary, small, disabled }) {
+// 下線の文字だけのボタン。文字は小さくても、押せる所は 48 以上にする
+function LinkBtn({ s, label, onPress, button }) {
+  return <Pressable onPress={onPress} accessibilityRole={button ? "button" : "link"} style={s.target}><Text style={s.link}>{label}</Text></Pressable>;
+}
+
+function Btn({ s, label, say, onPress, primary, small, disabled }) {
   return (
-    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" style={({ pressed }) => [s.btn, primary && s.btnPrimary, small && s.btnSmall, (pressed || disabled) && { opacity: 0.6 }]}>
+    <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={say} style={({ pressed }) => [s.btn, s.target, primary && s.btnPrimary, small && s.btnSmall, (pressed || disabled) && { opacity: 0.6 }]}>
       <Text style={[s.btnText, primary && s.btnTextPrimary]}>{label}</Text>
     </Pressable>
   );
@@ -441,7 +456,8 @@ function makeStyles(th) {
     center: { alignItems: "center", paddingHorizontal: 24, paddingTop: 48, paddingBottom: 40 },
     page: { padding: 20, paddingBottom: 40 },
     phase: { color: th.sub, fontSize: 18, letterSpacing: 2 },
-    clock: { fontSize: 76, fontWeight: "200", fontVariant: ["tabular-nums"], marginVertical: 12 },
+    target: { minHeight: TARGET, minWidth: TARGET, justifyContent: "center" },
+    clock: { fontSize: CLOCK, fontWeight: "200", fontVariant: ["tabular-nums"], marginVertical: 12 },
     bar: { width: "100%", height: 4, borderRadius: 2, backgroundColor: th.line, overflow: "hidden", marginBottom: 28 },
     barFill: { height: 4 },
     row: { flexDirection: "row", gap: 12, justifyContent: "center", marginBottom: 12 },
@@ -457,7 +473,7 @@ function makeStyles(th) {
     big: { color: th.text, fontSize: 28, fontWeight: "300", marginTop: 4 },
     card: { backgroundColor: th.card, borderRadius: 14, padding: 16, marginBottom: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: th.line },
     half: { flex: 1, marginBottom: 2 },
-    chart: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", height: 160, marginTop: 8 },
+    chart: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", minHeight: 160, marginTop: 8 },
     col: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 4 },
     colBar: { width: 18, borderRadius: 4 },
     wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
@@ -465,19 +481,19 @@ function makeStyles(th) {
     chipOn: { borderColor: th.accent },
     chipText: { color: th.text, fontSize: 14 },
     swatch: { width: 14, height: 14, borderRadius: 7 },
-    line: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
-    num: { minWidth: 72, textAlign: "center" },
+    line: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 6 },
+    num: { minWidth: 64, textAlign: "center" },
     btn: { borderWidth: 1, borderColor: th.line, borderRadius: 24, paddingVertical: 12, paddingHorizontal: 26, alignItems: "center", marginTop: 6 },
     btnPrimary: { backgroundColor: th.accent, borderColor: th.accent },
     btnSmall: { paddingVertical: 4, paddingHorizontal: 14, marginTop: 0 },
     btnText: { color: th.text, fontSize: 16 },
     btnTextPrimary: { color: "#101318", fontWeight: "600" },
-    link: { color: th.text, textDecorationLine: "underline", fontSize: 14, marginTop: 10 },
+    link: { color: th.text, textDecorationLine: "underline", fontSize: 14 },
     danger: { color: "#D98080", fontSize: 14, textAlign: "center" },
-    toast: { position: "absolute", left: 20, right: 20, bottom: 90, backgroundColor: th.card, borderColor: th.accent, borderWidth: 1, borderRadius: 12, padding: 14 },
+    toast: { position: "absolute", left: 20, right: 20, bottom: 12, backgroundColor: th.card, borderColor: th.accent, borderWidth: 1, borderRadius: 12, padding: 14 },
     toastText: { color: th.text, fontSize: 15, textAlign: "center" },
     tabs: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: th.line, backgroundColor: th.bg },
-    tab: { flex: 1, alignItems: "center", paddingVertical: 12 },
+    tab: { flex: 1, minHeight: TARGET, alignItems: "center", justifyContent: "center", paddingVertical: 12 },
     tabText: { color: th.sub, fontSize: 14 },
     tabOn: { color: th.text, fontWeight: "600" },
   });
