@@ -1,0 +1,55 @@
+name: Weekly site watch
+on:
+  schedule:
+    - cron: '27 19 * * 2'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: weekly-site-watch
+jobs:
+  inspect:
+    if: github.repository_owner == 'motonory-a' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check pages without deployment credentials
+        timeout-minutes: 33
+        run: |
+          python3 -m venv "$RUNNER_TEMP/watch-env"
+          "$RUNNER_TEMP/watch-env/bin/pip" install -q playwright==1.55.0 lxml==6.1.1
+          "$RUNNER_TEMP/watch-env/bin/python" .github/site_watch.py > "$RUNNER_TEMP/watch.md"
+      - name: Check search and privacy in the same run
+        if: always() && !cancelled() && hashFiles('.github/growth_check.py') != ''
+        timeout-minutes: 18
+        run: |
+          "$RUNNER_TEMP/watch-env/bin/python" .github/growth_check.py > "$RUNNER_TEMP/growth.md"
+      - name: Save report on a separate branch
+        if: always() && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECK_STATUS: ${{ job.status }}
+        run: |
+          cd "$RUNNER_TEMP"
+          git init -q -b site-watch results
+          cd results
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          gh auth setup-git
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          if git ls-remote --exit-code origin refs/heads/site-watch; then
+            git fetch --depth=1 origin refs/heads/site-watch
+            git switch --detach FETCH_HEAD
+          fi
+          echo "# Site watch $(date -u +%FT%TZ) · $GITHUB_SHA · $CHECK_STATUS" > latest.md
+          if [ -s ../watch.md ]; then cat ../watch.md >> latest.md; else echo "点検未完了。Actions のログを確認。" >> latest.md; fi
+          if [ -e ../growth.md ]; then
+            echo "# Search and privacy · $(date -u +%FT%TZ) · $GITHUB_SHA · $CHECK_STATUS" > growth.md
+            if [ -s ../growth.md ]; then cat ../growth.md >> growth.md; else echo "検査未完了。Actions ログを確認。" >> growth.md; fi
+            git add growth.md
+          fi
+          git add latest.md
+          git commit -qm 'Weekly checks [skip ci]'
+          git push origin HEAD:refs/heads/site-watch
