@@ -4,7 +4,7 @@
 export const REPORT_REASONS = ["wrong", "overclaim", "offensive", "personal", "other"];
 export const REPORT_MAX = 2000; // 報告する文の長さの上限
 export const REPORT_DAYS = 30;
-const PER_DEVICE = 10, PER_MIN = 5, DAY = 86400000;
+const PER_DEVICE = 10, PER_PLACE = 30, PER_MIN = 5, PAGE = 200, DAY = 86400000;
 const json = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
 export function validateReport(b, kinds) {
@@ -22,9 +22,17 @@ export class Reports {
     try {
       const op = new URL(request.url).pathname.slice(1), p = await request.json();
       if (op === "add") return json(await this.add(p, Date.now()));
-      if (op === "list") return json({ reports: [...(await this.storage.list({ prefix: "r:", reverse: true, limit: 200 })).values()].map((v) => JSON.parse(v)) });
+      if (op === "list") return json(await this.list(p, Date.now()));
       return json({ error: "not_found" }, 404);
     } catch { return json({ error: "server_error" }, 500); }
+  }
+
+  // 新しい順に200件ずつ。続きがあれば more:true と、次に渡す next を返す。消す予約が遅れていても、30日より古い物は出さない
+  async list({ before }, now) {
+    const got = [...(await this.storage.list({ prefix: "r:", reverse: true, limit: PAGE + 1, ...(before ? { end: before } : {}) }))]
+      .filter(([k]) => k >= `r:${new Date(now - REPORT_DAYS * DAY).toISOString()}`);
+    const page = got.slice(0, PAGE), more = got.length > PAGE;
+    return { reports: page.map(([, v]) => JSON.parse(v)), more, ...(more ? { next: page[PAGE - 1][0] } : {}) };
   }
 
   async add({ device, who, kind, reason, text, max }, now) {
@@ -32,13 +40,16 @@ export class Reports {
     if (m !== this.minute) { this.hits.clear(); this.minute = m; }
     if ((this.hits.get(who) || 0) >= PER_MIN) return { error: "too_fast" };
     this.hits.set(who, (this.hits.get(who) || 0) + 1);
-    const day = new Date(now).toISOString().slice(0, 10), mine = `n:${day}:${device}`, all = `n:${day}:all`;
+    const day = new Date(now).toISOString().slice(0, 10), mine = `n:${day}:${device}`, place = `n:${day}:w:${who}`, all = `n:${day}:all`;
     await this.dropOldCounts(day);
     const n = Number((await this.storage.get(mine)) || 0), total = Number((await this.storage.get(all)) || 0);
     if (n >= PER_DEVICE) return { error: "report_limit" };
+    const near = Number((await this.storage.get(place)) || 0);
+    if (near >= PER_PLACE) return { error: "report_limit" };
     if (total >= max) return { error: "report_full" };
     const at = new Date(now).toISOString();
     await this.storage.put(mine, String(n + 1));
+    await this.storage.put(place, String(near + 1));
     await this.storage.put(all, String(total + 1));
     await this.storage.put(`r:${at}:${crypto.randomUUID()}`, JSON.stringify({ at, kind, reason, text }));
     if ((await this.storage.getAlarm()) === null) await this.storage.setAlarm(now + REPORT_DAYS * DAY);

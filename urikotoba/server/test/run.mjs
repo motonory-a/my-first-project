@@ -43,6 +43,8 @@ globalThis.fetch = async (url, opt = {}) => {
     const id = decodeURIComponent(u.split("/").pop());
     const e = RC[id] === "active" ? { pro: { expires_date: new Date(realNow() + 30 * 86400000).toISOString() } }
       : RC[id] === "expired" ? { pro: { expires_date: new Date(realNow() - 86400000).toISOString() } } : {};
+    const own = globalThis.RC_BUY?.[id]; // { tx: 購入の番号, date: 最初に買った日 }
+    if (own) return new Response(JSON.stringify({ subscriber: { entitlements: { pro: { expires_date: own.exp || new Date(Date.now() + 86400000).toISOString(), product_identifier: "m" } }, subscriptions: { [own.key || "m"]: { store: "app_store", ...(own.tx ? { store_transaction_id: own.tx } : {}), ...(own.exp ? {} : { original_purchase_date: own.date || "2026-12-01T00:00:00Z" }) } } } }), { status: 200 });
     return new Response(JSON.stringify({ subscriber: { entitlements: e } }), { status: 200 });
   }
   if (u.includes("api.anthropic.com")) {
@@ -220,7 +222,7 @@ const envA = baseEnv();
   for (let i = 0; i < 82; i++) AIQ.push("形がおかしい");
   const b2 = aiCalls;
   for (let i = 0; i < 82; i++) last = await call(env2, "/generate", gen(id2));
-  check("会員も、失敗が続いたら1日80回でAIを呼ばなくなる", aiCalls - b2 === 80 && last[1].error === "too_many_tries");
+  check("会員も、失敗が続いたら1日55回でAIを呼ばなくなる", aiCalls - b2 === 55 && last[1].error === "too_many_tries");
   AIQ.length = 0;
 
   const env3 = { ...baseEnv(), AI_GLOBAL_PER_DAY: "3" }; const id3 = dev(15); RC[id3] = "active";
@@ -317,9 +319,53 @@ const envA = baseEnv();
   const b6 = aiCalls; const [s6] = await call({ ...baseEnv(), MODEL: "claude-opus-5-5" }, "/generate", gen(dev(84)));
   check("費用を計算していないモデルに変わっていたら、AIを呼ばない", s6 === 503 && aiCalls === b6);
 
+  // 会員は、端末ではなく購入の番号で数える
+  {
+    const e = baseEnv(); globalThis.RC_BUY = {}; let n = 0; const calls0 = aiCalls;
+    for (let d = 0; d < 5; d++) { const id = dev(300 + d); globalThis.RC_BUY = { [id]: { tx: "2000000123456789" } }; for (let i = 0; i < 50; i++) if ((await call(e, "/generate", gen(id)))[1].ok) n++; }
+    check("会員1つの権利を5台へ移しても、合わせて1日50回まで", n === 50 && aiCalls - calls0 === 50, `(${n}回成功)`);
+    const id9 = dev(309); globalThis.RC_BUY = { [id9]: { tx: "2000000123456789" } };
+    check("残りの回数も、購入の番号で数えた物を見せる", (await call(e, "/status?deviceId=" + id9, null, "GET"))[1].left === 0);
+    const id8 = dev(308); globalThis.RC_BUY[id8] = { tx: "2000000999999999" };
+    check("別の購入なら、別に50回使える", (await call(e, "/generate", gen(id8)))[1].status?.left === 49);
+    const all = JSON.stringify([[...e.LIMITER.m], e.LIMITER.sent]);
+    check("購入の番号そのものは、記録係に渡さない・残さない(短い符号だけ)", !all.includes("2000000123456789") && !all.includes("2000000999999999"));
+    const a = dev(310), b = dev(311), e5 = baseEnv(); globalThis.RC_BUY = { [a]: { tx: "GPA.1234-5678-9012-34567", key: "m:monthly" } }; await call(e5, "/generate", gen(a));
+    globalThis.RC_BUY = { [b]: { tx: "GPA.1234-5678-9012-34567..3", key: "m:monthly" } };
+    check("Google Play の更新(番号の後ろに ..3 が付く)でも、同じ購入として数える", (await call(e5, "/generate", gen(b)))[1].status?.left === 48);
+    const c1 = dev(312), c2 = dev(313), e6 = baseEnv(); globalThis.RC_BUY = { [c1]: { date: "2026-12-03T01:02:03Z" } }; await call(e6, "/generate", gen(c1)); globalThis.RC_BUY = { [c2]: { date: "2026-12-03T01:02:03Z" } };
+    check("購入の番号が無い返事なら、最初に買った日時で数える", (await call(e6, "/generate", gen(c2)))[1].status?.left === 48);
+    const x1 = dev(315), x2 = dev(316), e8 = baseEnv(), exp = "2099-01-01T00:00:00Z"; globalThis.RC_BUY = { [x1]: { exp } }; await call(e8, "/generate", gen(x1)); globalThis.RC_BUY = { [x2]: { exp } };
+    check("番号も日付も無い返事でも、端末ごとには数えない(期限の日時で数える)", (await call(e8, "/generate", gen(x2)))[1].status?.left === 48);
+    const m1 = dev(314), e7 = baseEnv(); globalThis.RC_BUY = { [m1]: { tx: "3000000000000001" } }; await call(e7, "/generate", gen(m1));
+    NOW_SHIFT = 11 * 60000; globalThis.RC_DOWN = true; const st7 = (await call(e7, "/status?deviceId=" + m1, null, "GET"))[1]; NOW_SHIFT = 2 * 86400000; const st8 = (await call(e7, "/status?deviceId=" + m1, null, "GET"))[1]; globalThis.RC_DOWN = false; NOW_SHIFT = 0;
+    check("RevenueCat が止まっても、さっき確かめた会員は期限まで会員として扱う", st7.paid === true && st8.paid === false);
+    globalThis.RC_BUY = null;
+  }
+  // 成功のあとの送り直しが失敗しても、回数を戻さない
+  {
+    const e = baseEnv(), id = dev(320), q2 = { requestId: "req_again0001" };
+    await call(e, "/generate", gen(id, q2)); AIQ.push(500); const [, f] = await call(e, "/generate", gen(id, q2));
+    check("成功 → 同じ番号の送り直しが失敗、でも残りは2のまま(3に戻らない)", f.status?.left === 2, `(${f.status?.left})`);
+    AIQ.push(500); await call(e, "/generate", gen(id, q2));
+    check("そのあと同じ番号で成功しても、二重に数えない", (await call(e, "/generate", gen(id, q2)))[1].status.left === 2);
+    AIQ.push(500); const id2 = dev(321); const [, f2] = await call(e, "/generate", gen(id2, { requestId: "req_first00001" }));
+    check("はじめての依頼が失敗したときは、今までどおり戻す", f2.status.left === 3);
+  }
+  // 同じ家や会社の IPv6 は、下の桁だけ変えても同じ所とみなす
+  {
+    const e = { ...baseEnv(), RATE_PER_MIN: "6" }; let k = 0;
+    for (let i = 0; i < 12; i++) if ((await call(e, "/generate", gen(dev(400 + i)), "POST", `2001:db8:0:1::${(i + 1).toString(16)}`))[0] === 200) k++;
+    check("IPv6 の下の桁を変えても、1分6回の制限をすり抜けられない", k === 6, `(${k}回)`);
+    check("IPv6 の別の所(上の64桁が違う)は止めない", (await call(e, "/generate", gen(dev(420)), "POST", "2001:db8:0:2::1"))[0] === 200);
+  }
   const m = (n, yen) => COST.monthlyCostYen?.(n, COST_PER_CALL_MAX_USD, yen);
   const worst = COST.takeHomeYen?.(9800 / 12, 0.30);
   check("赤字にならない条件:1日50回を31日使い切っても、年額・手数料30%の手取りを超えない", m(50) < worst, `(${m(50)} / ${worst})`);
+  const T = limits(Object.fromEntries([...fs.readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8").matchAll(/^([A-Z_]+) = "([^"]*)"/gm)].map((x) => [x[1], x[2]])));
+  check("会員の上限(失敗も数えて1日55回)は、設定・初期値とも同じで、つくれる50回はそのまま", T.PAID_TRIES_PER_DAY === 55 && limits({}).PAID_TRIES_PER_DAY === 55 && T.PAID_PER_DAY === 50);
+  // 更新の日は購入の番号が変わり、その日だけ2回分になりうる(31日+1日ぶんで計算する)
+  check("赤字は出ない設定:上限いっぱい(更新の日の重なりも足す)使われても、1ドル162円まで、いちばん低い手取りを超えない", m(T.PAID_TRIES_PER_DAY, 162) * 32 / 31 < worst, `(${m(T.PAID_TRIES_PER_DAY, 162) * 32 / 31} / ${worst})`);
   const dep = fs.readFileSync(new URL("../DEPLOY.md", import.meta.url), "utf8");
   check("手順書の「赤字にならない回数」が計算と合っている", [[980, 0.15], [980, 0.30], [9800 / 12, 0.15], [9800 / 12, 0.30]].every(([p, f]) => dep.includes(`${Math.floor(COST.takeHomeYen?.(p, f))}円`) && dep.includes(`1日${COST.safeCallsPerDay?.(p, f, COST_PER_CALL_MAX_USD)}回`)));
 }

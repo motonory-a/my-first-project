@@ -81,7 +81,7 @@ export const COST_PER_CALL_MAX_USD = costUsd(INPUT_TOKENS_MAX, MAX_TOKENS);
 // 回数(wrangler.toml の [vars] で変えられる。ここは無いときの値)
 // 〜_PER_DAY は「ちゃんと作れた回数」。〜_TRIES と AI_GLOBAL_PER_DAY は「AIを呼んだ回数」(失敗も数える=費用の上限)。
 const DEF = {
-  FREE_PER_DAY: 3, FREE_TRIES_PER_DAY: 6, PAID_PER_DAY: 50, PAID_TRIES_PER_DAY: 80,
+  FREE_PER_DAY: 3, FREE_TRIES_PER_DAY: 6, PAID_PER_DAY: 50, PAID_TRIES_PER_DAY: 55,
   FREE_GLOBAL_PER_DAY: 1000, AI_GLOBAL_PER_DAY: 3000, DAILY_BUDGET_USD: 6,
   RATE_PER_MIN: 6, STATUS_PER_MIN: 30, AI_TIMEOUT_MS: 30000,
 };
@@ -130,7 +130,7 @@ export class Limiter {
       const p = await request.json();
       const now = Date.now();
       if (op === "begin") return json(await this.begin(p, now));
-      if (op === "finish") { this.busy.delete(`${p.deviceId}:${p.requestId}`); return json({ ok: true }); }
+      if (op === "finish") { this.busy.delete(`${p.id}:${p.requestId}`); return json({ ok: true }); }
       if (op === "release") return json(await this.release(p, now));
       if (op === "status") return json(await this.statusOp(p, now));
       return json({ error: "not_found" }, 404);
@@ -169,9 +169,9 @@ export class Limiter {
     return { paid, left: Math.max(0, perDay - c.ok), perDay, freePerDay: L.FREE_PER_DAY, paidPerDay: L.PAID_PER_DAY };
   }
 
-  async statusOp({ deviceId, paid, who, L }, now) {
+  async statusOp({ id, paid, who, L }, now) {
     if (!this.hit(`s:${who}`, L.STATUS_PER_MIN, now)) return { error: "too_fast" };
-    return this.view(await this.counts(deviceId, !!paid, today(now)), !!paid, L);
+    return this.view(await this.counts(id, !!paid, today(now)), !!paid, L);
   }
 
   // AIを呼ぶ前:上限を確かめ、通るなら「作れた回数」を仮に1つ進め、「AIを呼んだ回数」を1つ進める(一度にまとめて行う)
@@ -179,7 +179,7 @@ export class Limiter {
   async begin(p, now) {
     if (!this.hit(`r:${p.who}`, p.L.RATE_PER_MIN, now)) return { error: "too_fast" };
     if (!p.requestId) return this.count(p, now);
-    const b = `${p.deviceId}:${p.requestId}`;
+    const b = `${p.id}:${p.requestId}`;
     if ((this.busy.get(b) || 0) > now) return { error: "in_progress" };
     if (this.busy.size > 5000) this.busy.clear();
     this.busy.set(b, now + BUSY_MS);
@@ -188,13 +188,13 @@ export class Limiter {
     return r;
   }
 
-  async count({ deviceId, paid, requestId, L }, now) {
+  async count({ id, paid, requestId, L }, now) {
     paid = !!paid;
     const day = today(now);
     await this.sweep(day);
-    const c = await this.counts(deviceId, paid, day);
+    const c = await this.counts(id, paid, day);
     const st = this.view(c, paid, L);
-    const kReq = requestId ? K.req(day, paid, deviceId, requestId) : "";
+    const kReq = requestId ? K.req(day, paid, id, requestId) : "";
     const again = !!kReq && !!(await this.storage.get(kReq));
     if (!again && st.left <= 0) return { error: paid ? "day_limit" : "free_used_up", status: st };
     if (c.tries >= (paid ? L.PAID_TRIES_PER_DAY : L.FREE_TRIES_PER_DAY)) return { error: "too_many_tries", status: st };
@@ -206,21 +206,24 @@ export class Limiter {
     if (!paid) put[kGFree] = String(c.gFree + 1);
     if (kReq) put[kReq] = "1";
     await this.storage.put(put);
-    return { ok: true, day, status: this.view({ ...c, ok }, paid, L) };
+    return { ok: true, day, again, status: this.view({ ...c, ok }, paid, L) };
   }
 
   // ちゃんと作れなかったとき:仮に進めた「作れた回数」を戻す(「AIを呼んだ回数」は戻さない=費用の上限は守る)
-  async release({ deviceId, paid, requestId, day, L }, now) {
+  // 前に成功して数えた依頼の送り直し(again)が失敗したときは、何も戻さない(戻すと、成功した分まで無かったことになるため)
+  async release({ id, paid, requestId, again, day, L }, now) {
     paid = !!paid;
-    if (requestId) { this.busy.delete(`${deviceId}:${requestId}`); await this.storage.delete(K.req(day || today(now), paid, deviceId, requestId)); }
-    const k = K.ok(day || today(now), paid, deviceId);
+    if (requestId) this.busy.delete(`${id}:${requestId}`);
+    if (again) return this.view(await this.counts(id, paid, today(now)), paid, L);
+    if (requestId) await this.storage.delete(K.req(day || today(now), paid, id, requestId));
+    const k = K.ok(day || today(now), paid, id);
     const n = Number((await this.storage.get(k)) || 0);
     if (n > 0) await this.storage.put(k, String(n - 1));
-    return this.view(await this.counts(deviceId, paid, today(now)), paid, L);
+    return this.view(await this.counts(id, paid, today(now)), paid, L);
   }
 }
 
-// 記録係に頼む(渡すのは端末の印・有料かどうか・送り元の要約・回数の決まりだけ)
+// 記録係に頼む(渡すのは数える相手(無料は端末の印、会員は購入の番号の短い符号)・有料かどうか・送り元の要約・回数の決まりだけ)
 async function gate(env, op, payload) {
   const stub = env.LIMITER.get(env.LIMITER.idFromName("global"));
   const r = await stub.fetch(`https://limiter/${op}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...payload, L: limits(env) }) });
@@ -228,27 +231,49 @@ async function gate(env, op, payload) {
 }
 
 // 月額・年額の会員か(RevenueCat に聞く)。秘密キーが無いときは「会員ではない」として扱う(安全側)。
-// 会員だと分かったら、このサーバーのメモリに10分だけ覚えておく(保存はしない)。
-// true=会員 / false=会員ではない / null=確かめられなかった(RevenueCat が止まっている・遅い)。null のときは無料として数えるが、画面には正直に伝える。
+// 返すもの:{ owner }=会員(owner は購入の番号の短い符号)/ false=会員ではない / null=確かめられなかった。null のときは無料として数えるが、画面には正直に伝える。
+// 会員の回数は、端末ではなく購入ごとに数える(権利を別の端末へ移しても、1日50回は合わせて50回)。
+// 会員だと分かったら、このサーバーのメモリに10分だけ覚えておく(保存はしない)。RevenueCat が止まったときは、覚えている期限まで会員として扱う。
 const paidSeen = new Map();
+// 購入の番号。Google Play は更新のたびに後ろに「..番号」が付くので、それを除く。番号が無い返事では、最初に買った日時、それも無ければ期限の日時を使う(端末ごとには数えない)
+function purchaseKey(sub, ent) {
+  const pid = String(ent.product_identifier || ""), subs = sub.subscriptions || {};
+  const one = subs[pid] || Object.entries(subs).find(([k]) => pid && k.split(":")[0] === pid.split(":")[0])?.[1] || {};
+  const tx = String(one.store_transaction_id || "").replace(/\.\.\d+$/, "");
+  if (tx) return `tx:${one.store || ""}:${tx}`;
+  const first = one.original_purchase_date || one.purchase_date || ent.purchase_date;
+  return first ? `date:${pid}:${first}` : `exp:${pid}:${ent.expires_date}`;
+}
 async function isPaid(env, deviceId) {
   const seen = paidSeen.get(deviceId);
-  if (seen && seen > Date.now()) return true;
+  if (seen && seen.until > Date.now()) return seen;
   if (!env.REVENUECAT_SECRET) return false;
+  const unknown = () => (seen && seen.exp > Date.now() ? seen : null);
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 5000);
   try {
     const r = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(deviceId)}`, { signal: ctl.signal, headers: { authorization: `Bearer ${env.REVENUECAT_SECRET}` } });
-    if (!r.ok) return null;
-    const d = await r.json();
-    const e = d?.subscriber?.entitlements?.[ENTITLEMENT];
+    if (!r.ok) return unknown();
+    const sub = (await r.json())?.subscriber || {};
+    const e = sub.entitlements?.[ENTITLEMENT];
     // 月額・年額は期限つき。期限(expires_date)が今より先のときだけ会員
-    const active = !!e && !!e.expires_date && Date.parse(e.expires_date) > Date.now();
-    if (active) { if (paidSeen.size > 5000) paidSeen.clear(); paidSeen.set(deviceId, Date.now() + 10 * 60 * 1000); }
-    return active;
-  } catch { return null; } finally { clearTimeout(timer); }
+    const exp = e?.expires_date ? Date.parse(e.expires_date) : 0;
+    if (!(exp > Date.now())) { paidSeen.delete(deviceId); return false; }
+    const got = { owner: "m" + (await sha16(purchaseKey(sub, e))), exp, until: Math.min(exp, Date.now() + 10 * 60 * 1000) };
+    if (paidSeen.size > 5000) paidSeen.clear();
+    paidSeen.set(deviceId, got);
+    return got;
+  } catch { return unknown(); } finally { clearTimeout(timer); }
 }
 
-const who = async (request) => sha16(request.headers.get("cf-connecting-ip") || "unknown");
+// 送り元の短い要約。IPv6 は、1つの家や会社に割り当てられる上の64桁(/64)でまとめる
+function network(ip) {
+  if (!ip.includes(":")) return ip;
+  const [head, tail] = ip.toLowerCase().split("::");
+  const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const full = ip.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
+  return full.slice(0, 4).map((x) => x.replace(/^0+(?=.)/, "")).join(":");
+}
+const who = async (request) => sha16(network(request.headers.get("cf-connecting-ip") || "unknown"));
 const clip = (s, n) => String(s ?? "").trim().slice(0, n);
 
 // AIの返事を、決まった形に整える(知らない欄は捨てる・長すぎる文は切る)
@@ -332,8 +357,9 @@ async function report(request, env) {
 async function readReports(request, env) {
   const key = String(env.REPORT_READ_KEY || "");
   const got = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
-  if (key.length < 16 || !env.REPORTS || (await sha16(got)) !== (await sha16(key))) return json({ error: "not_found" }, 404);
-  return json(await reportBox(env, "list"));
+  if (key.length < 24 || !env.REPORTS || (await sha16(got)) !== (await sha16(key))) return json({ error: "not_found" }, 404);
+  const before = new URL(request.url).searchParams.get("before") || "";
+  return json(await reportBox(env, "list", before.startsWith("r:") ? { before } : {}));
 }
 
 async function generate(request, env) {
@@ -351,14 +377,15 @@ async function generate(request, env) {
   if (env.MODEL && env.MODEL !== PRICE.model) return json({ error: "not_ready" }, 503);
 
   const member = await isPaid(env, deviceId);
-  const paid = member === true;
-  const g = await gate(env, "begin", { deviceId, paid, requestId, who: await who(request) });
+  const paid = !!member;
+  const id = paid ? member.owner : deviceId;
+  const g = await gate(env, "begin", { id, paid, requestId, who: await who(request) });
   if (g.error === "in_progress") return json({ error: "in_progress" }, 409);
   if (g.error === "free_used_up" && member === null) return json({ error: "member_unknown" }, 503);
   if (g.error === "too_fast") return json({ error: "too_fast" }, 429);
   if (!g.ok) return json({ error: g.error || "server_error", status: g.status }, g.error ? 429 : 500);
-  const undo = () => gate(env, "release", { deviceId, paid, requestId, day: g.day });
-  try { return await write(env, { input, tone, g, undo, finish: () => gate(env, "finish", { deviceId, requestId }) }); }
+  const undo = () => gate(env, "release", { id, paid, requestId, again: g.again, day: g.day });
+  try { return await write(env, { input, tone, g, undo, finish: () => gate(env, "finish", { id, requestId }) }); }
   catch { return json({ error: "server_error", status: await undo() }, 500); } // 途中で止まったときも、回数を戻す
 }
 
@@ -387,7 +414,8 @@ export default {
         const id = url.searchParams.get("deviceId") || "";
         if (!ID_RE.test(id)) return json({ error: "bad_device" }, 400);
         if (!env.LIMITER) return json({ error: "not_ready" }, 503);
-        const st = await gate(env, "status", { deviceId: id, paid: (await isPaid(env, id)) === true, who: await who(request) });
+        const member = await isPaid(env, id);
+        const st = await gate(env, "status", { id: member ? member.owner : id, paid: !!member, who: await who(request) });
         return st.error === "too_fast" ? json(st, 429) : json(st);
       }
       if (url.pathname === "/generate" && request.method === "POST") return await generate(request, env);
