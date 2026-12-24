@@ -14,7 +14,7 @@ const MUST = [
   ["Ｎｏ．１のお店", "number1"], ["人気第1位", "number1"], ["顧客満足度１位", "number1"], ["必ずご満足いただけます", "absolute"], ["１００％天然", "hundred"],
   ["1か月で5kg減", "diet"], ["マイナス5キロを実感", "diet"], ["痩身コース", "diet"], ["ﾔｾるお茶", "diet"],
   ["疲労回復に", "disease"], ["代謝アップ", "disease"], ["血行促進", "disease"], ["不眠が改善", "disease"], ["毒素を排出", "disease"],
-  ["痛みが取れる", "cure"], ["美白効果", "skin"], ["肌荒れを防ぐ", "skin"], ["腰痛に効く", "effect"],
+  ["痛みが取れる", "cure"], ["美白効果", "skin"], ["肌荒れを防ぐ", "skin"], ["腰痛に効く", "disease"], ["体に効く", "effect"],
 ];
 for (const [t, id] of MUST) check(`「${t}」で ${id} を見つける`, ids(t).includes(id), `(${ids(t)})`);
 // 2. ふつうの言い方・食べる人を守る注意書きは止めない
@@ -48,6 +48,9 @@ check("メールアドレスを見つける", has("連絡は taro@example.com �
 check("郵便番号・住所を見つける", has("〒100-0001", "address") && has("東京都千代田区千代田1-1", "address"));
 check("「〜様」の名前を見つける", has("田中様からいただいた声", "name") && has("山田 花子様", "name"));
 for (const t of ["お客様に人気です", "皆様のおかげ", "水玉模様のポーチ", "480円(税込)", "1日20個まで", "神奈川県産のいちご", "12-24か月", "2026-12-25", "JAN 4901234567894", "同様に、仕様と多様な柄"]) check(`「${t}」は個人の情報とみなさない`, P.findPersonal(t).length === 0, JSON.stringify(P.findPersonal(t)));
+const MORE = [["東京都新宿区富久町15", "address"], ["新宿区西新宿2-8-1", "address"], ["0312345678", "phone"], ["+81 90-1234-5678", "phone"], ["090.1234.5678", "phone"], ["田中さんの声", "name"], ["佐藤花子ちゃん", "name"], ["タナカ様", "name"], ["カード 4111 1111 1111 1111", "card"], ["1985年4月3日生まれ", "birth"], ["口座 普通 1234567", "bank"]];
+for (const [t, id] of MORE) check(`「${t}」を見つける`, has(t, id), JSON.stringify(P.findPersonal(t)));
+for (const t of ["文様入りの皿", "旧暦様式", "左様です", "唐草文様", "無地と柄様々", "お嬢様気分", "ご家族様2名", "業者様向け", "会員様限定", "ペア様用", "患者様", "職人さんの手仕事", "お花屋さん", "北海道札幌市で3代続く店", "京都府京都市伏見区の酒1本", "新宿区限定100個", "2026年4月3日発売", "創業1985年"]) check(`「${t}」は個人の情報とみなさない`, P.findPersonal(t).length === 0, JSON.stringify(P.findPersonal(t)));
 check("個人の情報らしいものがあるときは、送る前に確かめる", /findPersonal\(/.test(app) && /T\.personalStop/.test(app));
 
 // 6. 同意の前に、AIへ送る物を伝える
