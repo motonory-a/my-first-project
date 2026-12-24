@@ -1732,6 +1732,12 @@ const STONE_KW={crystal:"浄化・万能",rutile:"金運・仕事運",hokuto:"�
 const fmtBirth=b=>{const [y,m,d]=b.split("-").map(Number); return `${y}年${m}月${d}日`};
 
 /* ---------- 画面 ---------- */
+let touched=false;
+function firstTouch(){
+  if(touched)return;
+  touched=true;
+  track("first_touch",{layout:"original"});
+}
 function render(){
   clearTimeout(advanceTimer);
   const cur=flow()[S.step]; let h="";
@@ -2265,6 +2271,7 @@ function bind(cur){
     app.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{S.gender=b.dataset.g; S.result=null; app.querySelectorAll("[data-g]").forEach(z=>z.setAttribute("aria-pressed",z===b))});
     
     
+    for(const event of ["focusin","pointerdown","change"]) $("bd").addEventListener(event,firstTouch);
     bdBind("bd");
     $("next").onclick=()=>{const R=bdRead("bd"); S.birth=R.v||"";
       const e=R.err||"";
