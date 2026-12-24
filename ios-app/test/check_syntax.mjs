@@ -2,7 +2,7 @@
 import { buildSync } from "esbuild";
 let ok = true;
 const check = (n, c, extra = "") => { console.log((c ? "OK  " : "NG  ") + n + extra); ok &&= !!c; };
-for (const f of ["App.js", "index.js", "src/engine.js", "src/daily.js", "src/texts.js", "src/notify.js", "src/purchases.js", "src/images.js", "src/access.js", "src/daily_hints_add.js"]) {
+for (const f of ["App.js", "index.js", "src/engine.js", "src/daily.js", "src/texts.js", "src/scheduler.js", "src/platform.js", "src/notify.js", "src/purchases.js", "src/images.js", "src/access.js", "src/daily_hints_add.js"]) {
   try {
     const r = buildSync({
       entryPoints: [new URL("../" + f, import.meta.url).pathname], bundle: true, write: false, format: "esm", platform: "neutral",

@@ -35,7 +35,7 @@ const strings = (file) => {
   walk(ast);
   return out;
 };
-for (const f of ["src/texts.js", "src/daily_hints_add.js", "src/access.js", "src/daily.js", "src/notify.js", "src/purchases.js", "App.js"]) {
+for (const f of ["src/texts.js", "src/daily_hints_add.js", "src/access.js", "src/daily.js", "src/scheduler.js", "src/platform.js", "src/notify.js", "src/purchases.js", "App.js"]) {
   const bad = strings(f).filter((t) => hit(t).length);
   check(`${f} の文章に言い切り表現がない`, bad.length === 0, bad.length ? `\n    ${bad.map((b) => `「${b}」(${hit(b)})`).join("\n    ")}` : "");
 }

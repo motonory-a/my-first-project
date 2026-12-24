@@ -3,11 +3,13 @@
 // 鍵を入れる・商品を作るのは、App Store Connect と RevenueCat の設定が済んでから(総合担当が行う)。
 import { useEffect, useState, useCallback } from "react";
 import { Platform } from "react-native";
+import { pickPackages, storeInfo } from "./platform.js";
 import { PRODUCTS, ENTITLEMENTS } from "./texts.js";
 
 export const RC_KEYS = { ios: "", android: "" };
-const RC_KEY = RC_KEYS[Platform.OS] || "";
-export const MANAGE_URL = "https://apps.apple.com/account/subscriptions";
+const RC_KEY = Platform.OS === "ios" ? process.env.EXPO_PUBLIC_RC_IOS || RC_KEYS.ios
+  : Platform.OS === "android" ? process.env.EXPO_PUBLIC_RC_ANDROID || RC_KEYS.android : "";
+export const MANAGE_URL = storeInfo(Platform.OS).manage;
 
 let Purchases = null;
 const load = () => {
@@ -37,8 +39,7 @@ export function usePurchases() {
         P.configure({ apiKey: RC_KEY });
         const o = await P.getOfferings();
         const all = o.current?.availablePackages || [];
-        const find = (id) => all.find((p) => p.product?.identifier === id) || null;
-        setPkgs({ monthly: find(PRODUCTS.monthly.id), yearly: find(PRODUCTS.yearly.id), deep: find(PRODUCTS.deep.id) });
+        setPkgs(pickPackages(all, Platform.OS));
         setOwn(entitled(await P.getCustomerInfo()));
         setReady(true);
       } catch {}
@@ -63,5 +64,5 @@ export function usePurchases() {
   }, [busy]);
 
   const price = (kind) => pkgs[kind]?.product?.priceString || PRODUCTS[kind].price;
-  return { can, ready, own, busy, msg, buy, restore, price };
+  return { can, ready, own, busy, msg, buy, restore, price, available: kind => !!pkgs[kind] };
 }

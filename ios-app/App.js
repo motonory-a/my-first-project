@@ -1,8 +1,8 @@
-// 魂の系統鑑定(iPhone アプリ)リュウライド株式会社
+// 魂の系統鑑定(iPhone・Android)リュウライド株式会社
 // サーバーなし。計算も保存も、全部スマホの中だけで行う。
 // 鑑定の計算と文章は、サイト(my-first-project/index.html)から写した src/engine.js をそのまま使う(書き換えない)。
 import React, { useEffect, useMemo, useState } from "react";
-import { View, Text, Pressable, ScrollView, TextInput, Linking, StyleSheet, Switch, Alert, Modal } from "react-native";
+import { BackHandler, Platform, View, Text, Pressable, ScrollView, TextInput, Linking, StyleSheet, Switch, Alert, Modal } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Image } from "expo-image";
@@ -15,14 +15,16 @@ import {
 import { BUST, THUMB } from "./src/images.js";
 import { validBirth, todayCard, luckyDaysOf } from "./src/daily.js";
 import { askPermission, reschedule, cancelAll } from "./src/notify.js";
+import { previousScreen, storeInfo } from "./src/platform.js";
 import { usePurchases, MANAGE_URL } from "./src/purchases.js";
 import { canSeeDeep, canAddMatch, calendarLocked } from "./src/access.js";
 import {
-  APP_NAME, COMPANY, COMPANY_URL, PRIVACY_URL, SHOP_URL, LINE_URL, TERMS_URL, DISCLAIMER, DISCLAIMER_SHORT,
-  PRIVACY_SUMMARY, NOTIF_PERMISSION_NOTE, PASS_FEATURES, DEEP_FEATURES, SUBSCRIPTION_NOTE, FREE_MATCH_LIMIT, PRODUCTS,
+  APP_NAME, COMPANY, COMPANY_URL, PRIVACY_URL, SHOP_URL, LINE_URL, DISCLAIMER, DISCLAIMER_SHORT,
+  NOTIF_PERMISSION_NOTE, PASS_FEATURES, DEEP_FEATURES, FREE_MATCH_LIMIT, PRODUCTS,
 } from "./src/texts.js";
 
 const navy = "#1B1F4B", gold = "#C9993F", ink = "#3A2238", muted = "#66505F", paper = "#FBF6F7", line = "#ECDDE6", rose = "#6E2E5E";
+const { terms: TERMS_URL, termsLabel, privacy: PRIVACY_SUMMARY, note: SUBSCRIPTION_NOTE } = storeInfo(Platform.OS);
 const KEY = "tamashii.v1";
 const CONSENT_V = 1;
 const DEFAULT_PREFS = { morning: true, luckyEve: false, hour: 7, minute: 30 };
@@ -64,15 +66,15 @@ function BirthInput({ value, onChange }) {
   const [m, setM] = useState(value ? String(+value.slice(5, 7)) : "");
   const [d, setD] = useState(value ? String(+value.slice(8, 10)) : "");
   useEffect(() => { onChange(validBirth(y, m, d)); }, [y, m, d]);
-  const f = (v, set, ph, w, max) => (
+  const f = (v, set, ph, unit, max) => (
     <TextInput value={v} onChangeText={(t) => set(t.replace(/[^0-9]/g, "").slice(0, max))} placeholder={ph}
-      keyboardType="number-pad" style={[s.input, { width: w }]} accessibilityLabel={ph} />
+      keyboardType="number-pad" style={[s.input, s.dateField, { flex: max }]} accessibilityLabel={unit} />
   );
   return (
-    <View style={s.row}>
-      {f(y, setY, "1990", 90, 4)}<Text style={s.p}> 年 </Text>
-      {f(m, setM, "1", 56, 2)}<Text style={s.p}> 月 </Text>
-      {f(d, setD, "1", 56, 2)}<Text style={s.p}> 日</Text>
+    <View style={s.dateRow}>
+      {f(y, setY, "1990", "年", 4)}<Text style={s.p}>年</Text>
+      {f(m, setM, "1", "月", 2)}<Text style={s.p}>月</Text>
+      {f(d, setD, "1", "日", 2)}<Text style={s.p}>日</Text>
     </View>
   );
 }
@@ -117,8 +119,8 @@ function Welcome({ st, onDone }) {
         <Text style={s.label}>はじめにお読みください</Text>
         <P>{DISCLAIMER}</P>
         {PRIVACY_SUMMARY.map((x) => <Small key={x}>・{x}</Small>)}
-        <Pressable onPress={() => open(PRIVACY_URL)}><Text style={s.link}>プライバシーポリシーを読む</Text></Pressable>
-        <Pressable onPress={() => setOk(!ok)} accessibilityRole="checkbox" accessibilityState={{ checked: ok }} style={[s.row, { marginTop: 10 }]}>
+        <Pressable style={s.hit} onPress={() => open(PRIVACY_URL)}><Text style={s.link}>プライバシーポリシーを読む</Text></Pressable>
+        <Pressable onPress={() => setOk(!ok)} accessibilityRole="checkbox" accessibilityState={{ checked: ok }} style={[s.row, { minHeight: 48, marginTop: 10 }]}>
           <View style={[s.box, ok && s.boxOn]}>{ok ? <Text style={{ color: "#fff" }}>✓</Text> : null}</View>
           <Text style={[s.p, { flex: 1 }]}>楽しみとしての内容であること、プライバシーポリシーに同意します</Text>
         </Pressable>
@@ -359,7 +361,7 @@ function Match({ st, setSt, own, go }) {
             </View>
             <P>{matchMessage(sc)}</P>
             {R ? <View><Text style={s.b}>{R[0]}</Text><P>{R[1]}</P></View> : null}
-            <Pressable onPress={() => del(i)}><Text style={s.link}>登録を消す</Text></Pressable>
+            <Pressable style={s.hit} onPress={() => del(i)}><Text style={s.link}>登録を消す</Text></Pressable>
           </Card>
         );
       })}
@@ -481,22 +483,22 @@ function Paywall({ pur }) {
       <Card>
         <Text style={s.b}>深掘りパス</Text>
         {PASS_FEATURES.map((x) => <P key={x}>・{x}</P>)}
-        <Btn disabled={!pur.ready || pur.busy || pur.own.pass} onPress={() => pur.buy("monthly")}>{PRODUCTS.monthly.label} {pur.price("monthly")}</Btn>
-        <Btn disabled={!pur.ready || pur.busy || pur.own.pass} onPress={() => pur.buy("yearly")}>{PRODUCTS.yearly.label} {pur.price("yearly")}</Btn>
+        <Btn disabled={!pur.available("monthly") || pur.busy || pur.own.pass} onPress={() => pur.buy("monthly")}>{PRODUCTS.monthly.label} {pur.price("monthly")}</Btn>
+        <Btn disabled={!pur.available("yearly") || pur.busy || pur.own.pass} onPress={() => pur.buy("yearly")}>{PRODUCTS.yearly.label} {pur.price("yearly")}</Btn>
         <Small>{SUBSCRIPTION_NOTE}</Small>
       </Card>
       <Card>
         <Text style={s.b}>魂の設計図(買い切り)</Text>
         {DEEP_FEATURES.map((x) => <P key={x}>・{x}</P>)}
-        <Btn disabled={!pur.ready || pur.busy || pur.own.deep} onPress={() => pur.buy("deep")}>{PRODUCTS.deep.label} {pur.price("deep")}</Btn>
+        <Btn disabled={!pur.available("deep") || pur.busy || pur.own.deep} onPress={() => pur.buy("deep")}>{PRODUCTS.deep.label} {pur.price("deep")}</Btn>
       </Card>
-      {!pur.can || !pur.ready ? <Small style={s.center}>購入の準備中です。もうしばらくお待ちください。</Small> : null}
+      {!pur.can || !pur.ready || !Object.keys(PRODUCTS).every(pur.available) ? <Small style={s.center}>購入の準備中です。もうしばらくお待ちください。</Small> : null}
       {pur.msg ? <P style={s.center}>{pur.msg}</P> : null}
       <Btn kind="sub" disabled={!pur.ready || pur.busy} onPress={pur.restore}>購入を復元する</Btn>
       <View style={[s.row, { justifyContent: "center" }]}>
-        <Pressable onPress={() => open(TERMS_URL)}><Text style={s.link}>利用規約</Text></Pressable>
+        <Pressable style={s.hit} onPress={() => open(TERMS_URL)}><Text style={s.link}>{termsLabel}</Text></Pressable>
         <Text style={s.small}>　</Text>
-        <Pressable onPress={() => open(PRIVACY_URL)}><Text style={s.link}>プライバシーポリシー</Text></Pressable>
+        <Pressable style={s.hit} onPress={() => open(PRIVACY_URL)}><Text style={s.link}>プライバシーポリシー</Text></Pressable>
       </View>
     </ScrollView>
   );
@@ -513,7 +515,15 @@ function Settings({ st, setSt, pur, onReset, onNotif }) {
       <H>設定</H>
       <Card>
         <Text style={s.label}>お知らせ</Text>
-        <View style={s.rowB}><P>毎朝の「今日のひとこと」</P><Switch value={p.morning} onValueChange={(v) => { setP({ morning: v }); if (v) onNotif(); }} /></View>
+        <Pressable style={[s.rowB, { minHeight: 48 }]} accessibilityRole="switch"
+          accessibilityState={{ checked: p.morning }} onPress={() => {
+            setP({ morning: !p.morning }); if (!p.morning) onNotif();
+          }}>
+          <P style={{ flex: 1 }}>毎朝の「今日のひとこと」</P>
+          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Switch value={p.morning} accessible={false} />
+          </View>
+        </Pressable>
         <View style={s.row}>
           {TIMES.map(([h, m]) => (
             <Pressable key={hm(h, m)} onPress={() => setP({ hour: h, minute: m })} style={[s.chip, p.hour === h && p.minute === m && s.chipOn]}>
@@ -521,7 +531,15 @@ function Settings({ st, setSt, pur, onReset, onNotif }) {
             </Pressable>
           ))}
         </View>
-        <View style={s.rowB}><P>ラッキーデーの前日(夜8時)</P><Switch value={p.luckyEve} onValueChange={(v) => { setP({ luckyEve: v }); if (v) onNotif(); }} /></View>
+        <Pressable style={[s.rowB, { minHeight: 48 }]} accessibilityRole="switch"
+          accessibilityState={{ checked: p.luckyEve }} onPress={() => {
+            setP({ luckyEve: !p.luckyEve }); if (!p.luckyEve) onNotif();
+          }}>
+          <P style={{ flex: 1 }}>ラッキーデーの前日(夜8時)</P>
+          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Switch value={p.luckyEve} accessible={false} />
+          </View>
+        </Pressable>
         <Small>{NOTIF_PERMISSION_NOTE}</Small>
       </Card>
       <Card>
@@ -548,10 +566,10 @@ function Settings({ st, setSt, pur, onReset, onNotif }) {
         <Text style={s.label}>このアプリについて</Text>
         <P>{DISCLAIMER}</P>
         {PRIVACY_SUMMARY.map((x) => <Small key={x}>・{x}</Small>)}
-        <Pressable onPress={() => open(PRIVACY_URL)}><Text style={s.link}>プライバシーポリシー</Text></Pressable>
-        <Pressable onPress={() => open(TERMS_URL)}><Text style={s.link}>利用規約</Text></Pressable>
-        <Pressable onPress={() => open(LINE_URL)}><Text style={s.link}>お問い合わせ(公式LINE)</Text></Pressable>
-        <Pressable onPress={() => open(COMPANY_URL)}><Text style={s.link}>運営：{COMPANY}</Text></Pressable>
+        <Pressable style={s.hit} onPress={() => open(PRIVACY_URL)}><Text style={s.link}>プライバシーポリシー</Text></Pressable>
+        <Pressable style={s.hit} onPress={() => open(TERMS_URL)}><Text style={s.link}>{termsLabel}</Text></Pressable>
+        <Pressable style={s.hit} onPress={() => open(LINE_URL)}><Text style={s.link}>お問い合わせ(公式LINE)</Text></Pressable>
+        <Pressable style={s.hit} onPress={() => open(COMPANY_URL)}><Text style={s.link}>運営：{COMPANY}</Text></Pressable>
       </Card>
     </ScrollView>
   );
@@ -570,9 +588,25 @@ export default function App() {
   // 予約はアプリを開くたび・設定を変えるたびに入れ直す(30日先まで)
   useEffect(() => { if (st?.birth && st?.consent) reschedule(st.birth, st.prefs).catch(() => {}); }, [st?.birth, st?.prefs?.morning, st?.prefs?.luckyEve, st?.prefs?.hour, st?.prefs?.minute, !!st?.consent, st?.notifAt]);
   const go = (k) => { setBack([...back, screen]); setScreen(k); };
-  const tab = (k) => { setBack([]); setScreen(k); };
+  const tab = (k) => {
+    if (k === screen) return;
+    if (Platform.OS === "android" && k !== "today") go(k);
+    else { setBack([]); setScreen(k); }
+  };
+  const pop = () => {
+    const prev = previousScreen(screen, back);
+    if (!prev) return false;
+    setBack(prev.back); setScreen(prev.screen);
+    return true;
+  };
+  // React Native Modal handles back via onRequestClose before BackHandler.
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", pop);
+    return () => sub.remove();
+  }, [screen, back]);
   const onNotif = async () => { await askPermission().catch(() => false); setSt((p) => ({ ...p, notifAsked: true, notifAt: Date.now() })); };
-  const onReset = async () => { await cancelAll().catch(() => {}); try { await AsyncStorage.removeItem(KEY); } catch {} setStRaw({ prefs: DEFAULT_PREFS, friends: [] }); setScreen("today"); };
+  const onReset = async () => { await cancelAll().catch(() => {}); try { await AsyncStorage.removeItem(KEY); } catch {} setStRaw({ prefs: DEFAULT_PREFS, friends: [] }); setBack([]); setScreen("today"); };
   if (!st) return null;
   const agreed = st.birth && st.consent?.v === CONSENT_V;
   return (
@@ -583,7 +617,7 @@ export default function App() {
           <Welcome st={st} onDone={(v) => { setSt({ ...st, ...v }); setScreen("today"); }} />
         ) : (
           <View style={{ flex: 1 }}>
-            {back.length ? <Pressable onPress={() => { setScreen(back[back.length - 1]); setBack(back.slice(0, -1)); }} style={s.back}><Text style={s.link}>‹ もどる</Text></Pressable> : null}
+            {back.length ? <Pressable onPress={pop} style={s.back}><Text style={s.link}>‹ もどる</Text></Pressable> : null}
             <View style={{ flex: 1 }}>
               {screen === "today" && <Today st={st} go={go} onNotif={onNotif} />}
               {screen === "result" && <Result st={st} go={go} />}
@@ -618,17 +652,20 @@ const s = StyleSheet.create({
   b: { fontSize: 15, fontWeight: "700", color: ink },
   center: { textAlign: "center" },
   label: { fontSize: 13, fontWeight: "700", color: muted, marginBottom: 4 },
+  hit: { minWidth: 48, minHeight: 48, justifyContent: "center" },
   link: { color: rose, textDecorationLine: "underline", fontSize: 14, paddingVertical: 6 },
   card: { backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: line, padding: 16, gap: 6 },
   row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
   rowB: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  input: { borderWidth: 1, borderColor: line, borderRadius: 10, padding: 10, fontSize: 17, backgroundColor: "#fff", color: ink },
-  chip: { borderWidth: 1, borderColor: line, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: "#fff" },
+  dateRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  dateField: { paddingHorizontal: 4, textAlign: "center", minWidth: 48 },
+  input: { minHeight: 48, borderWidth: 1, borderColor: line, borderRadius: 10, padding: 10, fontSize: 17, backgroundColor: "#fff", color: ink },
+  chip: { minWidth: 48, minHeight: 48, justifyContent: "center", borderWidth: 1, borderColor: line, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: "#fff" },
   chipOn: { backgroundColor: navy, borderColor: navy },
   chipT: { color: ink, fontSize: 14 },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: navy, alignItems: "center", justifyContent: "center" },
   boxOn: { backgroundColor: navy },
-  btn: { borderRadius: 999, paddingVertical: 15, paddingHorizontal: 18, alignItems: "center", marginTop: 6 },
+  btn: { minHeight: 48, justifyContent: "center", borderRadius: 999, paddingVertical: 15, paddingHorizontal: 18, alignItems: "center", marginTop: 6 },
   btnMain: { backgroundColor: navy },
   btnLine: { backgroundColor: "#06C755" },
   btnSub: { backgroundColor: "#fff", borderWidth: 1, borderColor: rose },
@@ -644,8 +681,8 @@ const s = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   cell: { width: "30%", alignItems: "center" },
   cellT: { fontSize: 11.5, color: ink, textAlign: "center" },
-  back: { paddingHorizontal: 16, paddingTop: 4 },
+  back: { minHeight: 48, justifyContent: "center", paddingHorizontal: 16, paddingTop: 4 },
   tabs: { flexDirection: "row", borderTopWidth: 1, borderColor: line, backgroundColor: "#fff" },
-  tab: { flex: 1, alignItems: "center", paddingVertical: 12 },
+  tab: { minHeight: 48, justifyContent: "center", flex: 1, alignItems: "center", paddingVertical: 12 },
   tabT: { color: muted, fontSize: 14 },
 });
