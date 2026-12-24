@@ -34,6 +34,7 @@ check("Android の戻るボタンにつないでいる", /BackHandler\.addEventL
 check("上の余白は safe-area-context の部品を使う(react-native の SafeAreaView は Android で効かない)", /from "react-native-safe-area-context"/.test(app) && !/import \{[^}]*SafeAreaView[^}]*\} from "react-native"/.test(app) && /<SafeAreaProvider>/.test(app));
 check("下の余白に、スマホの下の帯の分を足す", /paddingBottom: 48 \+ insets\.bottom/.test(app));
 for (const k of ["btn", "chip", "alt", "input", "linkBox", "savedOpen"]) check(`押す所(${k})の高さは48以上`, Number((app.match(new RegExp(`\\n  ${k}: \\{[^}]*minHeight: (\\d+)`)) || [])[1]) >= 48);
+check("長い言い換え候補やチップが、枠からはみ出さない(幅の上限がある)", ["alt", "chip"].every((k) => new RegExp(`\\n  ${k}: \\{[^}]*maxWidth: "100%"`).test(app)));
 check("文字を大きくする設定を止めていない・高さを固定していない", !/allowFontScaling|maxFontSizeMultiplier/.test(app) && !/[{ ]height: \d/.test(app));
 check("選んだチップが、読み上げでも分かる", /accessibilityState=\{\{ selected: value === k \}\}/.test(app));
 check("入力欄に読み上げの名前がある", (app.match(/<TextInput/g) || []).length === (app.match(/accessibilityLabel=/g) || []).length);
