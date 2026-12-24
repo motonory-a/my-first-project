@@ -2,7 +2,7 @@
 // AI・音声合成・サーバーは使わない。記録はこのスマホの中だけ。お知らせもスマホの中で予約する。
 // 計算の決まりは src/ にあり、test/ で確かめている。この画面のファイルには文言を直接書かない(src/i18n.js の鍵を使う)。
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
-import { View, Text, Pressable, ScrollView, StyleSheet, AppState, Alert, Linking, Share, useColorScheme } from "react-native";
+import { View, Text, Pressable, ScrollView, StyleSheet, AppState, Alert, Linking, Share, Platform, useColorScheme } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -46,7 +46,7 @@ function Main() {
   const lastSave = useRef(0);
 
   const lang = pickLang(data.settings.lang, deviceLocale());
-  const L = useCallback((k, v) => t(lang, k, v), [lang]);
+  const L = useCallback((k, v) => t(lang, k, v, Platform.OS), [lang]);
   const mode = resolveMode(data.settings.mode, system);
   const th = effectiveTheme(own, data.settings.themeId, mode);
   const rhythm = effectiveRhythm(own, data.settings.rhythm);

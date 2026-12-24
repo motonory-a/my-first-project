@@ -29,6 +29,7 @@ export const STRINGS = {
     ok: "やり直す",
     startBreakEarly: "休憩を切り上げて集中する",
     notifHint: "終わりの時刻はお知らせでも伝えます(アプリを閉じていても届きます)。",
+    notifHint_android: "終わりの時刻はお知らせでも伝えます(アプリを閉じていても届きます)。画面を消していると、スマホの省電力のために少し遅れることがあります。残り時間はずれません。",
 
     cheer3: "3回目。いい流れです。",
     cheer6: "6回目。ここまでよく続けました。",
@@ -91,7 +92,9 @@ export const STRINGS = {
     notifTitle: "終わりのお知らせ",
     notifOn: "お知らせする",
     notifOff: "お知らせしない",
-    notifDenied: "お知らせが許可されていません。iPhone の「設定」→「通知」から変えられます。",
+    notifDenied: "お知らせが許可されていません。スマホの設定から変えられます。",
+    notifDenied_ios: "お知らせが許可されていません。iPhone の「設定」→「通知」から変えられます。",
+    notifDenied_android: "お知らせが許可されていません。スマホの「設定」→「アプリ」→「みろく自習室」→「通知」から変えられます。",
 
     theme_night: "夜の藍",
     theme_ink: "墨",
@@ -157,6 +160,7 @@ export const STRINGS = {
     ok: "Start over",
     startBreakEarly: "End the break and focus",
     notifHint: "We'll also send a notification when time is up, even if the app is closed.",
+    notifHint_android: "We'll also send a notification when time is up, even if the app is closed. With the screen off, battery saving may make it a little late. The remaining time stays correct.",
 
     cheer3: "Session 3. Nice rhythm.",
     cheer6: "Session 6. You've kept at it well.",
@@ -219,7 +223,9 @@ export const STRINGS = {
     notifTitle: "Time-up notifications",
     notifOn: "On",
     notifOff: "Off",
-    notifDenied: "Notifications are not allowed. You can change this in the iPhone Settings app under Notifications.",
+    notifDenied: "Notifications are not allowed. You can change this in your phone's settings.",
+    notifDenied_ios: "Notifications are not allowed. You can change this in the iPhone Settings app under Notifications.",
+    notifDenied_android: "Notifications are not allowed. You can change this in your phone's Settings under Apps, Miroku Study Room, Notifications.",
 
     theme_night: "Night Indigo",
     theme_ink: "Ink",
@@ -273,7 +279,9 @@ export function deviceLocale() {
 }
 
 // 文言を取り出して {n} などを差し込む。鍵がなければ日本語、それもなければ鍵そのもの
-export function t(lang, key, vars) {
+// os("ios"・"android")を渡すと、「鍵_ios」「鍵_android」があるときだけ、そちらを使う(設定の場所などがOSで違うため)
+export function t(lang, key, vars, os) {
+  if (os && STRINGS.ja[`${key}_${os}`]) key = `${key}_${os}`;
   const s = STRINGS[lang]?.[key] ?? STRINGS.ja[key] ?? key;
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
 }

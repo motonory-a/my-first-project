@@ -34,6 +34,16 @@ const BANNED = [/必ず/, /絶対/, /確実/, /保証/, /合格でき/, /合格�
 const banned = LANGS.flatMap((l) => Object.entries(STRINGS[l]).flatMap(([k, v]) => BANNED.filter((r) => r.test(v)).map((r) => `${l}.${k}(${r.source})`)));
 check("あおる言い方・合格や成績を約束する言い方がない", !banned.length, banned.join(" "));
 
+// OS ごとの文:Android の画面に「iPhone」「Apple」「App Store」、iPhone の画面に「Android」「Google」が出ない
+const OS_WORDS = { android: /iPhone|iPad|iOS|Apple|App Store/i, ios: /Android|Google|Play ストア|Play Store/i };
+for (const os of ["ios", "android"]) {
+  const bad = LANGS.flatMap((l) => Object.keys(ja).map((k) => [l, k, t(l, k, {}, os)])).filter(([, k, v]) => OS_WORDS[os].test(v) || (k.endsWith("_ios") || k.endsWith("_android") ? false : /_(ios|android)$/.test(v)));
+  const visible = bad.filter(([, k]) => !/_(ios|android)$/.test(k));
+  check(`${os} の画面に、もう一方のOSの言葉が出ない`, !visible.length, visible.map(([l, k, v]) => `\n    ${l}.${k}: ${v}`).join(""));
+}
+check("お知らせの設定の場所は、OSごとに違う文が出る", t("ja", "notifDenied", null, "ios") !== t("ja", "notifDenied", null, "android") && /iPhone/.test(t("ja", "notifDenied", null, "ios")) && /アプリ/.test(t("ja", "notifDenied", null, "android")));
+check("Android では、お知らせが少し遅れることがあると正直に書く", /遅れ/.test(t("ja", "notifHint", null, "android")) && /late/.test(t("en", "notifHint", null, "android")));
+
 // 画面(App.js)の文字列を取り出す
 const src = fs.readFileSync(new URL("../App.js", import.meta.url), "utf8");
 const js = transformSync(src, { loader: "jsx", jsx: "transform", format: "esm" }).code;
@@ -61,7 +71,7 @@ check("購入の結果の鍵(purchases.js)が全部ある", purMsgs.length >= 5 
 // 文言の鍵が、画面・お知らせ・購入・表示の部品のどこかで使われているか(文字列として出てくるか)
 const i18nSrc = fs.readFileSync(new URL("../src/i18n.js", import.meta.url), "utf8");
 const corpus = src + fs.readFileSync(new URL("../src/notify_core.js", import.meta.url), "utf8") + pur + i18nSrc.slice(i18nSrc.indexOf("export function pickLang"));
-const unused = Object.keys(ja).filter((k) => !built.includes(k) && !corpus.includes(`"${k}"`) && k !== "appName");
+const unused = Object.keys(ja).filter((k) => !built.includes(k) && !corpus.includes(`"${k.replace(/_(ios|android)$/, "")}"`) && k !== "appName");
 check("使われていない文言が残っていない", !unused.length, unused.join(" "));
 
 // 差し込み・表示の形
