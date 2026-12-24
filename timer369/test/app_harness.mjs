@@ -69,6 +69,9 @@ const S = globalThis.__stub = { os: "android", width: 360, height: 640, fontScal
 const ro = Intl.DateTimeFormat.prototype.resolvedOptions; Intl.DateTimeFormat.prototype.resolvedOptions = function () { return { ...ro.call(this), locale: "ja-JP" }; };
 
 // ---- 偽物の時計 ----
+// 日付の計算をした回数(S.dates)も数える。記録を数え直すと、記録の数だけ増える
+globalThis.Date = class extends real.Date { constructor(...a) { super(...a); S.dates++; } };
+S.dates = 0;
 Date.now = () => clock.wall;
 performance.now = () => clock.mono;
 globalThis.setInterval = (fn, ms) => { const id = clock.id++; clock.timers.set(id, { fn, ms, at: clock.mono + ms, every: true }); return id; };

@@ -46,6 +46,7 @@ const MUTANTS = [
   ["保存の失敗をだまっている", "src/store.js", "return true;\n    } catch { return false; }", "return true;\n    } catch { return true; }", "check_app_records.mjs"],
   ["全部消しても、書き出したファイルが残る", "App.js", "removeExport(); }", "}", "check_app_records.mjs"],
   ["今日の回数を1秒ごとに全部数え直す", "App.js", "[data.sessions, today]", "[data.sessions, now]", "check_app_records.mjs"],
+  ["記録の画面の集計を1秒ごとにやり直す", "App.js", "[sessions, today, lang]", "[sessions, now, lang]", "check_app_records.mjs"],
   ["長い記録を文章のまま渡す", "src/exporter.js", "if (text.length > MAX_TEXT) return false;", "", "check_app_records.mjs"],
   ["記録を全部消しても消えない(前の記録で上書きされる)", "App.js", "const base = next.sessions ?? prev.sessions;", "const base = prev.sessions;", "check_access.mjs"],
   ["日付の境目を24時間で計算する(夏時間の国でずれる)", "src/stats.js", "const next = addDays(startOfDay(a), 1);", "const next = startOfDay(a) + 864e5;", "check_stats.mjs", "America/Los_Angeles"],
