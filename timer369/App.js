@@ -13,13 +13,13 @@ import { unlocked, newlyUnlocked, todayCheer, allRewards } from "./src/rewards.j
 import { t, pickLang, deviceLocale, fmtClock, fmtDuration } from "./src/i18n.js";
 import { THEMES, isPro, effectiveRhythm, canCustomizeRhythm, canExport, canUseTheme, effectiveTheme, resolveMode } from "./src/access.js";
 import { STORAGE_KEY, parseSaved, serialize, DEFAULT_SETTINGS } from "./src/persist.js";
-import { planNotifications } from "./src/notify_core.js";
+import { planNotifications, ringFor } from "./src/notify_core.js";
 import { applyPlan, askPermission, isGranted } from "./src/notify.js";
 import { usePurchases } from "./src/purchases.js";
 import { PRIVACY_URL, TERMS_URL, CONTACT_URL, COMPANY_URL } from "./src/links.js";
 
 const VERSION = "1.0.0";
-const mono = () => (globalThis.performance && typeof performance.now === "function" ? performance.now() : null);
+const monoClock = () => (globalThis.performance && typeof performance.now === "function" ? performance.now() : null);
 const open = (u) => Linking.openURL(u).catch(() => {});
 
 export default function App() {
@@ -39,11 +39,15 @@ function Main() {
   const proNow = pur.known ? pur.own.pro : data.settings.proCache;
   const own = useMemo(() => ({ pro: !!proNow }), [proNow]);
   const ref = useRef(data);
+  // 画面を開いている間だけ、経過時間(mono)を使う。裏に回ってからは null(src/timer.js の決まり)
+  const activeRef = useRef(!["background", "inactive"].includes(AppState.currentState));
+  const mono = () => (activeRef.current ? monoClock() : null);
   const [now, setNow] = useState(Date.now());
   const [tab, setTab] = useState("timer");
   const [toast, setToast] = useState(null);
   const [denied, setDenied] = useState(false);
   const lastSave = useRef(0);
+  const asking = useRef(false);
 
   const lang = pickLang(data.settings.lang, deviceLocale());
   const L = useCallback((k, v) => t(lang, k, v, Platform.OS), [lang]);
@@ -57,11 +61,15 @@ function Main() {
     lastSave.current = Date.now();
     try { await AsyncStorage.setItem(STORAGE_KEY, serialize(d)); } catch {}
   }, []);
-  const resync = useCallback(async (d) => {
-    const r = effectiveRhythm(own, d.settings.rhythm);
+  // いまのリズム。起動直後は画面の data がまだ空なので、購入の状態は必ず渡された保存(d)から見る
+  const purRef = useRef(pur);
+  purRef.current = pur;
+  const rhythmOf = useCallback((d) => effectiveRhythm({ pro: purRef.current.known ? purRef.current.own.pro : d.settings.proCache }, d.settings.rhythm), []);
+  const resync = useCallback((d, events = []) => {
+    const r = rhythmOf(d), at = Date.now();
     const lg = pickLang(d.settings.lang, deviceLocale());
-    try { await applyPlan(planNotifications(d.timer, r, Date.now(), lg), d.settings.notif); } catch {}
-  }, [own]);
+    applyPlan({ plan: planNotifications(d.timer, r, at, lg), enabled: d.settings.notif, lang: lg, ring: activeRef.current ? ringFor(events, r, at, lg) : null });
+  }, [rhythmOf]);
 
   // 状態を変える共通の入口:計算 → 記録に足す → 札の確認 → 保存 → お知らせ入れ直し
   const commit = useCallback((next, events, { save = true, notify = true } = {}) => {
@@ -77,29 +85,33 @@ function Main() {
       if (got.length) setToast({ text: t(pickLang(d.settings.lang, deviceLocale()), "newReward", { name: t(pickLang(d.settings.lang, deviceLocale()), "reward_" + got[got.length - 1]) }) });
     }
     if (save) persist(d);
-    if (notify) resync(d);
+    if (notify) resync(d, events);
     return d;
   }, [persist, resync]);
 
   const runTimer = useCallback((fn) => {
     const cur = ref.current;
-    const r = effectiveRhythm(own, cur.settings.rhythm);
-    const { state, events } = fn(cur.timer, r, Date.now(), mono());
+    const { state, events } = T.press(cur.timer, rhythmOf(cur), Date.now(), mono(), fn);
     commit({ timer: state }, events);
-  }, [own, commit]);
+  }, [rhythmOf, commit]);
 
   // 1秒ごと・画面に戻ったときの確認
   const doTick = useCallback(() => {
     const cur = ref.current;
-    const r = effectiveRhythm(own, cur.settings.rhythm);
-    const { state, events } = T.tick(cur.timer, r, Date.now(), mono());
+    const { state, events } = T.tick(cur.timer, rhythmOf(cur), Date.now(), mono());
     if (events.length) commit({ timer: state }, events);
     else {
       ref.current = { ...cur, timer: state };
       setNow(Date.now());
       if (Date.now() - lastSave.current > 10000 && state.status === "running") persist(ref.current);
     }
-  }, [own, commit, persist]);
+  }, [rhythmOf, commit, persist]);
+
+  // お知らせの許可を確かめ直す(スマホの設定で変えて戻ってきたとき)
+  const refreshDenied = useCallback(async () => {
+    const st = ref.current.settings;
+    if (st.notif && st.askedNotif) setDenied(!(await isGranted()));
+  }, []);
 
   // 起動:保存を読み、止まっていた間の分を片づける
   useEffect(() => {
@@ -110,27 +122,28 @@ function Main() {
       ref.current = d;
       setData(d);
       setLoaded(true);
-      const r = effectiveRhythm(own, d.settings.rhythm);
-      const { state, events } = T.tick(d.timer, r, Date.now(), mono());
+      const { state, events } = T.tick(d.timer, rhythmOf(d), Date.now(), mono());
       commit({ timer: state }, events);
-      if (d.settings.notif && d.settings.askedNotif) setDenied(!(await isGranted()));
+      refreshDenied();
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (!loaded || data.timer.status !== "running") return;
-    const id = setInterval(doTick, 1000);
+    if (!loaded) return;
+    // 動いている間は1秒ごと。止まっている間も1分ごと(開きっぱなしで日付が変わったとき、「今日」を直すため)
+    const id = setInterval(doTick, data.timer.status === "running" ? 1000 : 60000);
     return () => clearInterval(id);
   }, [loaded, data.timer.status, doTick]);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (st) => {
-      if (st === "active") doTick();
+      activeRef.current = st === "active";
+      if (st === "active") { doTick(); if (loaded) { resync(ref.current); refreshDenied(); } }
       else { ref.current = { ...ref.current, timer: T.suspend(ref.current.timer) }; persist(ref.current); }
     });
     return () => sub.remove();
-  }, [doTick, persist]);
+  }, [loaded, doTick, persist, resync, refreshDenied]);
 
   // 購入の状態が変わったら(リズムが変わることがある)お知らせを入れ直す。RevenueCat の返事は次の起動のために覚えておく
   useEffect(() => { if (loaded) resync(ref.current); }, [own.pro]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -147,13 +160,23 @@ function Main() {
   const setSettings = (patch) => commit({ settings: { ...ref.current.settings, ...patch } }, [], { notify: true });
 
   const onStart = async () => {
+    if (asking.current) return; // 許可の返事を待っている間の押し直し
     const st = ref.current.settings;
     if (st.notif && !st.askedNotif) {
-      const ok = await askPermission().catch(() => false);
+      asking.current = true;
+      const ok = await askPermission(lang).catch(() => false);
+      asking.current = false;
       setDenied(!ok);
       commit({ settings: { ...ref.current.settings, askedNotif: true } }, [], { notify: false });
     }
     runTimer(T.start);
+  };
+
+  const toggleNotif = async (on) => {
+    setSettings({ notif: on, askedNotif: ref.current.settings.askedNotif || on });
+    if (!on) return;
+    setDenied(!(await askPermission(lang).catch(() => false)));
+    resync(ref.current); // 許可が出たら、いまの回から予約を入れる
   };
 
   if (!loaded) return <View style={[s.root, { backgroundColor: th.bg }]} />;
@@ -164,7 +187,7 @@ function Main() {
       <View style={{ flex: 1 }}>
         {tab === "timer" && <TimerScreen {...{ s, th, L, data, now, rhythm, onStart, runTimer, denied }} />}
         {tab === "records" && <RecordsScreen {...{ s, th, L, lang, sessions: data.sessions, now, own }} />}
-        {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, setDenied, commit }} />}
+        {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit }} />}
       </View>
       {toast && <View style={s.toast}><Text style={s.toastText}>{toast.text}</Text></View>}
       <SafeAreaView edges={["bottom"]} style={s.tabs}>
@@ -219,7 +242,7 @@ function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, denied })
       {cheer && <Text style={[s.cheer, { color: cheer.color }]}>{L(cheer.key)}</Text>}
       <Text style={[s.small, { marginTop: 24 }]}>{L("rhythmLine", { focus: rhythm.focusMin, brk: rhythm.breakMin, long: rhythm.longBreakMin, every: rhythm.longEvery })}</Text>
       {tm.phase !== "ready" || tm.status !== "idle" ? null : <Text style={s.small}>{L("notifHint")}</Text>}
-      {denied && data.settings.notif && <Text style={s.small}>{L("notifDenied")}</Text>}
+      {denied && data.settings.notif && <Denied s={s} L={L} />}
       {tm.phase !== "ready" && <Pressable onPress={confirmReset} style={{ marginTop: 28 }}><Text style={s.link}>{L("reset")}</Text></Pressable>}
     </ScrollView>
   );
@@ -284,16 +307,12 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
 }
 
 // ---------- 設定 ----------
-function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, setDenied, commit }) {
+function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit }) {
   const st = data.settings;
   const pro = isPro(own);
   const r = effectiveRhythm(own, st.rhythm);
   const RH = [["focusMin", "rhythmFocus", "unitMin", 5], ["breakMin", "rhythmBreak", "unitMin", 1], ["longBreakMin", "rhythmLong", "unitMin", 1], ["longEvery", "rhythmEvery", "unitTimes", 1], ["dailyGoal", "rhythmGoal", "unitTimes", 1]];
   const step = (k, d) => setSettings({ rhythm: T.clampRhythm({ ...r, [k]: r[k] + d }) });
-  const toggleNotif = async (on) => {
-    setSettings({ notif: on, askedNotif: st.askedNotif || on });
-    if (on) setDenied(!(await askPermission().catch(() => false)));
-  };
   const erase = () => Alert.alert(L("eraseTitle"), L("eraseConfirm"), [
     { text: L("cancel"), style: "cancel" },
     { text: L("eraseOk"), style: "destructive", onPress: () => { commit({ sessions: [] }, [], {}); Alert.alert(L("erased")); } },
@@ -334,7 +353,7 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, s
       <Choice s={s} title={L("appearanceTitle")} value={st.mode} onChange={(v) => setSettings({ mode: v })} options={[["auto", L("appearanceAuto")], ["dark", L("appearanceDark")], ["light", L("appearanceLight")]]} />
       <Choice s={s} title={L("languageTitle")} value={st.lang} onChange={(v) => setSettings({ lang: v })} options={[["auto", L("languageAuto")], ["ja", "日本語"], ["en", "English"]]} />
       <Choice s={s} title={L("notifTitle")} value={st.notif ? "on" : "off"} onChange={(v) => toggleNotif(v === "on")} options={[["on", L("notifOn")], ["off", L("notifOff")]]} />
-      {denied && st.notif && <Text style={s.small}>{L("notifDenied")}</Text>}
+      {denied && st.notif && <Denied s={s} L={L} />}
 
       <View style={s.card}>
         <Text style={s.h2}>{L("proTitle")}</Text>
@@ -370,6 +389,16 @@ function Choice({ s, title, value, options, onChange }) {
           </Pressable>
         ))}
       </View>
+    </View>
+  );
+}
+
+// お知らせが許可されていないときの案内と、スマホの設定を開くリンク
+function Denied({ s, L }) {
+  return (
+    <View>
+      <Text style={s.small}>{L("notifDenied")}</Text>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openSettings().catch(() => {})}><Text style={s.link}>{L("openSettings")}</Text></Pressable>
     </View>
   );
 }

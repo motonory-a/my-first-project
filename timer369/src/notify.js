@@ -1,11 +1,20 @@
 // expo-notifications とつなぐだけの薄い部品。中身の決まりは src/notify_core.js(テストあり)。
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
-import { syncNotifications } from "./notify_core.js";
+import { syncNotifications, latestOnly } from "./notify_core.js";
+import { t } from "./i18n.js";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
+
+// Android のお知らせの入れ物(channel)。音と重さはここで決まる。Android 13 以上では、これが無いと許可の画面が出ない。
+const CHANNEL = "timer-end";
+async function ensureChannel(lang) {
+  if (Platform.OS !== "android") return undefined;
+  try { await Notifications.setNotificationChannelAsync(CHANNEL, { name: t(lang, "notifTitle"), importance: Notifications.AndroidImportance.HIGH, vibrationPattern: [0, 250, 250, 250] }); } catch {}
+  return CHANNEL;
+}
 
 export async function isGranted() {
   if (Platform.OS === "web") return false;
@@ -13,8 +22,9 @@ export async function isGranted() {
 }
 
 // 許可を聞く(最初に「開始」を押したとき、またはお知らせをオンにしたときだけ。起動直後には聞かない)
-export async function askPermission() {
+export async function askPermission(lang) {
   if (Platform.OS === "web") return false;
+  await ensureChannel(lang);
   const cur = await Notifications.getPermissionsAsync();
   if (cur.granted) return true;
   if (!cur.canAskAgain) return false;
@@ -22,8 +32,10 @@ export async function askPermission() {
   return !!r.granted;
 }
 
-export async function applyPlan(plan, enabled) {
-  if (Platform.OS === "web") return [];
+// 予約の入れ直しを頼む({ plan, enabled, lang, ring })。必ず1つずつ順番に行う
+export const applyPlan = latestOnly(async ({ plan, enabled, lang, ring }) => {
+  if (Platform.OS === "web") return;
   const granted = enabled ? await isGranted() : false;
-  return syncNotifications(Notifications, plan, { enabled, granted });
-}
+  const channelId = granted ? await ensureChannel(lang) : undefined;
+  await syncNotifications(Notifications, plan, { enabled, granted, ring, channelId, wait: (ms) => new Promise((r) => setTimeout(r, ms)) });
+});

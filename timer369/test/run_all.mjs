@@ -14,6 +14,7 @@ const runs = [
   ["check_access.mjs", "Asia/Tokyo"],
   ["check_legal.mjs", "Asia/Tokyo"],
   ["check_app_json.mjs", "Asia/Tokyo"],
+  ["check_app_time.mjs", "Asia/Tokyo"],
   ["check_release.mjs", "Asia/Tokyo"],
   ["check_syntax.mjs", "Asia/Tokyo"],
   ["check_design.mjs", "Asia/Tokyo"],

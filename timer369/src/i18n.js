@@ -96,6 +96,8 @@ export const STRINGS = {
     notifDenied_ios: "お知らせが許可されていません。iPhone の「設定」→「通知」から変えられます。",
     notifDenied_android: "お知らせが許可されていません。スマホの「設定」→「アプリ」→「みろく自習室」→「通知」から変えられます。",
 
+    openSettings: "スマホの設定を開く",
+
     theme_night: "夜の藍",
     theme_ink: "墨",
     theme_matcha: "抹茶",
@@ -226,6 +228,8 @@ export const STRINGS = {
     notifDenied: "Notifications are not allowed. You can change this in your phone's settings.",
     notifDenied_ios: "Notifications are not allowed. You can change this in the iPhone Settings app under Notifications.",
     notifDenied_android: "Notifications are not allowed. You can change this in your phone's Settings under Apps, Miroku Study Room, Notifications.",
+
+    openSettings: "Open phone settings",
 
     theme_night: "Night Indigo",
     theme_ink: "Ink",

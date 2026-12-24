@@ -6,6 +6,7 @@
 // ・裏に回っている間に終わった集中・休憩は、戻ったとき(tick)に、本当に終わった時刻で順番に片づける。
 // ・スマホの時計が手で変えられたとき:
 //   - 画面を開いている間は、1秒ごとの tick で「時計の進み」と「経過時間(mono)」を比べ、ずれた分だけ終わる時刻を動かす。
+//     (裏に回ってから止まるまでの数秒も、経過時間は渡さない。止まっていた時間を「時計が変えられた」とまちがえるため)
 //   - 裏に回っていた・アプリを閉じていたときは経過時間が使えないので、時計が戻った場合だけ「その間は時間が進まなかった」とみなす。
 //     (時計を先へ進められた場合は、iPhone のお知らせと同じく時計に合わせる。記録が多めに付くことがある。)
 // 時刻はすべてミリ秒の数。ここでは日付や時間帯(タイムゾーン)を一切使わない。
@@ -99,6 +100,16 @@ export function reset(st, wall, mono) {
   const ev = [];
   if (st.phase === "focus" && st.status === "running") ev.push({ type: "focus", s: st.segStart, e: wall, done: false });
   return { state: stamp(initialState(), wall, mono), events: ev };
+}
+
+// ボタンを押したとき:先に tick で「もう終わっていた分」を片づけてから、押した動き(fn)をする。
+// 終わった直後(画面はまだ集中のまま)に押したときは、やり切った1回を守るため、押した分は無かったことにする。
+// ただし「開始」(休憩を切り上げて次へ)は、休憩がちょうど終わっていてもそのまま始める。
+export function press(st, r, wall, mono, fn) {
+  const a = tick(st, r, wall, mono);
+  if (a.state.phase !== st.phase && fn !== start) return a;
+  const b = fn(a.state, r, wall, mono);
+  return { state: b.state, events: [...a.events, ...b.events] };
 }
 
 // 裏に回る・画面が消えるときに呼ぶ(経過時間 mono が当てにならなくなるため)
