@@ -44,7 +44,7 @@ FREE_PER_DAY = "3"
 PAID_PER_DAY = "50"
 # 1端末1日あたりのAIを呼んだ回数の上限(失敗も数える。費用の上限を守る)
 FREE_TRIES_PER_DAY = "6"
-PAID_TRIES_PER_DAY = "80"
+PAID_TRIES_PER_DAY = "55"
 # 全体の安全弁(世界標準時の1日あたり)
 #   無料の人全体でAIを呼べるのは1日1,000回まで
 FREE_GLOBAL_PER_DAY = "1000"
