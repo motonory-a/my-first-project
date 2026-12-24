@@ -139,7 +139,7 @@ const envA = baseEnv();
   AIQ.push({ ...GOOD, instagram: { text: "朝に作りました。必ず痩せる!日本一のスムージーです。究極の味。", hashtags: ["#最安", "#スムージー"] }, line: { text: "期間限定で半額です" } });
   const [s, d] = await call(env, "/generate", gen(dev(5)));
   const words = (k) => (d.issues?.[k] || []).map((x) => x.word);
-  check("AIが使えない言い切り(必ず・痩せる・日本一・最安)を書いたら、その文を外してから返す", s === 200 && d.removed === 3 && d.result.instagram.text === "朝に作りました。究極の味。" && JSON.stringify(d.result.instagram.hashtags) === '["#スムージー"]' && !/必ず|痩せ|日本一|最安/.test(JSON.stringify(d.result)));
+  check("AIが使えない言い切り(必ず・痩せる・日本一・最安)を書いたら、その文を外してから返す", s === 200 && d.removed === 3 && d.removedList?.[0]?.gone.includes("必ず痩せる!") && d.result.instagram.text === "朝に作りました。究極の味。" && JSON.stringify(d.result.instagram.hashtags) === '["#スムージー"]' && !/必ず|痩せ|日本一|最安/.test(JSON.stringify(d.result)));
   check("根拠があれば使える言葉(究極)は残して、注意を出す", words("instagram").includes("究極"));
   {
     const id = dev(70); AIQ.push({ ...GOOD, line: { text: "必ず治る!" } });

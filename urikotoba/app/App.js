@@ -86,8 +86,29 @@ function Consent({ onAgree, onLater }) {
   );
 }
 
+// AIの文から外した文の知らせ。押すと、何を外したかと元の文が見える
+function Removed({ n, list }) {
+  const [open, setOpen] = useState(false);
+  if (!n) return null;
+  return (
+    <View style={s.notice}>
+      <Text style={s.body}>{fmt(T.removedNote, { n })}</Text>
+      {open && list.map((x) => (
+        <View key={`${x.kind}-${x.field}`} style={{ gap: 4, marginTop: 10 }}>
+          <Text style={s.h3}>{KIND_LABEL[x.kind]} {FIELD_LABEL[x.field]}</Text>
+          <Text style={s.label}>{T.removedGone}</Text>
+          {x.gone.map((g, i) => <Text key={i} style={s.body}>{g}</Text>)}
+          <Text style={s.label}>{T.removedBefore}</Text>
+          <Text style={s.note}>{x.before}</Text>
+        </View>
+      ))}
+      {list.length > 0 && <View style={{ marginTop: 10 }}><Btn kind="sub" label={open ? T.removedClose : T.removedOpen} onPress={() => setOpen(!open)} /></View>}
+    </View>
+  );
+}
+
 // できあがった文(作った直後も、保存した文を開いたときも同じ画面)
-function Result({ removed, result, setResult, inputText, onSave, saved, onBack }) {
+function Result({ removed, removedList, result, setResult, inputText, onSave, saved, onBack }) {
   const issues = useMemo(() => checkResult(result, inputText), [result, inputText]);
   const [msg, setMsg] = useState("");
   const guard = (kind, then) => {
@@ -101,7 +122,7 @@ function Result({ removed, result, setResult, inputText, onSave, saved, onBack }
     <ScrollView contentContainerStyle={s.page}>
       <Text style={s.h1}>{T.resultTitle}</Text>
       <Text style={s.note}>{T.editHint}</Text>
-      {removed > 0 && <View style={s.notice}><Text style={s.body}>{fmt(T.removedNote, { n: removed })}</Text></View>}
+      <Removed n={removed} list={removedList} />
       {!!msg && <View style={s.notice}><Text style={s.body}>{msg}</Text></View>}
       {KINDS.map((kind) => (
         <View key={kind} style={s.card}>
@@ -191,6 +212,7 @@ export default function App() {
   const [savedNow, setSavedNow] = useState(false);
   const [items, setItems] = useState([]);
   const [asking, setAsking] = useState(false); // 個人の情報らしいものがあり、送ってよいか聞いているところ
+  const [removedList, setRemovedList] = useState([]); // 外した文と元の文(画面で見せるだけ。保存しない)
   const [removed, setRemoved] = useState(0); // 使えない言い切りとして、サーバーが外した文の数
   const pur = usePurchases(deviceId);
 
@@ -217,7 +239,7 @@ export default function App() {
     if (out.status) setStatus(out.status);
     if (!out.ok) { setMessage(ERROR_TEXT[out.error] || ERROR_TEXT.server_error); setScreen("home"); return; }
     setUsedInput(Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n")); setUsedTitle(form.name.trim());
-    setRemoved(out.removed || 0); setResult(out.result); setSavedId(null); setSavedNow(false); setScreen("result");
+    setRemoved(out.removed || 0); setRemovedList(out.removedList || []); setResult(out.result); setSavedId(null); setSavedNow(false); setScreen("result");
   };
 
   // 保存した文を書きかえたら、そのまま保存し直す(この iPhone の中だけ)
@@ -286,7 +308,7 @@ export default function App() {
         <View style={[s.page, { alignItems: "center" }]}><ActivityIndicator size="large" color={C.main} /><Text style={s.body}>{T.making}</Text></View>
       )}
       {screen === "result" && result && (
-        <Result removed={savedId ? 0 : removed} result={result} setResult={setResultAndKeep} inputText={savedId ? "" : usedInput} saved={savedNow || !!savedId}
+        <Result removed={savedId ? 0 : removed} removedList={removedList} result={result} setResult={setResultAndKeep} inputText={savedId ? "" : usedInput} saved={savedNow || !!savedId}
           onSave={savedId ? null : async () => { setItems(await saveItem({ title: usedTitle, tone, result })); setSavedNow(true); }}
           onBack={() => setScreen(savedId ? "saved" : "home")} />
       )}
