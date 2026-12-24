@@ -63,6 +63,7 @@ check("回数や上限で止まったときは、いつ戻るか(朝9時)を書�
 check("1日の上限で止まったときに「混み合っています」と書かない(待っても直らないため)", !/混み合/.test(ERROR_TEXT.ai_paused + ERROR_TEXT.free_paused));
 check("つくれなかったときは、回数が減っていないことを書く", ["ai_paused", "free_paused", "ai_busy", "ai_failed", "ai_bad_answer", "unsafe_answer", "not_suitable"].every((k) => /回数は減っていません/.test(ERROR_TEXT[k] || "")));
 check("つながらない・時間切れのときは、送り直しても二重に数えないことを書く", ["offline", "timeout"].every((k) => /二重には数えません/.test(ERROR_TEXT[k] || "")));
+check("何も見つからない時も、読んで確かめるよう伝える(機械の見のがしがあるため)", /機械では/.test(T.noIssue) && /確かめて/.test(T.noIssue));
 check("問い合わせ先は info@ryuride.co.jp", /export const CONTACT_MAIL = "info@ryuride\.co\.jp";/.test(cfgSrc) && /\{mail\}/.test(T.contact));
 
 // 4. サーバー・料金と同じ決まり

@@ -88,8 +88,29 @@ function Consent({ onAgree, onLater }) {
   );
 }
 
+// AIの文から外した文の知らせ。押すと、何を外したかと元の文が見える
+function Removed({ n, list }) {
+  const [open, setOpen] = useState(false);
+  if (!n) return null;
+  return (
+    <View style={s.notice}>
+      <Text style={s.body}>{fmt(T.removedNote, { n })}</Text>
+      {open && list.map((x) => (
+        <View key={`${x.kind}-${x.field}`} style={{ gap: 4, marginTop: 10 }}>
+          <Text style={s.h3}>{KIND_LABEL[x.kind]} {FIELD_LABEL[x.field]}</Text>
+          <Text style={s.label}>{T.removedGone}</Text>
+          {x.gone.map((g, i) => <Text key={i} style={s.body}>{g}</Text>)}
+          <Text style={s.label}>{T.removedBefore}</Text>
+          <Text style={s.note}>{x.before}</Text>
+        </View>
+      ))}
+      {list.length > 0 && <View style={{ marginTop: 10 }}><Btn kind="sub" label={open ? T.removedClose : T.removedOpen} onPress={() => setOpen(!open)} /></View>}
+    </View>
+  );
+}
+
 // できあがった文(作った直後も、保存した文を開いたときも同じ画面)
-function Result({ removed, saveError, result, setResult, inputText, onSave, saved, onReport, onBack }) {
+function Result({ removed, removedList, saveError, result, setResult, inputText, onSave, saved, onReport, onBack }) {
   const issues = useMemo(() => checkResult(result, inputText), [result, inputText]);
   const [msg, setMsg] = useState("");
   const guard = (kind, then) => {
@@ -103,7 +124,7 @@ function Result({ removed, saveError, result, setResult, inputText, onSave, save
     <ScrollView contentContainerStyle={s.page}>
       <Text style={s.h1}>{T.resultTitle}</Text>
       <Text style={s.note}>{T.editHint}</Text>
-      {removed > 0 && <View style={s.notice}><Text style={s.body}>{fmt(T.removedNote, { n: removed })}</Text></View>}
+      <Removed n={removed} list={removedList} />
       {!!msg && <View style={s.notice}><Text style={s.body}>{msg}</Text></View>}
       {KINDS.map((kind) => (
         <View key={kind} style={s.card}>
@@ -221,7 +242,7 @@ export default function App() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [tone, setTone] = useState("gentle");
   const [message, setMessage] = useState("");
-  // さっきつくった文 { result, input, title, tone, removed, savedId }。入力の画面にもどっても残す(input は「入力にあれば許す」の判定にだけ使い、保存しない)
+  // さっきつくった文 { result, input, title, tone, removed, removedList, savedId }。入力の画面にもどっても残す(input は「入力にあれば許す」の判定にだけ使い、保存しない)
   const [last, setLast] = useState(null);
   const [opened, setOpened] = useState(null); // 「保存した文」から開いた文
   const busy = useRef(false); // つくっている途中(二度押しで2回送らない)
@@ -261,7 +282,7 @@ export default function App() {
     else refresh();
     if (out.status) setStatus(out.status);
     if (!out.ok) { setMessage(ERROR_TEXT[out.error] || ERROR_TEXT.server_error); setScreen("home"); return; }
-    setLast({ result: out.result, input: Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n"), title: form.name.trim(), tone, removed: out.removed || 0, savedId: null });
+    setLast({ result: out.result, input: Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n"), title: form.name.trim(), tone, removed: out.removed || 0, removedList: out.removedList || [], savedId: null });
     setOpened(null); setScreen("result");
   };
 
@@ -340,7 +361,7 @@ export default function App() {
         <View style={[s.page, { alignItems: "center" }]}><ActivityIndicator size="large" color={C.main} /><Text style={s.body}>{T.making}</Text></View>
       )}
       {screen === "result" && cur && (
-        <Result removed={cur.removed || 0} result={cur.result} setResult={setResultAndKeep} inputText={cur.input || ""} saved={!!opened || !!last?.savedId}
+        <Result removed={cur.removed || 0} removedList={cur.removedList || []} result={cur.result} setResult={setResultAndKeep} inputText={cur.input || ""} saved={!!opened || !!last?.savedId}
           saveError={saveError} onReport={(kind, text) => { if (!text.trim()) return; setReport({ kind, text: text.slice(0, REPORT_MAX) }); setScreen("report"); }} onSave={opened ? null : saveLast} onBack={() => setScreen(opened ? "saved" : "home")} />
       )}
       {screen === "report" && report && <Report report={report} deviceId={deviceId} onBack={() => setScreen("result")} />}

@@ -5,10 +5,13 @@
 // 考え方
 // ・ng      :根拠があっても広告ではまず使えない言い切り(効き目・病気・必ず痩せる・日本一など)→ 言い換えを強くすすめる
 // ・caution :本当のことで、根拠(資料)があるときだけ使える言葉(100%・限定・通常価格など)→ 確かめてもらう
+// ・消す(ng)のは、はっきりした言い切りだけ。「体の言葉+変化の言葉」「一番・最も+売れ・おいしい」などの組み合わせ(broad-…)は、
+//   迷うので消さず、必ず画面で注意を出す。「〜ください」「〜ないで」「〜しないこと」で終わる文は、何が入っていても消さない
 // ・入力(お店の人が書いた商品の説明)に同じ言葉があるときだけ許す決まり(allowIfInInput)もある。
 //   例:「期間限定」は、お店の人が「期間限定」と書いたときだけAIが使ってよい。書いていないのにAIが足したら注意を出す。
 // ・これは機械の目安で、法律の判断ではない(画面と利用規約にも書く)。
 
+const flat = (t) => String(t ?? "");
 // ---- 言葉の部品 ----
 // 文の切れ目:句点・!・?・改行・♪・☆・絵文字
 const SEP = "。!?！？\\n♪♫♬☆★\\p{Extended_Pictographic}\\p{Emoji_Modifier}\\uFE0F\\u200D";
@@ -24,6 +27,19 @@ const REQUEST = "(?:ください|下さい|お願い|どうぞ|ましょう|こ�
 const BEST = "(?:日本|世界|業界|地域|県内|都内|道内|府内|市内|町内|関東|関西|九州|東北|全国)";
 const NOT_BEST = "(?!周|長い|短い|高い(?:山|塔|タワー)|の山|番?線|番目|丁目|号|日|個|つ|枚|人|本|回|店|泊|円|帯|部|律|\\d)";
 const DOCTOR = "(?:お?医者|医師|ドクター(?!マーチン|ペッパー|イエロー)|専門医|専門家|薬剤師|歯科医|WHO|厚生労働省|厚労省|学会)";
+// ---- 広く見る組み合わせの部品(消さずに注意だけ出すので、広めにとる) ----
+const BODY = "(?:身体|カラダ|からだ|体(?=[がをのもはにへ、中内])|お腹|おなか|(?<![一-龥])(?:目|耳|鼻|首|肩|腰|足|脚|顔|歯|毛|髪|胃|腸|骨|脳|肌|腹|熱|毒|喉|膝|菌)(?=[がをのもはにへ、])|のど|ひざ|皮膚|頭皮|白髪|抜け毛|薄毛|虫歯|歯ぐき|背中|背骨|骨盤|関節|手足|二の腕|太もも|ウエスト|くびれ|お尻|筋肉|筋力|血管|血流|血行|血液|内臓|内脂肪|腸内|胃腸|肝臓|腎臓|心臓|視力|聴力|記憶|集中力|認知|神経|ホルモン|代謝|免疫|抵抗力|体質|体調|体力|体内|体重|脂肪|疲れ|疲労|だるさ|コリ|(?<=[首肩腰])こり|痛み(?!やすい)|かゆみ|眠り|睡眠|寝つき|ストレス|イライラ|お通じ|便通|冷え(?!た|て|ま)|アレルギー|ウイルス|細菌|熱中症|老廃物|毒素|シミ|シワ|しわ|たるみ|くすみ|毛穴|ニキビ|ハリ(?=[がをのもは])|" + ILL.slice(3);
+const CHANGE = "(?:治|直[るりっ]|効(?!率)|改善|解消|克服|撃退|退治|予防|対策|防[ぐげぎ]|消え|消[すし]|なくな|無くな|取れ|とれ|取り除|楽に|軽く|軽減|緩和|和ら|やわら[ぐげい]|抑え|下げ|下が|上げ|上が|高め|高ま|良く|よくな|整[えいうっ]|正常|回復|復活|若|よみがえ|生き返|(?:つる|すべ|ぷる|もち){2}|小さく|細く|へこ|引き締|ダウン|アップ|痩|やせ|減[らりっる]|増え|強く|丈夫|元気|負けな|さよ(?:う)?なら|ゼロ|止ま|止め|黒く|白く|きれいに|キレイに|綺麗に|美し|戻[るりっ]|温ま|出[すし]|排出|伸び|吹き飛|すっきり|スッキリ|サラサラ|さらさら|でき(?:る|ます)|変わ|おさま|収ま|溶け|燃)";
+const GOOD_BODY = "(?:負けない|疲れない|疲れにくい|強い|丈夫な|健康な|元気な|細い|きれいな|キレイな|美しい|若い|若々しい|太りにくい|痩せやすい)(?:体|カラダ|からだ|肌|髪|脚|骨|腸|血管)";
+const TOP = "(?:一番|いちばん|1番|最も|もっとも|最高に|ダントツで?|断トツで?|ナンバーワン|トップ|随一)";
+const FAME = "(?:売れ|人気|おいし|美味|うま[いく]|安[いくさ]|お?得|愛され|愛し|選ばれ|支持|好かれ|良い|よい|優れ|有名|評価|評判|品質|技術|早い|長持ち|やさしい|優しい|満足)";
+const PRO = "(?:医師|医者|栄養士|看護師|薬剤師|助産師|保健師|整体師|専門家|研究者|大学|研究|論文|学会|博士|教授|厚生労働省|国(?=[がのも])|WHO|テレビ|雑誌|メディア|芸能人|有名人|著名人)";
+const PRAISE = "(?:推奨|推薦|すすめ|薦め|オススメ|認め|認定|証明|実証|裏付け|お墨付き|太鼓判|監修|紹介|愛用|愛飲|飲んで|使って|通う|絶賛|注目|話題)";
+// お願い・注意書きの形で終わる文。何が入っていても消さない
+const ASK = /(?:ください|下さい|ないで|こと|お願い(?:します|いたします|致します)?|ましょう|召し上がれません|ご使用になれません|控え|遠慮)(?:ませ|ね|よ)*[\s。.!?！？♪♫♬☆★」』)）\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]*$/u;
+export const isAsk = (t) => ASK.test(flat(t));
+// お願いの文の中の「〜まで」「〜しない場合」「下げるお薬」は、体の言い切りではなく条件
+const COND = new RegExp(`^${IN}{0,4}?(?:まで|ない|なけ|なかっ|とき|時は|時に|場合|お?薬(?!膳|草|湯|用|味)|ようなら|たら|ければ|てから|たこと|前に)`, "u");
 // 服や布・革の話なら、シミ・シワは肌のことではない
 const CLOTH = /服|シャツ|衣|布|革|靴|スニーカー|カーペット|絨毯|洗剤|洗濯|アイロン|生地|クリーニング/;
 const THING = /食器|家具|車|窓|床|壁|部屋|キット|シール|台紙/;
@@ -52,7 +68,7 @@ export const RULES = [
     reason: "シミやシワが消えるなど、肌が変わると言い切るのは化粧品では使えません",
     alts: ["うるおいのある肌に", "毎日のお手入れに", "ていねいなスキンケアに"] },
   { id: "hair", law: "薬機法", level: "ng",
-    re: RE("発毛|(?:髪|毛)(?:の毛)?(?:が|も)(?:生え|増え|ふさふさ)|抜け毛(?:が|を|も)?(?:減|防|なくな)|薄毛(?:が|を|も)?(?:治|改善|解消)"),
+    re: RE("発毛|髪(?:の毛)?(?:が|も)(?:生え|増え|ふさふさ)|毛(?:が|も)生えてく|抜け毛(?:が|を|も)?(?:減|防|なくな)|薄毛(?:が|を|も)?(?:治|改善|解消)"),
     reason: "毛が生えると言えるのは、承認を受けた医薬品などだけです",
     alts: ["頭皮のお手入れに", "毎日のヘアケアに"] },
   { id: "safe", law: "薬機法", level: "ng",
@@ -109,6 +125,23 @@ export const RULES = [
     re: /今だけ|本日限り|今日だけ|期間限定|数量限定|残りわずか|先着|売り切れ次第|限定\d+/g,
     reason: "本当に期間や数が限られているときだけ使えます(入力に書いたときだけ使ってください)",
     alts: ["季節の", "この時期の"] },
+  // ---- 広く見る組み合わせ。ほかの決まりで何も見つからなかった文だけを調べ、消さずに注意を出す ----
+  { id: "broad-body", broad: true, law: "薬機法・健康増進法", level: "caution",
+    re: RE(`${BODY}${IN}{0,20}?${CHANGE}|${GOOD_BODY}|健康(?:に(?:な|良|よ|いい)|茶|効果|食品|を(?:守|保|支))|太(?:り|ら)(?:ま|な|に)|脚やせ|小顔|美肌|美髪|若見え|(?<![音])効果(?:が|を|は|あり|も)|(?:体|からだ|身体)に(?:良|よ|いい|安全|害)|無害|害(?:が|は)?(?:ない|ありません)`),
+    reason: "体や病気が良くなると読まれるおそれがあります。効き目をうたえるのは、承認を受けた医薬品などだけです",
+    alts: ["毎日の暮らしに寄り添う", "ほっとひと息つける"] },
+  { id: "broad-best", broad: true, law: "景品表示法", level: "caution",
+    re: RE(`${TOP}${IN}{0,8}?${FAME}|(?:日本|世界|業界|全国|地球|地域|県内|市内|町内)${IN}{0,4}?(?:で|の)?(?:一番|いちばん|最も|もっとも|最高|最大(?!級の)|最上|トップ|随一|唯一)|(?:売り?上げ?|人気|口コミ|評価|満足度|ランキング)${IN}{0,6}?(?:トップ|第?[1-3一二三]位)|第?[1一]位(?:を)?(?:獲得|受賞|達成)|(?:どこ|どの(?:店|お店|商品)|ほか|他|よそ|他社|他店|他店舗)(?:の|に|にも|より|では)${IN}{0,8}?(?:負けな|安|お?得|おいし|美味|優れ|味わえな|真似|まね|(?:手に入|買え)(?:ら|)な)`),
+    reason: "ほかより優れている・一番だと読まれるおそれがあります。調べた根拠があるときだけ使えます",
+    alts: ["当店いちおしの", "こだわりの"] },
+  { id: "broad-promise", broad: true, law: "景品表示法", level: "caution",
+    re: RE(`(?:失敗|後悔|損|がっかり)(?:を|は|も|する)?${IN}{0,6}?(?:ない|なし|ません|ゼロ|0)|(?:まちがい|間違い)な[しいく]|満足度|満足し(?:な|ま)|(?:率|効果|満足|合格)\\s?\\d+(?:\\.\\d+)?%|\\d+(?:\\.\\d+)?%の(?:方|人|お客)|(?:\\d+|[一二三半]|数)(?:日|週間|か月|ヶ月|カ月|ヵ月)(?:間)?(?:で|だけで)${IN}{0,12}?(?:変わ|上達|効果|実感|落ち|減|身につ|マスター|できるよう)|一切|農薬(?:ゼロ|不使用|を使)|無農薬|無添加|添加物(?:ゼロ|不使用|を使)`),
+    reason: "結果の約束や、根拠が要る言い方に読まれるおそれがあります。本当のことか、根拠があるかを確かめてください",
+    alts: ["多くの方に親しまれている", "ていねいに作った"] },
+  { id: "broad-who", broad: true, law: "薬機法・景品表示法", level: "caution",
+    re: RE(`${PRO}${IN}{0,14}?${PRAISE}`),
+    reason: "専門家や国・テレビなどのお墨付きに読まれるおそれがあります。根拠と、名前を使う許しがあるかを確かめてください",
+    alts: ["スタッフおすすめの", "当店いちおしの"] },
   { id: "drug", law: "薬機法", level: "caution", allowIfInInput: true,
     re: /薬用|医薬部外品/g,
     reason: "医薬部外品の承認を受けた商品だけが使える言葉です",
@@ -117,7 +150,6 @@ export const RULES = [
 
 export const LEVEL_LABEL = { ng: "使わないほうがよい言葉", caution: "根拠があるときだけ使える言葉" };
 
-const flat = (t) => String(t ?? "");
 // 書き方の違いをそろえる:全角と半角・「㎏」などの1文字記号・見えない文字・「治 る」のような間の空白。
 // 返す at は「そろえた文の何文字目が、元の文の何文字目か」。見つけた場所を元の文で正しく示すために使う
 const HIDDEN = /[\u00AD\u034F\u061C\u180E\u200B-\u200C\u200E-\u200F\u2060-\u2064\uFEFF]/;
@@ -143,16 +175,26 @@ const sentenceAt = (s, i) => { let a = i, b = i; while (a > 0 && !EDGE.test(s[a 
 const NUMBER = /\d[\d,]*(\.\d+)?(?=(円|%|割|個限定|名様|名限定))/g;
 const numbersIn = (t) => new Set([...t.matchAll(/\d[\d,]*(\.\d+)?/g)].map((m) => m[0].replace(/,/g, "")));
 
+const isBody = (x) => x.law.includes("薬機法");
+
 // 文の中の危ない言葉を探す。inputText(お店の人の入力)に同じ言葉があれば、allowIfInInput の決まりは許す。
 export function findIssues(text, { inputText = "" } = {}) {
   const orig = flat(text); const { text: s, at } = even(orig); const inp = even(flat(inputText)).text;
   const place = (i, n) => { const from = at[i]; const last = at[i + n - 1]; let to = last + 1; while (to < at[i + n] && !/\s/.test(orig[to])) to++; return { index: from, word: orig.slice(from, to) }; };
   const out = []; const hits = [];
-  for (const r of RULES) {
+  const spanAt = (i) => { let a = i, b = i; while (a > 0 && !EDGE.test(s[a - 1])) a--; while (b < s.length && !EDGE.test(s[b])) b++; return [a, b]; };
+  // 広く見る決まり(broad)は最後に、何も見つからなかった文だけを調べる(1つの文に注意が重ならないように)
+  for (const r of [...RULES.filter((x) => !x.broad), ...RULES.filter((x) => x.broad)]) {
     for (const m of s.matchAll(r.re)) {
       if (r.allowIfInInput && inp.includes(m[0])) continue;
       const end = m.index + m[0].length;
       if (hits.some((h) => m.index < h.end && end > h.start && (h.id === r.id || r.id === "body"))) continue;
+      const [sa, sb] = spanAt(m.index);
+      if (r.broad && hits.some((h) => h.start >= sa && h.start < sb)) continue;
+      if (isAsk(s.slice(sa, sb))) {
+        if (isBody(r) && COND.test(s.slice(end))) continue;
+        if (r.id === "absolute" && !new RegExp(`^${IN}{0,10}?(?:満足|痩|やせ|ヤセ|効|治|売れ|成功|合格|儲|当た|若返|実感|結果|喜)`, "u").test(s.slice(end))) continue;
+      }
       if (r.level === "ng" && r.id !== "safe" && DENY.test(s.slice(end))) continue;
       hits.push({ id: r.id, start: m.index, end });
       const level = r.soft && r.soft.test(sentenceAt(s, m.index)) ? "caution" : r.level;
@@ -202,49 +244,38 @@ export function checkResult(result, inputText = "") {
 // ・文は「。!?」・改行・♪☆・絵文字・①②③で区切り、危ない文だけを丸ごと外す(言葉だけを抜くと、おかしな日本語になるため)
 // ・見出し・商品名が危ないときは、お店が書いた商品名に置き換える
 // ・商品名に入っている「絶対」などは、その名前の中だけ許す。効き目・病気・体の変化の言葉は、商品名でも許さない
-// ・安全の注意書き(火を通す・換気・お控えください 等)は決して消さない。言い切りと1つの文に混ざっているときは、
-//   言い切りの部分だけを「、」で切り離す。切り離せなければ、病気や体の言い切りは文全体を出さずに止め(blocked)、
-//   それ以外は残して画面で注意を出す。「ご相談ください」「ご確認ください」だけでは注意書きとみなさない
-const SAFETY = /(火を通|加熱|換気|手を洗|消毒|冷蔵|冷凍|冷や|保存|保管|アレルギー|お子|乳幼児|誤飲|口に入れ|混ぜ|やけど|火傷|感電|電源|控え|遠慮|中止|使用をやめ|使用しな|直射日光|火気|付き添|受診|摂りすぎ)[^。!?！？\n]*(ください|下さい|お願い|ないで|ましょう|こと|どうぞ)/;
+// ・「〜ください」「〜ないで」「〜しないこと」などで終わる文は、何が入っていても消さない(注意書きを失うほうが危ないため)。
+//   言い切りが混ざっていれば、残したまま画面で赤い注意を出し、コピーの前にも確かめる
+// ・外した文は removedList で返し、画面で見せる
 const PIECE = new RegExp(`${IN}*(?:[${SEP}])+[」』)）]*|${IN}+`, "gu");
 // 「日本一!」と言われる… のように、かっこの中の「!」では文を切らない
 const join = (xs) => xs.reduce((a, x) => { if (a.length && /[」』)）]$/.test(a[a.length - 1]) && /^(?:と|って|の|な)/.test(x)) a[a.length - 1] += x; else a.push(x); return a; }, []);
-const isBody = (x) => x.law.includes("薬機法");
 export function stopOverclaims(result, input = {}) {
   const name = flat(input?.name).trim();
-  let removed = 0, stuck = false;
+  const list = [];
   const claims = (text) => findIssues(text).filter((x) => x.level === "ng").filter((x) => {
     if (!name || isBody(x)) return true;
     for (let i = text.indexOf(name); i >= 0; i = text.indexOf(name, i + 1)) if (x.index >= i && x.index + x.word.length <= i + name.length) return false;
     return true;
   });
-  const bad = (text) => claims(text).length > 0;
-  const piece = (text) => {
-    const found = claims(text);
-    if (!found.length) return text;
-    if (SAFETY.test(text)) {
-      const rest = (text.match(/[^、]*、|[^、]+$/g) || []).filter((c) => !bad(c)).join("");
-      if (rest !== text && SAFETY.test(rest) && !bad(rest)) { removed++; return rest; }
-      if (found.some(isBody)) stuck = true;
-      return text;
-    }
-    removed++;
-    return "";
-  };
-  const body = (text) => flat(text).split("\n").map((line) => {
+  const drop = (text) => !isAsk(text) && claims(text).length > 0;
+  // 1つの欄を直し、外した文と元の文を控える
+  const field = (kind, f, value, work) => { const gone = []; const after = work(value, gone); if (gone.length) list.push({ kind, field: f, gone, before: Array.isArray(value) ? value.join(" ") : flat(value) }); return after; };
+  const body = (text, gone) => flat(text).split("\n").map((line) => {
     if (!line.trim()) return line;
-    const kept = join(line.match(PIECE) || [line]).flatMap((x) => x.split(/(?=[①-⑳])/)).map(piece).join("");
+    const kept = join(line.match(PIECE) || [line]).flatMap((x) => x.split(/(?=[①-⑳])/)).filter((x) => { if (!drop(x)) return true; gone.push(x.trim()); return false; }).join("");
     return kept.trim() ? kept : null;
   }).filter((x) => x !== null).join("\n").trim();
-  const head = (text) => { if (!bad(flat(text))) return flat(text); removed++; return bad(name) ? "" : name; };
-  const tags = (result.instagram.hashtags || []).filter((t) => { const b = bad(t); if (b) removed++; return !b; });
+  const head = (text, gone) => { if (!drop(flat(text))) return flat(text); gone.push(flat(text)); return drop(name) ? "" : name; };
+  const tags = (xs, gone) => (xs || []).filter((t) => { if (!drop(t)) return true; gone.push(t); return false; });
+  const r = result;
   const out = {
-    instagram: { text: body(result.instagram.text), hashtags: tags },
-    pop: { headline: head(result.pop.headline), body: body(result.pop.body) },
-    line: { text: body(result.line.text) },
-    shop: { title: head(result.shop.title), body: body(result.shop.body) },
+    instagram: { text: field("instagram", "text", r.instagram.text, body), hashtags: field("instagram", "hashtags", r.instagram.hashtags || [], tags) },
+    pop: { headline: field("pop", "headline", r.pop.headline, head), body: field("pop", "body", r.pop.body, body) },
+    line: { text: field("line", "text", r.line.text, body) },
+    shop: { title: field("shop", "title", r.shop.title, head), body: field("shop", "body", r.shop.body, body) },
   };
   const gone = (a, b) => !!flat(a).trim() && !b;
-  return { result: out, removed, blocked: stuck || gone(result.instagram.text, out.instagram.text) || gone(result.line.text, out.line.text) || gone(result.shop.body, out.shop.body) };
+  return { result: out, removed: list.reduce((n, x) => n + x.gone.length, 0), removedList: list, blocked: gone(r.instagram.text, out.instagram.text) || gone(r.line.text, out.line.text) || gone(r.shop.body, out.shop.body) };
 }
 export const countIssues = (byKind) => Object.values(byKind || {}).reduce((n, a) => n + (a?.length || 0), 0);
