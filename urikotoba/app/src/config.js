@@ -23,4 +23,5 @@ export const ENTITLEMENT = "pro";
 export const FREE_PER_DAY = 3;
 export const PAID_PER_DAY = 50;
 // 同意の版。同意の中身を変えたら上げる(もう一度同意を取り直す)
-export const CONSENT_V = 1;
+//   2:AIへ送る物を1つずつ書いた(2026-12-25)
+export const CONSENT_V = 2;

@@ -8,6 +8,7 @@ import * as Clipboard from "expo-clipboard";
 import { T, ERROR_TEXT, FORM, TONES, CATEGORIES, KIND_LABEL, FIELD_LABEL, INPUT_LIMITS, fmt } from "./src/texts.js";
 import { FIELDS, KINDS, checkResult, findIssues, replaceWord, fieldValue, hasNg } from "./src/checker.js";
 import { PRIVACY_URL, TERMS_URL, TOKUSHOHO_URL, CONTACT_MAIL, MANAGE_URL, FREE_PER_DAY, PAID_PER_DAY } from "./src/config.js";
+import { findPersonal } from "./src/personal.js";
 import { getDeviceId, loadConsent, saveConsent } from "./src/device.js";
 import { generate, fetchStatus } from "./src/api.js";
 import { loadSaved, saveItem, updateItem, deleteItem } from "./src/storage.js";
@@ -58,7 +59,7 @@ function Issues({ issues, onReplace }) {
       </Text>
       <Text style={s.note}>{x.reason}</Text>
       <View style={s.grid}>
-        <Text style={s.note}>{T.replaceLabel}</Text>
+        {x.alts.length > 0 && <Text style={s.note}>{T.replaceLabel}</Text>}
         {x.alts.map((a) => (
           <Pressable key={a} accessibilityRole="button" onPress={() => onReplace(x, a)} style={s.alt}><Text style={s.altText}>{a}</Text></Pressable>
         ))}
@@ -72,7 +73,11 @@ function Consent({ onAgree, onLater }) {
   return (
     <ScrollView contentContainerStyle={s.page}>
       <Text style={s.h1}>{T.consentTitle}</Text>
-      <View style={s.card}><Text style={s.body}>{T.consentBody}</Text></View>
+      <View style={s.card}>
+        <Text style={s.body}>{T.consentBody}</Text>
+        <Text style={s.body}>{T.consentSend}</Text>
+        <Text style={s.body}>{T.consentNotSend}</Text>
+      </View>
       <View style={s.card}><Text style={s.body}>{T.personalNote}</Text></View>
       <Btn label={T.consentAgree} onPress={onAgree} />
       <Btn kind="sub" label={T.consentLater} onPress={onLater} />
@@ -82,7 +87,7 @@ function Consent({ onAgree, onLater }) {
 }
 
 // できあがった文(作った直後も、保存した文を開いたときも同じ画面)
-function Result({ result, setResult, inputText, onSave, saved, onBack }) {
+function Result({ removed, result, setResult, inputText, onSave, saved, onBack }) {
   const issues = useMemo(() => checkResult(result, inputText), [result, inputText]);
   const [msg, setMsg] = useState("");
   const guard = (kind, then) => {
@@ -96,6 +101,7 @@ function Result({ result, setResult, inputText, onSave, saved, onBack }) {
     <ScrollView contentContainerStyle={s.page}>
       <Text style={s.h1}>{T.resultTitle}</Text>
       <Text style={s.note}>{T.editHint}</Text>
+      {removed > 0 && <View style={s.notice}><Text style={s.body}>{fmt(T.removedNote, { n: removed })}</Text></View>}
       {!!msg && <View style={s.notice}><Text style={s.body}>{msg}</Text></View>}
       {KINDS.map((kind) => (
         <View key={kind} style={s.card}>
@@ -115,6 +121,7 @@ function Result({ result, setResult, inputText, onSave, saved, onBack }) {
         </View>
       ))}
       <Text style={s.note}>{T.checkNote}</Text>
+      <Text style={s.note}>{T.photoNote}</Text>
       {onSave && <Btn label={saved ? T.savedDone : T.saveAll} onPress={onSave} disabled={saved} />}
       <Btn kind="sub" label={T.back} onPress={onBack} />
     </ScrollView>
@@ -183,6 +190,8 @@ export default function App() {
   const [savedId, setSavedId] = useState(null); // 保存した文を開いているときの番号
   const [savedNow, setSavedNow] = useState(false);
   const [items, setItems] = useState([]);
+  const [asking, setAsking] = useState(false); // 個人の情報らしいものがあり、送ってよいか聞いているところ
+  const [removed, setRemoved] = useState(0); // 使えない言い切りとして、サーバーが外した文の数
   const pur = usePurchases(deviceId);
 
   useEffect(() => { (async () => {
@@ -196,14 +205,19 @@ export default function App() {
   const refresh = useCallback(async () => { if (deviceId) setStatus(await fetchStatus(deviceId)); }, [deviceId]);
   const inputIssues = useMemo(() => findIssues(Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n")), [form]);
 
-  const make = async () => {
+  const personal = useMemo(() => findPersonal(Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n")), [form]);
+  useEffect(() => { setAsking(false); }, [form]);
+
+  const make = async (sure) => {
     if (!consent) { setScreen("consent"); return; }
+    if (personal.length && sure !== true) { setAsking(true); return; }
+    setAsking(false);
     setMessage(""); setScreen("making");
     const out = await generate({ consent, deviceId, tone, form });
     if (out.status) setStatus(out.status);
     if (!out.ok) { setMessage(ERROR_TEXT[out.error] || ERROR_TEXT.server_error); setScreen("home"); return; }
     setUsedInput(Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n")); setUsedTitle(form.name.trim());
-    setResult(out.result); setSavedId(null); setSavedNow(false); setScreen("result");
+    setRemoved(out.removed || 0); setResult(out.result); setSavedId(null); setSavedNow(false); setScreen("result");
   };
 
   // 保存した文を書きかえたら、そのまま保存し直す(この iPhone の中だけ)
@@ -251,7 +265,16 @@ export default function App() {
           <Text style={s.h3}>{T.toneLabel}</Text>
           <Chips items={TONES} value={tone} onChange={setTone} />
           {!!left && <Text style={s.note}>{left}</Text>}
-          <Btn label={T.make} onPress={make} disabled={!form.name.trim()} />
+          <Text style={s.note}>{T.sendNote}</Text>
+          {asking ? (
+            <View style={s.notice}>
+              <Text style={s.body}>{fmt(T.personalStop, { words: [...new Set(personal.map((x) => `${x.label}「${x.word}」`))].join("、") })}</Text>
+              <View style={{ gap: 10, marginTop: 10 }}>
+                <Btn kind="sub" label={T.personalFix} onPress={() => setAsking(false)} />
+                <Btn label={T.personalGo} onPress={() => make(true)} />
+              </View>
+            </View>
+          ) : <Btn label={T.make} onPress={make} disabled={!form.name.trim()} />}
           <View style={s.row}>
             <View style={{ flex: 1 }}><Btn kind="sub" label={T.toSaved} onPress={() => setScreen("saved")} /></View>
             <View style={{ flex: 1 }}><Btn kind="sub" label={T.settings} onPress={() => setScreen("settings")} /></View>
@@ -263,7 +286,7 @@ export default function App() {
         <View style={[s.page, { alignItems: "center" }]}><ActivityIndicator size="large" color={C.main} /><Text style={s.body}>{T.making}</Text></View>
       )}
       {screen === "result" && result && (
-        <Result result={result} setResult={setResultAndKeep} inputText={savedId ? "" : usedInput} saved={savedNow || !!savedId}
+        <Result removed={savedId ? 0 : removed} result={result} setResult={setResultAndKeep} inputText={savedId ? "" : usedInput} saved={savedNow || !!savedId}
           onSave={savedId ? null : async () => { setItems(await saveItem({ title: usedTitle, tone, result })); setSavedNow(true); }}
           onBack={() => setScreen(savedId ? "saved" : "home")} />
       )}
