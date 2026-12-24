@@ -3,16 +3,20 @@
 // 危ない言い切り(景品表示法・薬機法)は、AIへの指示とあとの機械チェックの二重で防ぐ。見つかったら言い換え候補を出す。
 // 入力をAIに送るのは、同意の画面で「同意してはじめる」を押した後だけ(Apple の決まり 5.1.2)。
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { SafeAreaView, ScrollView, View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Linking, Alert, Share } from "react-native";
+import { ScrollView, View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Linking, Alert, Share, BackHandler, Platform } from "react-native";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
 import * as Clipboard from "expo-clipboard";
 import { T, ERROR_TEXT, FORM, TONES, CATEGORIES, REPORT_REASONS, REPORT_MAX, REPORT_ERROR, KIND_LABEL, FIELD_LABEL, INPUT_LIMITS, fmt } from "./src/texts.js";
 import { FIELDS, KINDS, checkResult, findIssues, replaceWord, fieldValue, hasNg } from "./src/checker.js";
-import { PRIVACY_URL, TERMS_URL, TOKUSHOHO_URL, CONTACT_MAIL, MANAGE_URL, FREE_PER_DAY, PAID_PER_DAY } from "./src/config.js";
+import { PRIVACY_URL, TERMS_URL, TOKUSHOHO_URL, CONTACT_MAIL, FREE_PER_DAY, PAID_PER_DAY } from "./src/config.js";
 import { findPersonal } from "./src/personal.js";
 import { getDeviceId, newRequestId, loadConsent, saveConsent } from "./src/device.js";
 import { generate, fetchStatus, sendReport } from "./src/api.js";
 import { loadSaved, saveItem, updateItem, deleteItem } from "./src/storage.js";
 import { kindText, setField } from "./src/compose.js";
+import { manageUrl } from "./src/billing.js";
+import { backTo } from "./src/nav.js";
 import { usePurchases } from "./src/purchases.js";
 
 const C = { main: "#E8762B", ink: "#2B2622", sub: "#6E6259", bg: "#FFF8F1", line: "#F0DCCB", ng: "#C0392B", caution: "#B7791F", ok: "#2E7D4F" };
@@ -20,9 +24,15 @@ const C = { main: "#E8762B", ink: "#2B2622", sub: "#6E6259", bg: "#FFF8F1", line
 const RETRY_SAME = ["offline", "timeout", "in_progress", "server_error"];
 const EMPTY_FORM = { name: "", features: "", price: "", mood: "", season: "", category: "other" };
 
+// 1画面ぶんの入れ物。下に、スマホの下の帯(戻る・ホームの印)の分の余白を足す
+function Page({ children }) {
+  const insets = useSafeAreaInsets();
+  return <ScrollView contentContainerStyle={[s.page, { paddingBottom: 48 + insets.bottom }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView>;
+}
+
 function Btn({ label, onPress, kind = "main", disabled }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} onPress={onPress} disabled={disabled}
       style={[s.btn, kind === "main" ? s.btnMain : s.btnSub, disabled && { opacity: 0.4 }]}>
       <Text style={kind === "main" ? s.btnMainText : s.btnSubText}>{label}</Text>
     </Pressable>
@@ -33,7 +43,7 @@ function Chips({ items, value, onChange }) {
   return (
     <View style={s.grid}>
       {Object.entries(items).map(([k, label]) => (
-        <Pressable key={k} accessibilityRole="button" onPress={() => onChange(k)} style={[s.chip, value === k && s.chipOn]}>
+        <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: value === k }} onPress={() => onChange(k)} style={[s.chip, value === k && s.chipOn]}>
           <Text style={[s.chipText, value === k && { color: "#fff" }]}>{label}</Text>
         </Pressable>
       ))}
@@ -44,9 +54,9 @@ function Chips({ items, value, onChange }) {
 function Links() {
   return (
     <View style={s.links}>
-      <Text style={s.link} onPress={() => Linking.openURL(PRIVACY_URL)}>{T.privacy}</Text>
-      <Text style={s.link} onPress={() => Linking.openURL(TERMS_URL)}>{T.terms}</Text>
-      <Text style={s.link} onPress={() => Linking.openURL(TOKUSHOHO_URL)}>{T.tokushoho}</Text>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)} style={s.linkBox}><Text style={s.link}>{T.privacy}</Text></Pressable>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)} style={s.linkBox}><Text style={s.link}>{T.terms}</Text></Pressable>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(TOKUSHOHO_URL)} style={s.linkBox}><Text style={s.link}>{T.tokushoho}</Text></Pressable>
     </View>
   );
 }
@@ -73,7 +83,7 @@ function Issues({ issues, onReplace }) {
 // 同意の画面(入力を外のAIに送る前)
 function Consent({ onAgree, onLater }) {
   return (
-    <ScrollView contentContainerStyle={s.page}>
+    <Page>
       <Text style={s.h1}>{T.consentTitle}</Text>
       <View style={s.card}>
         <Text style={s.body}>{T.consentBody}</Text>
@@ -84,7 +94,7 @@ function Consent({ onAgree, onLater }) {
       <Btn label={T.consentAgree} onPress={onAgree} />
       <Btn kind="sub" label={T.consentLater} onPress={onLater} />
       <Links />
-    </ScrollView>
+    </Page>
   );
 }
 
@@ -100,18 +110,18 @@ function Result({ removed, saveError, result, setResult, inputText, onSave, save
   const share = (kind) => guard(kind, () => Share.share({ message: kindText(result, kind) }).catch(() => {}));
   const replace = (kind) => (x, alt) => setResult(setField(result, kind, x.field, replaceWord(fieldValue(result, kind, x.field), x, alt)));
   return (
-    <ScrollView contentContainerStyle={s.page}>
+    <Page>
       <Text style={s.h1}>{T.resultTitle}</Text>
       <Text style={s.note}>{T.editHint}</Text>
-      {removed > 0 && <View style={s.notice}><Text style={s.body}>{fmt(T.removedNote, { n: removed })}</Text></View>}
-      {!!msg && <View style={s.notice}><Text style={s.body}>{msg}</Text></View>}
+      {removed > 0 && <View accessibilityLiveRegion="polite" style={s.notice}><Text style={s.body}>{fmt(T.removedNote, { n: removed })}</Text></View>}
+      {!!msg && <View accessibilityLiveRegion="polite" style={s.notice}><Text style={s.body}>{msg}</Text></View>}
       {KINDS.map((kind) => (
         <View key={kind} style={s.card}>
           <Text style={s.h2}>{KIND_LABEL[kind]}</Text>
           {FIELDS[kind].map((field) => (
             <View key={field}>
               {FIELDS[kind].length > 1 && <Text style={s.label}>{FIELD_LABEL[field]}</Text>}
-              <TextInput style={s.input} multiline value={fieldValue(result, kind, field)}
+              <TextInput style={s.input} multiline accessibilityLabel={`${KIND_LABEL[kind]} ${FIELD_LABEL[field]}`} value={fieldValue(result, kind, field)}
                 onChangeText={(v) => setResult(setField(result, kind, field, v))} />
             </View>
           ))}
@@ -125,10 +135,10 @@ function Result({ removed, saveError, result, setResult, inputText, onSave, save
       ))}
       <Text style={s.note}>{T.checkNote}</Text>
       <Text style={s.note}>{T.photoNote}</Text>
-      {saveError && <View style={s.notice}><Text style={s.body}>{T.saveFailed}</Text></View>}
+      {saveError && <View accessibilityLiveRegion="polite" style={s.notice}><Text style={s.body}>{T.saveFailed}</Text></View>}
       {onSave && <Btn label={saved ? T.savedDone : T.saveAll} onPress={onSave} disabled={saved} />}
       <Btn kind="sub" label={T.back} onPress={onBack} />
-    </ScrollView>
+    </Page>
   );
 }
 
@@ -145,9 +155,9 @@ function Report({ report, deviceId, onBack }) {
     if (r.ok) setDone(true); else setError(fmt(REPORT_ERROR[r.error] || REPORT_ERROR.other, { mail: CONTACT_MAIL }));
   };
   return (
-    <ScrollView contentContainerStyle={s.page}>
+    <Page>
       <Text style={s.h1}>{T.reportTitle}</Text>
-      {done ? <View style={s.notice}><Text style={s.body}>{T.reportDone}</Text></View> : (
+      {done ? <View accessibilityLiveRegion="polite" style={s.notice}><Text style={s.body}>{T.reportDone}</Text></View> : (
         <>
           <Text style={s.h3}>{T.reportWhy}</Text>
           <Chips items={REPORT_REASONS} value={reason} onChange={setReason} />
@@ -156,24 +166,24 @@ function Report({ report, deviceId, onBack }) {
             <Text style={s.label}>{T.reportPreview}({KIND_LABEL[report.kind]})</Text>
             <Text style={s.body}>{report.text}</Text>
           </View>
-          {!!error && <View style={s.notice}><Text style={s.body}>{error}</Text></View>}
+          {!!error && <View accessibilityLiveRegion="polite" style={s.notice}><Text style={s.body}>{error}</Text></View>}
           <Btn label={T.reportSend} onPress={send} disabled={!reason || sending} />
         </>
       )}
       <Btn kind="sub" label={T.back} onPress={onBack} />
-    </ScrollView>
+    </Page>
   );
 }
 
 function SavedList({ items, onOpen, onRemove, onBack }) {
   return (
-    <ScrollView contentContainerStyle={s.page}>
+    <Page>
       <Text style={s.h1}>{T.savedTitle}</Text>
       <Text style={s.note}>{T.savedNote}</Text>
       {!items.length && <Text style={s.body}>{T.savedEmpty}</Text>}
       {items.map((x) => (
         <View key={x.id} style={s.card}>
-          <Pressable accessibilityRole="button" onPress={() => onOpen(x)}>
+          <Pressable accessibilityRole="button" onPress={() => onOpen(x)} style={s.savedOpen}>
             <Text style={s.h2}>{x.title}</Text>
             <Text style={s.note}>{new Date(x.at).toLocaleString("ja-JP")} ・ {TONES[x.tone] || ""}</Text>
           </Pressable>
@@ -181,13 +191,13 @@ function SavedList({ items, onOpen, onRemove, onBack }) {
         </View>
       ))}
       <Btn kind="sub" label={T.back} onPress={onBack} />
-    </ScrollView>
+    </Page>
   );
 }
 
 function Settings({ pur, consent, onWithdraw, onConsent, onBought, onBack }) {
   return (
-    <ScrollView contentContainerStyle={s.page}>
+    <Page>
       <Text style={s.h1}>{T.settings}</Text>
       <View style={s.card}>
         <Text style={s.h2}>{T.planTitle}</Text>
@@ -198,10 +208,15 @@ function Settings({ pur, consent, onWithdraw, onConsent, onBought, onBack }) {
               {pur.has("monthly") && <Btn label={fmt(T.buyMonthly, { price: pur.price("monthly") })} onPress={async () => { if (await pur.buy("monthly")) onBought(); }} disabled={pur.busy} />}
               {pur.has("yearly") && <Btn label={fmt(T.buyYearly, { price: pur.price("yearly") })} onPress={async () => { if (await pur.buy("yearly")) onBought(); }} disabled={pur.busy} />}
             </>
+          ) : pur.loadFailed ? (
+            <>
+              <Text style={s.body}>{T.planLoadFailed}</Text>
+              <Btn kind="sub" label={T.reload} onPress={pur.reload} />
+            </>
           ) : <Text style={s.note}>{T.comingSoon}</Text>}
-        <Text style={s.note}>{T.autoRenew}</Text>
+        <Text style={s.note}>{Platform.OS === "android" ? T.autoRenewAndroid : T.autoRenewIos}</Text>
         {pur.can && <Btn kind="sub" label={T.restore} onPress={async () => { if (await pur.restore()) onBought(); }} disabled={pur.busy} />}
-        <Btn kind="sub" label={T.manage} onPress={() => Linking.openURL(MANAGE_URL)} />
+        <Btn kind="sub" label={T.manage} onPress={() => Linking.openURL(manageUrl(Platform.OS))} />
         {!!pur.msg && <Text style={s.note}>{T[pur.msg]}</Text>}
         <Links />
       </View>
@@ -209,11 +224,15 @@ function Settings({ pur, consent, onWithdraw, onConsent, onBought, onBack }) {
       <Text style={s.note}>{fmt(T.contact, { mail: CONTACT_MAIL })}</Text>
       <Text style={s.note}>{T.company}</Text>
       <Btn kind="sub" label={T.back} onPress={onBack} />
-    </ScrollView>
+    </Page>
   );
 }
 
 export default function App() {
+  return <SafeAreaProvider><StatusBar style="dark" /><Main /></SafeAreaProvider>;
+}
+
+function Main() {
   const [screen, setScreen] = useState("loading");
   const [consent, setConsent] = useState(false);
   const [deviceId, setDeviceId] = useState(null);
@@ -265,7 +284,7 @@ export default function App() {
     setOpened(null); setScreen("result");
   };
 
-  // 保存した文を書きかえたら、そのまま保存し直す(この iPhone の中だけ)
+  // 保存した文を書きかえたら、そのまま保存し直す(このスマホの中だけ)
   const keep = (id, r) => updateItem(id, r).then((x) => { setItems(x); setSaveError(false); }).catch(() => setSaveError(true));
   const setResultAndKeep = (r) => {
     if (opened) { setOpened({ ...opened, result: r }); keep(opened.id, r); return; }
@@ -278,6 +297,17 @@ export default function App() {
   };
   const cur = opened || last;
 
+  // Android の「戻る」ボタン
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      const to = backTo(screen, { opened: !!opened, asking });
+      if (to === null) return false; // 最初の画面だけ、アプリを閉じる
+      if (to === "closeAsk") setAsking(false); else if (to !== "stay") setScreen(to);
+      return true;
+    });
+    return () => sub.remove();
+  }, [screen, opened, asking]);
+
   if (screen === "loading") return <SafeAreaView style={s.root}><ActivityIndicator style={{ marginTop: 80 }} color={C.main} /></SafeAreaView>;
 
   const left = status ? fmt(status.paid ? T.leftPaid : T.leftFree, { n: status.left, max: status.paid ? PAID_PER_DAY : FREE_PER_DAY }) : "";
@@ -288,15 +318,15 @@ export default function App() {
         <Consent onAgree={async () => { await saveConsent(true); setConsent(true); setScreen("home"); }} onLater={() => setScreen("home")} />
       )}
       {screen === "home" && (
-        <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+        <Page>
           <Text style={s.title}>{T.appName}</Text>
           <Text style={s.body}>{T.tagline}</Text>
           <Text style={s.note}>{T.homeLead}</Text>
-          {!!message && <View style={s.notice}><Text style={s.body}>{message}</Text></View>}
+          {!!message && <View accessibilityLiveRegion="polite" style={s.notice}><Text style={s.body}>{message}</Text></View>}
           {FORM.map((f) => (
             <View key={f.key}>
               <Text style={s.label}>{f.label}({(form[f.key] || "").length}/{INPUT_LIMITS[f.key]})</Text>
-              <TextInput style={s.input} value={form[f.key]} placeholder={f.ph} multiline={f.lines > 1} maxLength={INPUT_LIMITS[f.key]}
+              <TextInput style={s.input} accessibilityLabel={f.label} value={form[f.key]} placeholder={f.ph} multiline={f.lines > 1} maxLength={INPUT_LIMITS[f.key]}
                 onChangeText={(v) => setForm({ ...form, [f.key]: v })} />
               {f.key === "season" && <Text style={s.note}>{T.seasonNote}</Text>}
             </View>
@@ -320,7 +350,7 @@ export default function App() {
           {!!left && <Text style={s.note}>{T.resetNote}</Text>}
           <Text style={s.note}>{T.sendNote}</Text>
           {asking ? (
-            <View style={s.notice}>
+            <View accessibilityLiveRegion="polite" style={s.notice}>
               <Text style={s.body}>{fmt(T.personalStop, { words: [...new Set(personal.map((x) => `${x.label}「${x.word}」`))].join("、") })}</Text>
               <View style={{ gap: 10, marginTop: 10 }}>
                 <Btn kind="sub" label={T.personalFix} onPress={() => setAsking(false)} />
@@ -334,7 +364,7 @@ export default function App() {
             <View style={{ flex: 1 }}><Btn kind="sub" label={T.settings} onPress={() => setScreen("settings")} /></View>
           </View>
           <Links />
-        </ScrollView>
+        </Page>
       )}
       {screen === "making" && (
         <View style={[s.page, { alignItems: "center" }]}><ActivityIndicator size="large" color={C.main} /><Text style={s.body}>{T.making}</Text></View>
@@ -372,21 +402,23 @@ const s = StyleSheet.create({
   note: { fontSize: 13, lineHeight: 19, color: C.sub },
   card: { backgroundColor: "#fff", borderRadius: 12, padding: 16, gap: 8, borderWidth: 1, borderColor: C.line },
   notice: { backgroundColor: "#FFF1D6", borderRadius: 12, padding: 14, borderWidth: 1, borderColor: C.caution },
-  input: { backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 12, fontSize: 16, color: C.ink, minHeight: 44 },
+  input: { backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: 10, padding: 12, fontSize: 16, color: C.ink, minHeight: 48, textAlignVertical: "top" },
   issue: { borderLeftWidth: 4, paddingLeft: 10, gap: 4 },
   issueHead: { fontSize: 14, fontWeight: "700" },
-  alt: { borderWidth: 1, borderColor: C.main, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: "#fff" },
+  alt: { minHeight: 48, justifyContent: "center", borderWidth: 1, borderColor: C.main, borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12, backgroundColor: "#fff" },
   altText: { color: C.main, fontSize: 14 },
-  btn: { borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignItems: "center" },
+  btn: { minHeight: 48, justifyContent: "center", borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, alignItems: "center" },
   btnMain: { backgroundColor: C.main },
   btnSub: { backgroundColor: "#fff", borderWidth: 1, borderColor: C.main },
-  btnMainText: { color: "#fff", fontSize: 17, fontWeight: "700" },
-  btnSubText: { color: C.main, fontSize: 16, fontWeight: "600" },
+  btnMainText: { textAlign: "center", color: "#fff", fontSize: 17, fontWeight: "700" },
+  btnSubText: { textAlign: "center", color: C.main, fontSize: 16, fontWeight: "600" },
   row: { flexDirection: "row", gap: 10 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  chip: { borderWidth: 1, borderColor: C.main, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: "#fff" },
+  chip: { minHeight: 48, justifyContent: "center", borderWidth: 1, borderColor: C.main, borderRadius: 20, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: "#fff" },
   chipOn: { backgroundColor: C.main },
   chipText: { fontSize: 15, color: C.main },
   links: { flexDirection: "row", flexWrap: "wrap", gap: 16, justifyContent: "center", marginTop: 8 },
+  linkBox: { minHeight: 48, justifyContent: "center" },
+  savedOpen: { minHeight: 48, justifyContent: "center" },
   link: { color: C.sub, textDecorationLine: "underline", fontSize: 13 },
 });

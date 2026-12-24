@@ -75,6 +75,12 @@ const CASES = [
   ["決まり:二度押しで2回送るようにすると不合格", "check_features.mjs", (d) => edit(A(d, "App.js"), (s) => s.replace("if (busy.current) return;", "")), 1],
   ["決まり:待つ長さの上限を外すと不合格", "check_features.mjs", (d) => edit(A(d, "src/api.js"), (s) => s.replace("late = true; ctl.abort();", "")), 1],
   ["決まり:報告で入力も送るようにすると不合格", "check_features.mjs", (d) => edit(A(d, "src/api.js"), (s) => s.replace("sendReport({ deviceId,", "sendReport({ form, deviceId,").replace("body: JSON.stringify({ deviceId, kind,", "body: JSON.stringify({ form, deviceId, kind,")), 1],
+  ["Android:壊していない写しは合格する(基準)", "check_android.mjs", () => {}, 0],
+  ["Android:商品番号の「:プラン名」を見ないようにすると不合格", "check_android.mjs", (d) => edit(A(d, "src/billing.js"), (s) => s.replace('.split(":")[0]', "")), 1],
+  ["Android:「戻る」をつながないと不合格", "check_android.mjs", (d) => edit(A(d, "App.js"), (s) => s.replace('BackHandler.addEventListener("hardwareBackPress"', 'BackHandler.addEventListener("x"')), 1],
+  ["Android:押す所を小さくすると不合格", "check_android.mjs", (d) => edit(A(d, "App.js"), (s) => s.replace("  chip: { minHeight: 48", "  chip: { minHeight: 36")), 1],
+  ["app.json:使わない許可を戻すと不合格", "check_app_json.mjs", (d) => edit(A(d, "app.json"), (s) => s.replace('"android.permission.RECORD_AUDIO",', "")), 1],
+  ["app.json:保存した文がバックアップに出るようにすると不合格", "check_app_json.mjs", (d) => edit(A(d, "app.json"), (s) => s.replace('"allowBackup": false', '"allowBackup": true')), 1],
   // app.json・構文
   ["app.json:壊していない写しは合格する(基準)", "check_app_json.mjs", () => {}, 0],
   ["app.json:bundleIdentifier を変えると不合格", "check_app_json.mjs", (d) => edit(A(d, "app.json"), (s) => s.replace("jp.co.ryuride.urikotoba", "com.example.x")), 1],

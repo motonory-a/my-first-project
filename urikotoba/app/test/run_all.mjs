@@ -13,6 +13,7 @@ const runs = [
   ["構文チェック", path.join(dir, "check_syntax.mjs")],
   ["見た目の決まり(DESIGN.md)と使っている色", path.join(dir, "check_design.mjs")],
   ["同意・入力を保存しない・送る中身・保存・課金の形", path.join(dir, "check_features.mjs")],
+  ["Android対応・課金の商品さがし・戻る・押す所の大きさ", path.join(dir, "check_android.mjs")],
   ["本番の住所の差し替え・本番ビルド前の点検", path.join(dir, "check_release.mjs")],
   ["サーバー(回数制限・1日の費用の上限・入力を保存しない・二重の守り)", path.join(dir, "../../server/test/run.mjs")],
   ["サーバー(AIの文の報告)", path.join(dir, "../../server/test/report.mjs")],

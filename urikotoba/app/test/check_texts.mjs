@@ -31,6 +31,8 @@ check("App.js に日本語の文言を直接書いていない(全部 src/texts.
 const used = new Set([...app.matchAll(/\bT\.([A-Za-z]+)/g)].map((m) => m[1]));
 // 購入のお知らせ(pur.msg)は T[pur.msg] で出す
 const msgKeys = [...fs.readFileSync(p("src/purchases.js"), "utf8").matchAll(/setMsg\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/"([A-Za-z]+)"/g)].map((x) => x[1]));
+// 買った結果の文言の名前は billing.js の buyResult が返す
+msgKeys.push(...[...fs.readFileSync(p("src/billing.js"), "utf8").matchAll(/"(buy[A-Z][A-Za-z]+|bought)"/g)].map((m) => m[1]));
 msgKeys.forEach((k) => used.add(k));
 const missing = [...used].filter((k) => !(k in T));
 const unused = Object.keys(T).filter((k) => !used.has(k));
@@ -49,7 +51,7 @@ check("知らない答えのときに出す文言(server_error)がある", !!ERR
 check("同意の文:入力がAI(Anthropic社のClaude)に送られる・当社は保存しない・30日以内に削除・長く残る場合がある",
   /Anthropic社のClaude/.test(T.consentBody) && /当社は入力を保存しません/.test(T.consentBody) && /30日以内に自動で削除/.test(T.consentBody) && /規約違反の調査/.test(T.consentBody) && /法律で必要/.test(T.consentBody));
 check("個人の情報を入れないよう、入力画面と同意画面で伝える", /個人の情報は入れないでください/.test(T.personalNote) && (app.match(/T\.personalNote/g) || []).length >= 2);
-check("自動更新の説明(Apple ID に請求・24時間前までに解約・自動的に更新・解約のしかた)", /Apple ID/.test(T.autoRenew) && /24時間前まで/.test(T.autoRenew) && /自動的に更新/.test(T.autoRenew) && /サブスクリプション/.test(T.autoRenew));
+check("自動更新の説明(Apple のアカウントに請求・24時間前までに解約・自動的に更新・解約のしかた)", /Apple のアカウント/.test(T.autoRenewIos) && /24時間前まで/.test(T.autoRenewIos) && /自動的に更新/.test(T.autoRenewIos) && /サブスクリプション/.test(T.autoRenewIos));
 check("言葉のチェックは目安で、法律の判断ではないと書いてある", /機械による目安/.test(T.checkNote) && /法律の判断ではありません/.test(T.checkNote));
 check("トーンは4つ(やさしい・元気・上品・面白い)", JSON.stringify(Object.values(TONES)) === JSON.stringify(["やさしい", "元気", "上品", "面白い"]));
 check("4種類の名前(Instagram・POP・LINE・ネットショップ)", /Instagram/.test(KIND_LABEL.instagram) && /POP/.test(KIND_LABEL.pop) && /LINE/.test(KIND_LABEL.line) && /ネットショップ/.test(KIND_LABEL.shop));

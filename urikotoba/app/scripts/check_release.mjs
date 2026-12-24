@@ -32,8 +32,14 @@ const url = (cfg.match(/^export const API_URL = "([^"\n]*)";$/m) || [])[1] ?? nu
 if (url === null) problems.push("src/config.js に API_URL の行がない");
 else if (!url) problems.push("中継サーバーの住所(API_URL)が空のまま → node scripts/set_api_url.mjs https://... で入れる");
 else if (!/^https:\/\/[^/?#]+$/.test(url)) problems.push("API_URL の形がおかしい(https:// で始まり、最後に / を付けない)");
-const rc = (pur.match(/RC_KEYS = \{ ios: "([^"]*)"/) || [])[1] ?? "";
-if (!/^appl_[A-Za-z0-9]+$/.test(rc)) problems.push("RevenueCat の公開キー(appl_…)が src/purchases.js の RC_KEYS.ios に入っていない");
+// EAS は EAS_BUILD_PLATFORM(ios / android)を渡す。分からないとき(手で試すとき)は両方を見る
+const only = process.env.EAS_BUILD_PLATFORM || "";
+const forIos = only !== "android", forAndroid = only !== "ios";
+const rc = (os) => (pur.match(new RegExp(`RC_KEYS = \\{[^}]*\\b${os}: "([^"]*)"`)) || [])[1] ?? "";
+if (forAndroid && !/^goog_[A-Za-z0-9]+$/.test(rc("android"))) problems.push("RevenueCat の公開キー(goog_…)が src/purchases.js の RC_KEYS.android に入っていない");
+const fg = app.android?.adaptiveIcon?.foregroundImage;
+if (forAndroid && (!fg || fg === app.icon || singleColor(path.join(APP, fg)))) problems.push("Android用のアイコンの前景(adaptiveIcon.foregroundImage)が仮のまま → dot(ChatGPT)に作ってもらう(まわりに余白、背景は透明)");
+if (forIos && !/^appl_[A-Za-z0-9]+$/.test(rc("ios"))) problems.push("RevenueCat の公開キー(appl_…)が src/purchases.js の RC_KEYS.ios に入っていない");
 if (!app?.extra?.eas?.projectId) problems.push("app.json に EAS のプロジェクト番号(extra.eas.projectId)がない → npx eas init");
 for (const f of ["privacy.html", "terms.html", "tokushoho.html"]) {
   const lp = path.join(APP, "..", "legal", f);
@@ -45,5 +51,5 @@ if (singleColor(path.join(APP, app.icon || "assets/icon.png"))) problems.push("�
 
 if (!problems.length) { console.log("OK  本番ビルドの準備ができています"); process.exit(0); }
 for (const x of problems) console.log((prod ? "NG  " : "注意 ") + x);
-if (prod) { console.log("\n本番ビルドを止めました(仮の値のまま App Store に出さないため)"); process.exit(1); }
+if (prod) { console.log("\n本番ビルドを止めました(仮の値のまま ストアに出さないため)"); process.exit(1); }
 console.log("\n(試しのビルドなので続けます)");

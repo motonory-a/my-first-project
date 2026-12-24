@@ -1,13 +1,13 @@
 # ウレコトバ
 
-リュウライド株式会社の iPhone アプリ。小さなお店・個人事業・マルシェの出店者が、商品名・特徴・値段・お店の雰囲気を入れると、AI(Claude Haiku 5.5)が販促の文を4種類つくる。
+リュウライド株式会社の iPhone・Android アプリ。小さなお店・個人事業・マルシェの出店者が、商品名・特徴・値段・お店の雰囲気を入れると、AI(Claude Haiku 5.5)が販促の文を4種類つくる。
 
 - Instagram の投稿文(ハッシュタグつき)
 - POP・チラシの見出しと短い説明
 - LINE公式アカウントの配信文
 - ネットショップの商品説明
 
-トーンは「やさしい・元気・上品・面白い」から選ぶ。つくった文は書きかえ・コピー・共有・保存(この iPhone の中だけ)ができる。
+トーンは「やさしい・元気・上品・面白い」から選ぶ。つくった文は書きかえ・コピー・共有・保存(このスマホの中だけ)ができる。
 
 ## 個人の情報
 
@@ -36,7 +36,7 @@
 
 | フォルダ | 中身 |
 |---|---|
-| `app/` | アプリ(Expo SDK 58)。`App.js`、`src/texts.js`(画面の文言はすべてここ)、`src/checker.js`、`src/api.js`(送るのはここだけ・同意が要る)、`src/storage.js`(保存はこの iPhone の中だけ)、`src/purchases.js`(月額・年額。鍵は空) |
+| `app/` | アプリ(Expo SDK 58)。`App.js`、`src/texts.js`(画面の文言はすべてここ)、`src/checker.js`、`src/api.js`(送るのはここだけ・同意が要る)、`src/storage.js`(保存はこのスマホの中だけ)、`src/purchases.js`(月額・年額。鍵は空) |
 | `server/` | 中継サーバー(Cloudflare Workers・Durable Object)。入力は保存しない。回数制限と1日の費用の上限。作りは omikuji-lens と同じ |
 | `legal/` | プライバシーポリシー・利用規約・特定商取引法の表記(下書き。公開前に代表が確定) |
 
@@ -59,10 +59,10 @@ GitHub Actions(`.github/workflows/urikotoba-test.yml`)でも、`urikotoba/` が�
 | # | 残っていること | 誰が |
 |---|---|---|
 | 1 | ~~名前を決める~~ → 「ウレコトバ」に決定(2026-12-20)。bundleId・商品ID・フォルダ名は `urikotoba` のまま | 済み |
-| 2 | 本番のアイコン・ストア画像(dot に注文) | 代表 → dot |
+| 2 | 本番のアイコン・Android用の前景・ストア画像(dot に注文) | 代表 → dot |
 | 3 | 法務3文書の確定(「下書き」と検索除けを外す)。特定商取引法の表記の責任者・所在地・電話は記入済み(2026-12-20:運営責任者 穐本源法、所在地・電話は「請求があった場合には遅滞なく開示いたします」) | 代表 |
 | 4 | Anthropic の鍵・使いすぎ止め、Cloudflare への公開(`server/DEPLOY.md`) | 代表の許可のあと総合担当 |
-| 5 | App Store Connect のアプリ登録・月額/年額の商品・RevenueCat の設定と公開キー | 代表(Apple のアカウント)・総合担当 |
+| 5 | App Store Connect・Google Play のアプリ登録、月額/年額の商品、RevenueCat の設定と公開キー(iPhone は appl_…、Android は goog_…) | 代表(ストアのアカウント)・総合担当 |
 | 6 | EAS のプロジェクト番号(`npx eas init`)、中継サーバーの住所(`node scripts/set_api_url.mjs`) | 総合担当 |
 
 本番ビルド(`eas build --profile production`)は、上の 2・3・5・6 のどれかが仮のままだと `app/scripts/check_release.mjs` が止める。

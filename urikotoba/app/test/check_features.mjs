@@ -109,7 +109,7 @@ const CFG = (url) => [/config\.js$/, `export const API_URL=${JSON.stringify(url)
   check("コピーは expo-clipboard、共有は iPhone の共有の画面", /Clipboard\.setStringAsync\(kindText\(result, kind\)\)/.test(app) && /Share\.share\(\{ message: kindText\(result, kind\) \}\)/.test(app));
   check("4種類それぞれにコピーと共有のボタンがある", /KINDS\.map\(\(kind\) =>/.test(app) && /label=\{T\.copy\}/.test(app) && /label=\{T\.share\}/.test(app));
   check("保存した文の一覧から、開く・消すができる(消す前に確認)", /onOpen\(x\)/.test(app) && /T\.removeTitle/.test(app) && /deleteItem\(id\)/.test(app));
-  check("設定に、自動更新の説明・購入の復元・サブスクリプションの確認がある", /T\.autoRenew/.test(app) && /T\.restore/.test(app) && /MANAGE_URL/.test(app));
+  check("設定に、自動更新の説明・購入の復元・サブスクリプションの確認がある", /T\.autoRenewIos/.test(app) && /T\.restore/.test(app) && /manageUrl\(Platform\.OS\)/.test(app));
 }
 
 // 3a. AIの文の報告
@@ -161,7 +161,7 @@ const CFG = (url) => [/config\.js$/, `export const API_URL=${JSON.stringify(url)
   check("アプリに鍵が書かれていない(AIの鍵・RevenueCat の鍵)", !/sk-ant-|sk_[A-Za-z0-9]{10,}|appl_[A-Za-z0-9]{6,}|x-api-key|api\.anthropic\.com/.test(allApp));
   check("RevenueCat の公開キーは空のまま(本番の準備ができるまで買う画面は動かない)", /export const RC_KEYS = \{ ios: "", android: "" \};/.test(src("purchases.js")));
   check("RevenueCat の利用者IDは端末の印(サーバーが会員かを確かめられる)", /appUserID: deviceId/.test(src("purchases.js")));
-  check("月額・年額の2つを読みこむ", /monthly: find\(PRODUCTS\.monthly\.id\)/.test(src("purchases.js")) && /yearly: find\(PRODUCTS\.yearly\.id\)/.test(src("purchases.js")));
+  check("月額・年額の2つを読みこむ", /monthly: findPackage\(all, PRODUCTS\.monthly\.id\)/.test(src("purchases.js")) && /yearly: findPackage\(all, PRODUCTS\.yearly\.id\)/.test(src("purchases.js")));
   check("会員かどうかは権利(pro)が有効かで決める", /entitlements\?\.active\?\.\[ENTITLEMENT\]/.test(src("purchases.js")));
   check("中継サーバーの住所(API_URL)は今は空", /^export const API_URL = "";$/m.test(src("config.js")));
   const gi = fs.readFileSync(p(".gitignore"), "utf8");

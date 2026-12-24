@@ -11,8 +11,6 @@ export const PRIVACY_URL = `${SITE}privacy.html`;
 export const TERMS_URL = `${SITE}terms.html`;
 export const TOKUSHOHO_URL = `${SITE}tokushoho.html`;
 export const CONTACT_MAIL = "info@ryuride.co.jp";
-// サブスクリプションの管理(Apple)
-export const MANAGE_URL = "https://apps.apple.com/account/subscriptions";
 // 月額・年額(App Store Connect と RevenueCat で同じ名前で作る)。どちらも権利の名前は pro
 export const PRODUCTS = {
   monthly: { id: "jp.co.ryuride.urikotoba.monthly", price: "980円", period: "1か月" },
