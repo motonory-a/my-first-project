@@ -12,6 +12,9 @@ import {
   fortune, YEAR_READ, MONTH_READ, PY_ACTION, STAR_LUCKY, CATS, MALE_TEXT, COLORS, STONES, KAN_STONE,
   sanmei, sunSign, SIGNS, planetAt, JUP, SAT, maya, DEEP_TXT, shukuOf, shukuRel, SHUKU_REL,
 } from "./src/engine.js";
+import Portrait from "./src/Portrait";
+import { exportCard, iosSave } from "./src/exportCard";
+import { suggest, swap, saved, stock, addDesign, matchCard } from "./src/bracelet.js";
 import { BUST, THUMB } from "./src/images.js";
 import { validBirth, todayCard, luckyDaysOf } from "./src/daily.js";
 import { askPermission, reschedule, cancelAll } from "./src/notify.js";
@@ -43,7 +46,7 @@ const Card = ({ children, style }) => <View style={[s.card, style]}>{children}</
 function Btn({ children, onPress, kind = "main", disabled }) {
   return (
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [s.btn, kind === "main" ? s.btnMain : kind === "line" ? s.btnLine : s.btnSub, (pressed || disabled) && { opacity: 0.55 }]}>
+      style={({ pressed }) => [s.btn, { minWidth: 48, minHeight: 48 }, kind === "main" ? s.btnMain : kind === "line" ? s.btnLine : s.btnSub, (pressed || disabled) && { opacity: 0.55 }]}>
       <Text style={[s.btnT, kind === "sub" && { color: rose }]}>{children}</Text>
     </Pressable>
   );
@@ -327,6 +330,57 @@ function Deep({ st, own, go }) {
 }
 
 // ---------- 4. 相性(無料は1人まで。それ以上は深掘りパス) ----------
+// 共有する範囲はこのカード1枚。相手の登録データは受け取らない。
+function ShareCard({ first, second }) {
+  const card = React.useRef(null);
+  const [ready, setReady] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const data = matchCard(first, second);
+  const send = async (save) => {
+    if (busy) return;
+    setBusy(true);
+    setError(false);
+    try { await exportCard(card, save); }
+    catch (e) { if (e?.name !== "AbortError") setError(true); }
+    finally { setBusy(false); }
+  };
+  const disabled = busy || !ready.first || !ready.second;
+  return (
+    <View>
+      <View ref={card} collapsable={false} style={s.card}>
+        <Text style={s.latin}>Soul Match</Text>
+        <Text style={s.label}>魂の系統鑑定</Text>
+        {[["first",first],["second",second]].map(([key,id]) => (
+          <View key={key} style={s.row}>
+            <Image style={s.thumb} source={THUMB[id]} contentFit="cover"
+              onLoad={() => setReady(v => ({ ...v, [key]: true }))}
+              onError={() => setError(true)} />
+            <Text style={[s.b,{flex:1}]}>{data[key]}</Text>
+          </View>
+        ))}
+        <Text style={s.soulName}>相性 {data.score}%</Text>
+        <P>{data.message}</P>
+      </View>
+      <Small>画像に呼び名や生年月日は入りません。</Small>
+      {iosSave && <Small>保存するときは「ファイルに保存」を選んでください。</Small>}
+      {error && <Small>画像を用意できませんでした。もう一度お試しください。</Small>}
+      <Btn kind="sub" disabled={disabled} onPress={() => send(true)}>画像を保存</Btn>
+      <Btn disabled={disabled} onPress={() => send(false)}>画像を共有</Btn>
+    </View>
+  );
+}
+
+function MatchImage({first,second}) {
+  const [show,setShow] = useState(false);
+  return (
+    <View>
+      <Btn kind="sub" onPress={() => setShow(!show)}>{show ? "画像を閉じる" : "相性を1枚の画像にする"}</Btn>
+      {show && <ShareCard first={first} second={second} />}
+    </View>
+  );
+}
+
 function Match({ st, setSt, own, go }) {
   const me = SOULS[soulIndexOf(st.birth)];
   const [name, setName] = useState("");
@@ -358,6 +412,7 @@ function Match({ st, setSt, own, go }) {
               <Text style={s.soulName}>{sc}%</Text>
             </View>
             <P>{matchMessage(sc)}</P>
+            <MatchImage first={soulIndexOf(st.birth)} second={j} />
             {R ? <View><Text style={s.b}>{R[0]}</Text><P>{R[1]}</P></View> : null}
             <Pressable onPress={() => del(i)}><Text style={s.link}>登録を消す</Text></Pressable>
           </Card>
@@ -442,10 +497,31 @@ function Calendar({ st, own, go }) {
 }
 
 // ---------- 7. 石とブレスレット ----------
-function Stone({ st }) {
+function Stone({ st, setSt }) {
   const SO = SOULS[soulIndexOf(st.birth)];
+  const scroll = React.useRef(null);
+  const previewY = React.useRef(0);
+  const choices = useMemo(() => suggest(st.birth, st.gender), [st.birth,st.gender]);
+  const [design, setDesign] = useState(choices[2]);
+  const [slot, setSlot] = useState(0);
+  const [remove, setRemove] = useState(null);
+  const list = saved(st.bracelets);
+  const names = d => d.ids.map(id => STONES[id].name).join("・");
+  const store = fn => {
+    setSt(prev => ({ ...prev, bracelets: fn(saved(prev.bracelets)) }));
+    setRemove(null);
+  };
+  const preview = d => {
+    setDesign(d);
+    scroll.current?.scrollTo({y:previewY.current,animated:false});
+  };
+  const select = d => {
+    preview(d);
+    setSlot(0);
+    setRemove(null);
+  };
   return (
-    <ScrollView contentContainerStyle={s.wrap}>
+    <ScrollView ref={scroll} contentContainerStyle={s.wrap}>
       <Text style={s.latin}>Stones</Text>
       <H>あなたの石とブレスレット</H>
       <Card>
@@ -453,10 +529,54 @@ function Stone({ st }) {
         <P>{STONES[SO.stone].name}</P>
         <Small>天然石の意味は一般に言われているもので、効果を約束するものではありません。</Small>
       </Card>
+      <View style={s.card} onLayout={e => { previewY.current = e.nativeEvent.layout.y; }}>
+        <Text style={s.b}>似合う石を組み合わせる</Text>
+        <Small>石の一覧は仮のデータです。店の在庫や注文内容とは連動していません。</Small>
+        <View accessible accessibilityLabel={names(design)} pointerEvents="none"
+          style={{width:"100%", aspectRatio:1}}>
+          <Portrait design={design} />
+        </View>
+        <Small>{names(design)}</Small>
+        <Small>配列を選ぶ</Small>
+        <View style={s.row}>
+          {choices.map((item,i) => (
+            <Btn key={i} kind={design.variant===item.variant ? "main" : "sub"}
+              onPress={() => preview({...item,ids:design.ids})}>{i+1}</Btn>
+          ))}
+        </View>
+        <Text style={s.label}>入れ替える場所</Text>
+        {design.ids.map((id,i) => (
+          <Btn key={i} kind={slot===i ? "main" : "sub"} onPress={() => setSlot(i)}>
+            {i+1}　{STONES[id].name}
+          </Btn>
+        ))}
+        <Small>{STONES[design.ids[slot]].name} と入れ替える石を選んでください。</Small>
+        <View style={s.row}>
+          {stock.filter(id => id!==design.ids[slot]).map(id => (
+            <Btn key={id} kind="sub" onPress={() => preview(swap(design,slot,id))}>{STONES[id].name}</Btn>
+          ))}
+        </View>
+        <Btn kind="sub" onPress={() => select(choices[2])}>最初の組み合わせに戻す</Btn>
+        <Btn disabled={list.length>=3} onPress={() => store(v=>addDesign(v,design))}>
+          {list.length>=3 ? "保存は3つまでです" : "この組み合わせを保存"}
+        </Btn>
+      </View>
       <Card>
-        <P>あなたの系統に合わせたオーダーメイドのブレスレットは、高次元SHOP(アッキーの天然石ブレスレット屋さん)で扱っています。</P>
+        <Text style={s.b}>この端末に保存したもの（{list.length}/3）</Text>
+        {list.map((item,i) => (
+          <View key={i}>
+            <P>{i+1}　{names(item)}（配列{item.variant+1}）</P>
+            <Btn kind="sub" onPress={() => select(item)}>保存した姿を見る</Btn>
+            {remove===i ? <>
+              <Btn kind="sub" onPress={() => setRemove(null)}>やめる</Btn>
+              <Btn onPress={() => store(v=>v.filter((_,j)=>j!==i))}>この組み合わせを消す</Btn>
+            </> : <Btn kind="sub" onPress={() => setRemove(i)}>削除する</Btn>}
+          </View>
+        ))}
+      </Card>
+      <Card>
+        <P>石の取り扱いは高次元SHOPでご覧ください。</P>
         <Btn onPress={() => open(SHOP_URL)}>高次元SHOPを開く</Btn>
-        <Btn kind="line" onPress={() => open(LINE_URL)}>LINEで相談する</Btn>
       </Card>
     </ScrollView>
   );
@@ -591,7 +711,7 @@ export default function App() {
               {screen === "match" && <Match st={st} setSt={setSt} own={pur.own} go={go} />}
               {screen === "zukan" && <Zukan st={st} />}
               {screen === "calendar" && <Calendar st={st} own={pur.own} go={go} />}
-              {screen === "stone" && <Stone st={st} />}
+              {screen === "stone" && <Stone st={st} setSt={setSt} />}
               {screen === "paywall" && <Paywall pur={pur} />}
               {screen === "settings" && <Settings st={st} setSt={setSt} pur={pur} onReset={onReset} onNotif={onNotif} />}
             </View>
