@@ -1,0 +1,11 @@
+{
+  "name": "gem-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test *.test.mjs"
+  },
+  "devDependencies": {
+    "jpeg-js": "^0.4.4"
+  }
+}
