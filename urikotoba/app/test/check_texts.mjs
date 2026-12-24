@@ -57,6 +57,7 @@ check("限定・値引きは入力に書いたときだけ文に入る、と伝�
 check("回数の表示(無料・会員)", fmt(T.leftFree, { n: 2, max: 3 }) === "今日はあと2回つくれます(無料は1日3回)" && fmt(T.leftPaid, { n: 49, max: 50 }) === "今日はあと49回つくれます(会員は1日50回)");
 check("会員の説明に1日50回・無料1日3回", fmt(T.planBody, { paid: 50, free: 3 }) === "1日50回まで文をつくれます(無料は1日3回)。");
 check("無料の回数を使い切ったときの文言で会員の回数(50回)を伝える", /50回/.test(ERROR_TEXT.free_used_up));
+check("何も見つからない時も、読んで確かめるよう伝える(機械の見のがしがあるため)", /機械では/.test(T.noIssue) && /確かめて/.test(T.noIssue));
 check("問い合わせ先は info@ryuride.co.jp", /export const CONTACT_MAIL = "info@ryuride\.co\.jp";/.test(cfgSrc) && /\{mail\}/.test(T.contact));
 
 // 4. サーバー・料金と同じ決まり
