@@ -34,7 +34,7 @@ AI(Claude)は、お金と鍵に触れる作業(公開・鍵の作成と登録・
    ```
 3. Anthropic の鍵を登録:`npx wrangler secret put ANTHROPIC_API_KEY`
 4. RevenueCat の秘密キーを登録:`npx wrangler secret put REVENUECAT_SECRET`(無いあいだは全員「無料」扱いになるだけ)
-   報告を読むための合言葉(16文字以上)も登録:`npx wrangler secret put REPORT_READ_KEY`
+   報告を読むための合言葉(24文字以上のでたらめな文字。短いとだれも読めない)も登録:`npx wrangler secret put REPORT_READ_KEY`
 5. 公開:`npx wrangler deploy`(最後に出る住所 `https://urikotoba-api.<名前>.workers.dev` を控える)
 6. 動作確認(お金はかからない):`curl https://urikotoba-api.<名前>.workers.dev/health` → `{"ok":true,"ready":true}` ならよい
    本物の文づくりで試すのは1回だけ(約0.1円)。アプリの試しビルドから行う。
@@ -51,6 +51,7 @@ AIの文への報告(アプリの「この文を報告」)は、30日で自動�
 ```
 curl -s -H "Authorization: Bearer $REPORT_READ_KEY" https://urikotoba-api.<名前>.workers.dev/reports
 ```
+200件より多いときは `"more":true` と `"next"` が付く。続きは `/reports?before=<next の値>` で読む。
 理由:wrong=事実と違う / overclaim=言いすぎ / offensive=不快・差別的 / personal=個人の情報 / other=そのほか。同じ言葉が続くときは `checker.js` に足す。
 
 ### 止めたいとき(緊急)

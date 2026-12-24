@@ -357,8 +357,9 @@ async function report(request, env) {
 async function readReports(request, env) {
   const key = String(env.REPORT_READ_KEY || "");
   const got = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
-  if (key.length < 16 || !env.REPORTS || (await sha16(got)) !== (await sha16(key))) return json({ error: "not_found" }, 404);
-  return json(await reportBox(env, "list"));
+  if (key.length < 24 || !env.REPORTS || (await sha16(got)) !== (await sha16(key))) return json({ error: "not_found" }, 404);
+  const before = new URL(request.url).searchParams.get("before") || "";
+  return json(await reportBox(env, "list", before.startsWith("r:") ? { before } : {}));
 }
 
 async function generate(request, env) {

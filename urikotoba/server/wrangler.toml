@@ -33,7 +33,7 @@ new_sqlite_classes = ["Reports"]
 # 秘密の値はファイルに書かず、次のコマンドで登録する(総合担当が実行)
 #   npx wrangler secret put ANTHROPIC_API_KEY    (文を作るAIの鍵。必須)
 #   npx wrangler secret put REVENUECAT_SECRET    (月額・年額の確認。RevenueCat の秘密キー sk_...。無いあいだは全員「無料」扱い)
-#   npx wrangler secret put REPORT_READ_KEY      (届いた報告を読むための合言葉。16文字以上。無いあいだは、報告は届くがだれも読めない)
+#   npx wrangler secret put REPORT_READ_KEY      (届いた報告を読むための合言葉。24文字以上のでたらめな文字。無いあいだは、報告は届くがだれも読めない)
 # 鍵が無いあいだは、サーバーはAIを呼ばずに「準備中」を返す。
 
 [vars]

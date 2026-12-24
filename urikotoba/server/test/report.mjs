@@ -33,6 +33,23 @@ check("同じ所からの連続の報告は、1分に5件まで", last[0] === 42
 const e4 = { ...mk(), REPORT_GLOBAL_PER_DAY: "2" }; for (let i = 0; i < 3; i++) last = await call(e4, "/report", { body: rep(200 + i), ip: "192.0.2." + i });
 check("全員合わせた1日の件数にも上限がある", last[0] === 429 && last[1].error === "report_full");
 
+{
+  const e = { ...mk(), REPORT_GLOBAL_PER_DAY: "300" }; let okN = 0, r; const t0 = shift;
+  for (let i = 0; i < 40; i++) { shift = t0 + Math.floor(i / 5) * 60000; r = await call(e, "/report", { body: rep(500 + i), ip: "203.0.113.50" }); if (r[0] === 200) okN++; }
+  check("1つの所から番号を変えて送っても、1日30件まで(ほかの人の分を埋めない)", okN === 30 && r[1].error === "report_limit", `(${okN}件)`);
+  check("ほかの所からは送れる", (await call(e, "/report", { body: rep(700), ip: "203.0.113.51" }))[0] === 200);
+  check("送り元の番号は、そのまま残さない", !JSON.stringify([...e.REPORTS.m]).includes("203.0.113.50"));
+  shift = t0;
+}
+{
+  const e = mk(), KEY = "test-read-key-0123456789"; const at = (d, i) => `${new Date(Date.now() - d * DAY).toISOString().slice(0, 19)}.${String(i).padStart(3, "0")}Z`;
+  const put = (d, i) => { const a = at(d, i); e.REPORTS.m.set(`r:${a}:id${i}`, JSON.stringify({ at: a, kind: "line", reason: "wrong", text: "t" + i })); };
+  for (let i = 0; i < 250; i++) put(1, i); put(31, 1);
+  const one = (await call(e, "/reports", { method: "GET", auth: KEY }))[1], two = (await call(e, "/reports?before=" + encodeURIComponent(one.next || ""), { method: "GET", auth: KEY }))[1];
+  check("200件より多いときは、続きがあると分かり、続きを読める", one.reports.length === 200 && one.more === true && two.reports.length === 50 && two.more === false && new Set([...one.reports, ...two.reports].map((x) => x.text)).size === 250, `${one.reports.length}/${one.more}/${two.reports.length}`);
+  check("消す予約が動かなくても、30日より古い報告は読ませない", ![...one.reports, ...two.reports].some((x) => x.at < at(30, 0)));
+}
+check("読む合言葉が短い(24文字より少ない)と、だれも読めない", (await call({ ...mk(), REPORT_READ_KEY: "a".repeat(20) }, "/reports", { method: "GET", auth: "a".repeat(20) }))[0] === 404);
 check("30日たったら消す予約が入る", Math.abs(env.REPORTS.alarm() - (Date.now() + 30 * DAY)) < 60000);
 shift = 20 * DAY; await call(env, "/report", { body: rep(3) }); shift = 30 * DAY + 60000; await env.REPORTS.inst?.alarm();
 const left = [...env.REPORTS.m.keys()].filter((k) => k.startsWith("r:"));
