@@ -1,11 +1,8 @@
 import { STONES, SOULS, soulMatch, matchMessage } from "./engine.js";
 import { propose } from "./stoneEngine.js";
 
-// 高次元SHOPの掲載記録で照合できる素材だけ。現行在庫は未確認。
-export const products = Object.freeze({
-  himalaya: "95352983", onyx: "95353610", amazonite: "95353230", hokuto: "86348185",
-});
-export const stock = Object.keys(products);
+// 見本の石。店舗の商品番号や在庫には結び付けない。旧レシピの順とIDを維持する。
+export const stock = Object.freeze(["himalaya","onyx","amazonite","hokuto"]);
 // サイトの「避けたい石」で指定する。選んだ後で順位を変更しない。
 export const excluded = Object.keys(STONES).filter(id=>!stock.includes(id)).map(id=>STONES[id].name);
 export function suggest(birth,gender,avoidStones=excluded) {

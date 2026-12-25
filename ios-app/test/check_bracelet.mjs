@@ -5,7 +5,7 @@ import {execFileSync} from "node:child_process";
 import {SOULS, STONES, KAN_STONE} from "../src/engine.js";
 const read = path => readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
-test("サイトの石・提案3案と一致（制限なし、店舗限定、各600日）",async()=>{
+test("サイトの石・提案3案と一致（制限なし、見本4種、各600日）",async()=>{
   const {suggest, excluded, stock} = await import("../src/bracelet.js");
   const {site} = await import("./site_fixture.mjs");
   assert.equal(JSON.stringify(STONES),JSON.stringify(site.STONES));
@@ -46,11 +46,15 @@ test("相性画像は系統名と相性だけ。呼び名と誕生日を渡さ�
   const code=read("App.js").split("function ShareCard(")[1].split("\n}")[0];
   assert.doesNotMatch(code,/birth|friends|st\.|f\.name/);
 });
-test("再生成忘れなし、外部通信のない描画、店ボタンは末尾だけ",()=>{
+test("再生成忘れなし、外部通信のない描画、店ボタンは末尾だけ",async()=>{
   execFileSync(process.execPath,["scripts/build_bracelet.mjs","--check"],{cwd:new URL("../",import.meta.url)});
   assert.doesNotMatch(read("assets/bracelet.json"),/\b(fetch|XMLHttpRequest|localStorage|navigator|document)\b/);
   const screen=read("App.js").split("function Stone(")[1].split("\n}")[0];
-  assert.match(screen,/石の一覧は仮のデータです。店の在庫や注文内容とは連動していません。/);
+  const {stock}=await import("../src/bracelet.js");
+  assert.deepEqual(stock,["himalaya","onyx","amazonite","hokuto"]);
+  for(const id of stock) assert.ok(screen.includes(STONES[id].name));
+  assert.match(screen,/お店の在庫や注文とは連動しません/);
+  assert.doesNotMatch(read("src/bracelet.js"),/\d{8}|products/);
   assert.doesNotMatch(screen,/販売中|在庫あり|注文できます/);
   assert.equal(screen.match(/open\(/g)?.length,1);
   assert.match(screen,/open\(SHOP_URL\)[\s\S]*<\/Btn>\s*<\/Card>\s*<\/ScrollView>/);

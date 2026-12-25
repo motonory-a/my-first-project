@@ -20,6 +20,7 @@ import { validBirth, todayCard, luckyDaysOf } from "./src/daily.js";
 import { askPermission, reschedule, cancelAll } from "./src/notify.js";
 import { createJournal } from "./src/journal.js";
 import { watchClock } from "./src/scheduler.js";
+import legal from "./src/legal.json";
 import { previousScreen, storeInfo } from "./src/platform.js";
 import { usePurchases, MANAGE_URL } from "./src/purchases.js";
 import { canSeeDeep, canAddMatch, calendarLocked } from "./src/access.js";
@@ -47,6 +48,34 @@ const H = ({ children, style }) => <Text accessibilityRole="header" style={[s.h,
 const P = ({ children, style }) => <Text style={[s.p, style]}>{children}</Text>;
 const Small = ({ children, style }) => <Text style={[s.small, style]}>{children}</Text>;
 const Card = ({ children, style }) => <View style={[s.card, style]}>{children}</View>;
+function confirmRemoval(title, message, remove) {
+  if (Platform.OS === "web") {
+    if (globalThis.confirm?.(title + "\n" + message)) remove();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: "やめる", style: "cancel" },
+    { text: "消す", style: "destructive", onPress: remove },
+  ]);
+}
+
+function LegalLink({ section }) {
+  const [visible, show] = useState(false);
+  const title = section === "terms" ? "アプリ利用規約" : "個人情報の取り扱い";
+  return <>
+    <Pressable accessibilityRole="button" style={s.hit} onPress={() => show(true)}><Text style={s.link}>{title} / English</Text></Pressable>
+    <Modal visible={visible} animationType="slide" onRequestClose={() => show(false)}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: paper }}>
+        <ScrollView contentContainerStyle={s.wrap}>
+          {legal[section].map((line,i) => <P key={i}>{line}</P>)}
+          <Btn kind="sub" onPress={() => open(COMPANY_URL)}>運営会社 / Contact</Btn>
+        </ScrollView>
+        <Btn onPress={() => show(false)}>閉じる / Close</Btn>
+      </SafeAreaView>
+    </Modal>
+  </>;
+}
+
 function Btn({ children, onPress, kind = "main", disabled }) {
   return (
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
@@ -124,6 +153,8 @@ function Welcome({ st, onDone }) {
         <Text style={s.label}>はじめにお読みください</Text>
         <P>{DISCLAIMER}</P>
         {PRIVACY_SUMMARY.map((x) => <Small key={x}>・{x}</Small>)}
+        <LegalLink section="terms" />
+        <LegalLink section="privacy" />
         <Pressable style={s.hit} onPress={() => open(PRIVACY_URL)}><Text style={s.link}>プライバシーポリシーを読む</Text></Pressable>
         <Pressable onPress={() => setOk(!ok)} accessibilityRole="checkbox" accessibilityState={{ checked: ok }} style={[s.row, { minHeight: 48, marginTop: 10 }]}>
           <View style={[s.box, ok && s.boxOn]}>{ok ? <Text style={{ color: "#fff" }}>✓</Text> : null}</View>
@@ -398,9 +429,8 @@ function Match({ st, setSt, own, go }) {
       setName(""); setBirth(null); setKey(key + 1);
     });
   };
-  const del = (i) => Alert.alert("消しますか？", `${friends[i].name}さんの登録を消します。`, [
-    { text: "やめる", style: "cancel" }, { text: "消す", style: "destructive", onPress: () => setSt({ ...st, friends: friends.filter((_, k) => k !== i) }) },
-  ]);
+  const del = (i) => confirmRemoval("消しますか？", `${friends[i].name}さんの登録を消します。`,
+    () => setSt({ ...st, friends: friends.filter((_, k) => k !== i) }));
   return (
     <ScrollView contentContainerStyle={s.wrap} keyboardShouldPersistTaps="handled">
       <Text style={s.latin}>Soul Match</Text>
@@ -535,7 +565,7 @@ function Stone({ st, setSt }) {
       </Card>
       <View style={s.card} onLayout={e => { previewY.current = e.nativeEvent.layout.y; }}>
         <Text style={s.b}>似合う石を組み合わせる</Text>
-        <Small>石の一覧は仮のデータです。店の在庫や注文内容とは連動していません。</Small>
+        <Small>デザイン見本はヒマラヤ水晶・オニキス・アマゾナイト・北投石の4種です。お店の在庫や注文とは連動しません。</Small>
         <View accessible accessibilityLabel={names(design)} pointerEvents="none"
           style={{width:"100%", aspectRatio:1}}>
           <Portrait design={design} />
@@ -579,7 +609,7 @@ function Stone({ st, setSt }) {
         ))}
       </Card>
       <Card>
-        <P>石の取り扱いは高次元SHOPでご覧ください。</P>
+        <P>見本とは別に、現在の取り扱いは高次元SHOPでご確認ください。</P>
         <Btn onPress={() => open(SHOP_URL)}>高次元SHOPを開く</Btn>
       </Card>
     </ScrollView>
@@ -622,6 +652,8 @@ function Paywall({ pur }) {
       <View style={[s.row, { justifyContent: "center" }]}>
         <Pressable style={s.hit} onPress={() => open(TERMS_URL)}><Text style={s.link}>{termsLabel}</Text></Pressable>
         <Text style={s.small}>　</Text>
+        <LegalLink section="terms" />
+        <LegalLink section="privacy" />
         <Pressable style={s.hit} onPress={() => open(PRIVACY_URL)}><Text style={s.link}>プライバシーポリシー</Text></Pressable>
       </View>
     </ScrollView>
@@ -677,8 +709,7 @@ function Settings({ st, setSt, pur, onReset, onNotif }) {
         ) : (
           <View><P>生年月日：{st.birth}</P><Btn kind="sub" onPress={() => setEdit(true)}>生年月日・性別を変える</Btn></View>
         )}
-        <Btn kind="sub" onPress={() => Alert.alert("入力を全部消しますか？", "生年月日・登録した人・お知らせの予約を、このスマホから消します。元には戻せません。", [
-          { text: "やめる", style: "cancel" }, { text: "消す", style: "destructive", onPress: onReset }])}>入力を全部消す</Btn>
+        <Btn kind="sub" onPress={() => confirmRemoval("入力を全部消しますか？", "生年月日・登録した人・お知らせの予約を、このスマホから消します。元には戻せません。", onReset)}>入力を全部消す</Btn>
       </Card>
       <Card>
         <Text style={s.label}>購入</Text>
@@ -691,6 +722,8 @@ function Settings({ st, setSt, pur, onReset, onNotif }) {
         <Text style={s.label}>このアプリについて</Text>
         <P>{DISCLAIMER}</P>
         {PRIVACY_SUMMARY.map((x) => <Small key={x}>・{x}</Small>)}
+        <LegalLink section="terms" />
+        <LegalLink section="privacy" />
         <Pressable style={s.hit} onPress={() => open(PRIVACY_URL)}><Text style={s.link}>プライバシーポリシー</Text></Pressable>
         <Pressable style={s.hit} onPress={() => open(TERMS_URL)}><Text style={s.link}>{termsLabel}</Text></Pressable>
         <Pressable style={s.hit} onPress={() => open(LINE_URL)}><Text style={s.link}>お問い合わせ(公式LINE)</Text></Pressable>

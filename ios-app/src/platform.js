@@ -16,7 +16,7 @@ export function storeInfo(os) {
   return {
     manage: android ? "https://play.google.com/store/account/subscriptions" : "https://apps.apple.com/account/subscriptions",
     terms: android ? "https://play.google.com/intl/ja_jp/about/play-terms/" : TERMS_URL,
-    termsLabel: android ? "Google Play 利用規約" : "利用規約",
+    termsLabel: android ? "購入先の規約（Google Play）" : "Apple標準使用許諾契約",
     note: android
       ? "深掘りパスは自動更新の定期購入です。解約するまで、更新時に Google Play のお支払い方法に請求されます。解約は Google Play の「お支払いと定期購入」から「定期購入」を開いて行えます。"
       : SUBSCRIPTION_NOTE,
