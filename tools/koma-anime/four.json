@@ -1,0 +1,8 @@
+{
+ "cuts":[
+  {"bg":"1.png","frames":84,"types":[1,15],"caption":"ひとつ目","screenProtect":[[260,720,480,525]]},
+  {"bg":"2.png","frames":75,"types":[2],"caption":"ふたつ目"},
+  {"bg":"3.png","frames":60,"types":[5,7],"shakeAt":14,"drift":0.01,"audio":[{"at":3,"hz":160}]},
+  {"bg":"4.png","frames":96,"types":[1,15],"zoom":0.035,"caption":"おしまい"}
+ ]
+}
