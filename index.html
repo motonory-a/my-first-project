@@ -1711,7 +1711,8 @@ function flow(){
   return f;
 }
 let advanceTimer;
-function go(delta){clearTimeout(advanceTimer);const f=flow(); S.step=Math.max(0,Math.min(f.length-1,S.step+delta)); render(); try{const k=f[S.step].k; if(delta>0){const n=f.slice(0,S.step+1).filter(x=>x.q).length; track("ks_"+(n<10?"0":"")+n+"_"+k+(k==="branch"?f[S.step].idx:""));} if(k==="birth")track("kantei_start"); if(k==="result"){track("kantei_complete",{soul:S.result&&S.result.F.soul.name,gender:S.gender||"none"});track("conversion",{send_to:"AW-18537297187/6bMHCKX62NIdEKPqoodF"});} if(k==="order")track("consult_open",{design:S.result.designs[S.sel].mode.name});}catch(e){} window.scrollTo({top:0})}
+const countedDesigns=new WeakSet();
+function go(delta){clearTimeout(advanceTimer);const f=flow(); S.step=Math.max(0,Math.min(f.length-1,S.step+delta)); render(); try{const k=f[S.step].k; if(delta>0){const n=f.slice(0,S.step+1).filter(x=>x.q).length; track("ks_"+(n<10?"0":"")+n+"_"+k+(k==="branch"?f[S.step].idx:""));} if(k==="birth")track("kantei_start"); if(k==="result"&&S.result&&!countedDesigns.has(S.result)){countedDesigns.add(S.result);track("kantei_complete",{soul:S.result&&S.result.F.soul.name,gender:S.gender||"none"});track("conversion",{send_to:"AW-18537297187/6bMHCKX62NIdEKPqoodF"});} if(k==="order")track("consult_open",{design:S.result.designs[S.sel].mode.name});}catch(e){} window.scrollTo({top:0})}
 function header(cur){
   const f=flow(); const qs=f.filter(x=>x.q); const i=f.slice(0,S.step+1).filter(x=>x.q).length;
   return `<div class="qhead"><button class="back" id="back" type="button">← 戻る</button><div class="progress"><i style="width:${i/qs.length*100}%"></i></div><span>${i}/${qs.length}</span></div>`;
@@ -2220,7 +2221,7 @@ function bindFeedback(){
 }
 
 function orderText(){
-  const D=S.result.designs[S.sel], F=S.result.F, sp=specText(D.d);
+  const D=S.result.designs[S.sel], sp=specText(D.d);
   const theme=THEMES.find(t=>t.id===S.theme)?.label||"";
   const first=S.theme&&S.ans[BRANCH[S.theme][0].id]!=null?BRANCH[S.theme][0].opts[S.ans[BRANCH[S.theme][0].id]][0]:"";
   const link=siteURL()?`${siteURL()}?d=${encodeDesign(D.d,D.mode.name)}`:"";
@@ -2229,8 +2230,8 @@ function orderText(){
     `■石:${D.items.map(i=>`${i.role} ${STONES[i.id].name}`).join("/")}`,
     `■仕様:${sp.line1}/${sp.line2}/並べ方:${sp.layoutName}`,
     `■ご希望の価格帯:${BUDGETS[S.budget]}`,
-    `■生年月日:${S.birth}(${F.honName}/ライフパス${F.lp})`, S.gender==="f"?"■性別:女性":S.gender==="m"?"■性別:男性":"",
-    S.gift?`■用途:プレゼント用(上記は贈る相手の生年月日です)`:"",
+    S.gender==="f"?"■性別:女性":S.gender==="m"?"■性別:男性":"",
+    S.gift?`■用途:プレゼント用`:"",
     `■テーマ:${theme}${first?"(" + first + ")":""}`,
     `■ご要望:${S.note||"なし"}`, link?`■完成図:${link}`:"", "■LINE登録特典(1万円以上ご注文で3,000円引き！)を利用します"].filter(Boolean).join("\n");
 }
