@@ -3,10 +3,12 @@
 // ★このファイルは server/src/checker.js と app/src/checker.js に同じ中身で置く(テストで一字一句同じか確かめる)。
 //
 // 考え方
-// ・ng      :根拠があっても広告ではまず使えない言い切り(効き目・病気・必ず痩せる・日本一など)→ 言い換えを強くすすめる
-// ・caution :本当のことで、根拠(資料)があるときだけ使える言葉(100%・限定・通常価格など)→ 確かめてもらう
-// ・消す(ng)のは、はっきりした言い切りだけ。「体の言葉+変化の言葉」「一番・最も+売れ・おいしい」などの組み合わせ(broad-…)は、
-//   迷うので消さず、必ず画面で注意を出す。「〜ください」「〜ないで」「〜しないこと」で終わる文は、何が入っていても消さない
+// ・これは補助。見つけられない言い方が必ずある前提で、アプリ全体を作る(2026-12-25 作り直し)。
+//   見つからなくても、文を写す前にはいつも確認が出る(app/src/gate.js)。渡した事実に無い文は、app/src/facts.js が並べる。
+//   新しい言い方が見つかるたびに、ここへ言葉を足して守ろうとしないこと。
+// ・ここでは文を消さない(注意書きまで消えるため)。見つけた言葉を知らせるだけ
+// ・ng      :根拠があっても広告ではまず使えない言い切り → 画面で赤。写す前に、外すか残すかを人が決める
+// ・caution :本当のことで、根拠(資料)があるときだけ使える言葉、迷う組み合わせ(broad-…) → 確かめてもらう
 // ・入力(お店の人が書いた商品の説明)に同じ言葉があるときだけ許す決まり(allowIfInInput)もある。
 //   例:「期間限定」は、お店の人が「期間限定」と書いたときだけAIが使ってよい。書いていないのにAIが足したら注意を出す。
 // ・これは機械の目安で、法律の判断ではない(画面と利用規約にも書く)。
@@ -35,16 +37,14 @@ const TOP = "(?:一番|いちばん|1番|最も|もっとも|最高に|ダント
 const FAME = "(?:売れ|人気|おいし|美味|うま[いく]|安[いくさ]|お?得|愛され|愛し|選ばれ|支持|好かれ|良い|よい|優れ|有名|評価|評判|品質|技術|早い|長持ち|やさしい|優しい|満足)";
 const PRO = "(?:医師|医者|栄養士|看護師|薬剤師|助産師|保健師|整体師|専門家|研究者|大学|研究|論文|学会|博士|教授|厚生労働省|国(?=[がのも])|WHO|テレビ|雑誌|メディア|芸能人|有名人|著名人)";
 const PRAISE = "(?:推奨|推薦|すすめ|薦め|オススメ|認め|認定|証明|実証|裏付け|お墨付き|太鼓判|監修|紹介|愛用|愛飲|飲んで|使って|通う|絶賛|注目|話題)";
-// お願い・注意書きの形で終わる文。何が入っていても消さない
+// お願い・注意書きの形で終わる文。「必ず当日中に…ください」の「必ず」は、結果の約束とみなさない
 const ASK = /(?:ください|下さい|ないで|こと|お願い(?:します|いたします|致します)?|ましょう|召し上がれません|ご使用になれません|控え|遠慮)(?:ませ|ね|よ)*[\s。.!?！？♪♫♬☆★」』)）\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]*$/u;
-export const isAsk = (t) => ASK.test(flat(t));
-// お願いの文の中の「〜まで」「〜しない場合」「下げるお薬」は、体の言い切りではなく条件
-const COND = new RegExp(`^${IN}{0,4}?(?:まで|ない|なけ|なかっ|とき|時は|時に|場合|お?薬(?!膳|草|湯|用|味)|ようなら|たら|ければ|てから|たこと|前に)`, "u");
+const isAsk = (t) => ASK.test(flat(t));
 // 服や布・革の話なら、シミ・シワは肌のことではない
 const CLOTH = /服|シャツ|衣|布|革|靴|スニーカー|カーペット|絨毯|洗剤|洗濯|アイロン|生地|クリーニング/;
 const THING = /食器|家具|車|窓|床|壁|部屋|キット|シール|台紙/;
 
-// level:ng=AIの文からは外す・画面では赤 / caution=消さずに画面で知らせる。soft:この言葉が同じ文にあれば、ng を caution に下げる
+// level:ng=画面では赤 / caution=画面で知らせる。soft:この言葉が同じ文にあれば、ng を caution に下げる
 export const RULES = [
   // ---- 薬機法・健康増進法(効き目・病気・体の変化の言い切り) ----
   { id: "diet", law: "薬機法・健康増進法", level: "ng", soft: THING,
@@ -175,8 +175,6 @@ const sentenceAt = (s, i) => { let a = i, b = i; while (a > 0 && !EDGE.test(s[a 
 const NUMBER = /\d[\d,]*(\.\d+)?(?=(円|%|割|個限定|名様|名限定))/g;
 const numbersIn = (t) => new Set([...t.matchAll(/\d[\d,]*(\.\d+)?/g)].map((m) => m[0].replace(/,/g, "")));
 
-const isBody = (x) => x.law.includes("薬機法");
-
 // 文の中の危ない言葉を探す。inputText(お店の人の入力)に同じ言葉があれば、allowIfInInput の決まりは許す。
 export function findIssues(text, { inputText = "" } = {}) {
   const orig = flat(text); const { text: s, at } = even(orig); const inp = even(flat(inputText)).text;
@@ -192,7 +190,6 @@ export function findIssues(text, { inputText = "" } = {}) {
       const [sa, sb] = spanAt(m.index);
       if (r.broad && hits.some((h) => h.start >= sa && h.start < sb)) continue;
       if (isAsk(s.slice(sa, sb))) {
-        if (isBody(r) && COND.test(s.slice(end))) continue;
         if (r.id === "absolute" && !new RegExp(`^${IN}{0,10}?(?:満足|痩|やせ|ヤセ|効|治|売れ|成功|合格|儲|当た|若返|実感|結果|喜)`, "u").test(s.slice(end))) continue;
       }
       if (r.level === "ng" && r.id !== "safe" && DENY.test(s.slice(end))) continue;
@@ -240,42 +237,20 @@ export const fieldValue = (result, kind, field) => {
 export function checkResult(result, inputText = "") {
   return Object.fromEntries(KINDS.map((k) => [k, FIELDS[k].flatMap((f) => findIssues(fieldValue(result, k, f), { inputText }).map((x) => ({ ...x, field: f })))]));
 }
-// AIの文から、広告で使えない言い切り(ng)の文を外す。サーバーが、文をアプリに返す前に使う(お店の方が書きかえた文には使わない)。
-// ・文は「。!?」・改行・♪☆・絵文字・①②③で区切り、危ない文だけを丸ごと外す(言葉だけを抜くと、おかしな日本語になるため)
-// ・見出し・商品名が危ないときは、お店が書いた商品名に置き換える
-// ・商品名に入っている「絶対」などは、その名前の中だけ許す。効き目・病気・体の変化の言葉は、商品名でも許さない
-// ・「〜ください」「〜ないで」「〜しないこと」などで終わる文は、何が入っていても消さない(注意書きを失うほうが危ないため)。
-//   言い切りが混ざっていれば、残したまま画面で赤い注意を出し、コピーの前にも確かめる
-// ・外した文は removedList で返し、画面で見せる
+// 文を1文ずつに分ける(句点・!・?・改行・♪☆・絵文字・①②③で区切る)。start と end は、元の文の何文字目か。tags:空白で区切る(ハッシュタグ)
 const PIECE = new RegExp(`${IN}*(?:[${SEP}])+[」』)）]*|${IN}+`, "gu");
-// 「日本一!」と言われる… のように、かっこの中の「!」では文を切らない
-const join = (xs) => xs.reduce((a, x) => { if (a.length && /[」』)）]$/.test(a[a.length - 1]) && /^(?:と|って|の|な)/.test(x)) a[a.length - 1] += x; else a.push(x); return a; }, []);
-export function stopOverclaims(result, input = {}) {
-  const name = flat(input?.name).trim();
-  const list = [];
-  const claims = (text) => findIssues(text).filter((x) => x.level === "ng").filter((x) => {
-    if (!name || isBody(x)) return true;
-    for (let i = text.indexOf(name); i >= 0; i = text.indexOf(name, i + 1)) if (x.index >= i && x.index + x.word.length <= i + name.length) return false;
-    return true;
-  });
-  const drop = (text) => !isAsk(text) && claims(text).length > 0;
-  // 1つの欄を直し、外した文と元の文を控える
-  const field = (kind, f, value, work) => { const gone = []; const after = work(value, gone); if (gone.length) list.push({ kind, field: f, gone, before: Array.isArray(value) ? value.join(" ") : flat(value) }); return after; };
-  const body = (text, gone) => flat(text).split("\n").map((line) => {
-    if (!line.trim()) return line;
-    const kept = join(line.match(PIECE) || [line]).flatMap((x) => x.split(/(?=[①-⑳])/)).filter((x) => { if (!drop(x)) return true; gone.push(x.trim()); return false; }).join("");
-    return kept.trim() ? kept : null;
-  }).filter((x) => x !== null).join("\n").trim();
-  const head = (text, gone) => { if (!drop(flat(text))) return flat(text); gone.push(flat(text)); return drop(name) ? "" : name; };
-  const tags = (xs, gone) => (xs || []).filter((t) => { if (!drop(t)) return true; gone.push(t); return false; });
-  const r = result;
-  const out = {
-    instagram: { text: field("instagram", "text", r.instagram.text, body), hashtags: field("instagram", "hashtags", r.instagram.hashtags || [], tags) },
-    pop: { headline: field("pop", "headline", r.pop.headline, head), body: field("pop", "body", r.pop.body, body) },
-    line: { text: field("line", "text", r.line.text, body) },
-    shop: { title: field("shop", "title", r.shop.title, head), body: field("shop", "body", r.shop.body, body) },
-  };
-  const gone = (a, b) => !!flat(a).trim() && !b;
-  return { result: out, removed: list.reduce((n, x) => n + x.gone.length, 0), removedList: list, blocked: gone(r.instagram.text, out.instagram.text) || gone(r.line.text, out.line.text) || gone(r.shop.body, out.shop.body) };
+export function pieces(text, tags = false) {
+  const s = flat(text); const out = [];
+  for (const m of s.matchAll(tags ? /\S+\s*/g : PIECE)) {
+    let at = m.index;
+    for (const x of tags ? [m[0]] : m[0].split(/(?=[①-⑳])/)) {
+      const last = out[out.length - 1];
+      // 「日本一!」と言われる… のように、かっこの中の「!」では文を切らない
+      if (!tags && last && /[」』)）]$/.test(last.text) && /^(?:と|って|の|な)/.test(x)) { last.text += x; last.end += x.length; }
+      else out.push({ start: at, end: at + x.length, text: x });
+      at += x.length;
+    }
+  }
+  return out;
 }
 export const countIssues = (byKind) => Object.values(byKind || {}).reduce((n, a) => n + (a?.length || 0), 0);
