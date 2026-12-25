@@ -85,6 +85,7 @@ export function Home({home,commit}){
     <Action disabled={!value.trim()} onPress={()=>{
       const hits=lookup(value);show(hits);setPoint(null);tell(hits.length?'町を選んでください。':'町が見つかりません。市区町村から入力してください。');
     }}>住所を検索</Action>
+    <Text>現在地を選ぶと、候補の表示に一度だけ位置を使います。登録を押すまで保存しません。許可しない場合は町名で探せます。</Text>
     <Action disabled={busy||waiting} onPress={current}>現在地から選ぶ（任意）</Action>
     {!point&&<Action onPress={()=>choose(home||lookup('千代田区丸の内一丁目')[0])}>
       {home?'登録した地点の地図を開く':'東京駅付近から地図を開く'}</Action>}

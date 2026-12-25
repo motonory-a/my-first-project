@@ -23,7 +23,7 @@ async function bundle(){
           export const SafeAreaProvider=({children})=><View style={{flex:1}}>{children}</View>;
           export const SafeAreaView=({children,style})=><View style={[style,{paddingTop:24,paddingBottom:24}]}>{children}</View>;`,
         'expo-location':`export const Accuracy={Balanced:3},requestForegroundPermissionsAsync=async()=>({granted:!!window.allow}),hasServicesEnabledAsync=async()=>{if(!window.allow)window.unexpected++;return true};
-          export const getCurrentPositionAsync=async()=>{window.unexpected++},watchHeadingAsync=async cb=>{window.heading=cb;return {remove(){delete window.heading}}};`,
+          export const getCurrentPositionAsync=async()=>{window.unexpected++},watchHeadingAsync=async (cb,fail)=>{if(window.noSensor){fail();return {remove(){}}}window.heading=cb;return {remove(){delete window.heading}}};`,
         'expo-secure-store':`const data=new Map();export const getItemAsync=async k=>data.get(k),setItemAsync=async(k,v)=>data.set(k,v),deleteItemAsync=async k=>data.delete(k),WHEN_UNLOCKED_THIS_DEVICE_ONLY=1;`
       }[a.path]}));
     }}]})).outputFiles[0].text;
@@ -47,6 +47,10 @@ async function bundle(){
         await p.getByPlaceholder('例 19900415').fill('19900415');
         await tap('今日の方位を見る');await p.getByText(/^日盤の吉方位/).waitFor();
         const before=await p.locator('body').innerText();
+        await tap('利用規約・個人情報 / English');
+        await p.getByText('Privacy (draft)',{exact:true}).waitFor();
+        await tap('今日の方位へ戻る');
+        assert.equal(await p.locator('body').innerText(),before);
         await tap('方位磁石');await tap('磁石で測る');
         await p.getByText(/許可されていません/).waitFor();
         assert.equal(await p.getByText(/°\s+真北|°\s+磁北/).count(),0);
@@ -55,7 +59,18 @@ async function bundle(){
         assert.equal(await p.getByPlaceholder('例 19900415').inputValue(),'19900415');
         assert.equal(await p.locator('body').innerText(),before);
         assert.equal(await p.evaluate(()=>window.unexpected),0);assert.deepEqual(errors,[]);
-        await p.evaluate(()=>{window.allow=true});
+        await p.evaluate(()=>{window.allow=true;window.noSensor=true});
+        await tap('方位磁石');
+        await p.getByText(/方位センサーがない端末/).waitFor();
+        await tap('磁石で測る');
+        await p.getByText('方位センサーを利用できません。',{exact:true}).waitFor();
+        assert.equal(await p.getByText(/°\s+真北|°\s+磁北/).count(),0);
+        await tap('地図・文字で見る');
+        assert.equal(await p.locator('body').innerText(),before);
+        await tap('町名地図を開く');
+        await p.getByText(/候補の表示に一度/).waitFor();
+        assert.equal(await p.evaluate(()=>window.unexpected),0);
+        await p.evaluate(()=>{window.noSensor=false});
         await tap('方位磁石');await tap('磁石で測る');
         await p.waitForFunction(()=>typeof window.heading==="function");
         for(const [angle,expected] of [[14.99,'北　14.9°'],[15,'北東　15°'],[344.99,'北西　344.9°'],[345,'北　345°'],[359.99,'北　359.9°'],[0,'北　0°']]){

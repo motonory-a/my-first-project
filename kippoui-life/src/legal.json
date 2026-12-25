@@ -1,0 +1,14 @@
+[
+  "利用規約（案）",
+  "開運！吉方位ライフは、九星気学を楽しみ、お出かけの参考にするためのアプリです。運勢や効果を保証するものではありません。方位や町の位置は目安です。移動中の操作は避け、道案内や避難には公的な地図と現地の案内を使ってください。",
+  "掲載物の権利は各権利者に帰属します。町丁目の位置はGeolonia住所データを加工しています（CC BY 4.0）。出典は自宅・地図に表示します。法令上の利用者の権利を制限しません。",
+  "プライバシー（案）",
+  "生年月日は起動中の計算だけに使います。「生年月日を消す」で消去できます。方位磁石の真北補正と、自宅候補の選択にのみ、操作に応じて位置情報を使います。許可しなくても町名で検索できます。背景での測位は行いません。",
+  "登録した地点の名称と座標だけを端末の保護領域に保存します。iPhoneでは再インストール後も残る場合があります。手放す前に「自宅・地図」から「自宅の登録を消す」を押してください。入力・位置・方位を運営者や広告会社へ送信しません。お問い合わせはストアのサポート窓口へ。",
+  "Terms of Use (draft)",
+  "This app offers Nine Star Ki suggestions for recreation. Outcomes are not guaranteed. Bearings and town locations are approximate. Stop before using the app. For navigation or emergencies use official maps and local instructions.",
+  "Each owner retains their rights. Town coordinates are adapted from Geolonia address data (CC BY 4.0). See 自宅・地図 for attribution. Your statutory rights remain unaffected.",
+  "Privacy (draft)",
+  "Your birth date is used in memory during your session. Tap 生年月日を消す to clear it. Foreground location is optional, used only on request to correct bearings or select a home point. You can search by town without permission. There is no background tracking.",
+  "Only the saved point’s label and coordinates are kept in protected device storage. They may survive reinstallation on iOS. Before giving away your phone, open 自宅・地図 and tap 自宅の登録を消す. Entries, locations and bearings are not sent to us or advertisers. Contact support through the store listing."
+]

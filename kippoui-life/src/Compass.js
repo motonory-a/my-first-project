@@ -59,7 +59,8 @@ export function Compass({onFallback}){
   }
   return <View style={gap}>
     <Text accessibilityRole="header">方位磁石</Text>
-    <Text>縦向きの端末を水平に持ち、上端を調べたい方向へ向けます。測定中だけ位置情報を使います。</Text>
+    <Text>縦向きの端末を水平に持ち、上端を調べたい方向へ向けます。「磁石で測る」を押すと、真北の補正のため位置情報の許可を確認します。位置を保存・送信しません。</Text>
+    <Text>方位センサーがない端末や、許可しない場合は「地図・文字で見る」で今日の方位に戻り、「町名地図を開く」を押してください。地図の上が北です。</Text>
     {value.angle!=null?<Text style={{fontSize:22}}>{value.direction}　{degrees(value.angle)}　{value.mode}</Text>:<Text>{value.reason}</Text>}
     <Text>精度　{value.accuracy||'未測定'}</Text>
     <Action onPress={start}>磁石で測る</Action>

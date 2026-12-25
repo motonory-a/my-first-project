@@ -34,6 +34,12 @@ export default function App(){
       <View style={{display:tab==='today'?'flex':'none'}}><Today home={home} onMap={()=>go('home')}/></View>
       {tab==='compass'&&<Compass onFallback={()=>go('today')}/>}
       {tab==='home'&&loaded&&<Home home={home} commit={commit}/>}
+      {tab==='legal'
+        ? <View style={{gap:12}}>
+            {require('./src/legal.json').map(line=><Text key={line}>{line}</Text>)}
+            <Action onPress={()=>go('today')}>今日の方位へ戻る</Action>
+          </View>
+        : <Action onPress={()=>go('legal')}>利用規約・個人情報 / English</Action>}
     </ScrollView>
   </SafeAreaView></SafeAreaProvider>;
 }
