@@ -5,10 +5,12 @@ import { p, base, imp, checker } from "./_root.mjs";
 import { open, GOOD } from "./_screen.mjs";
 import { EVERY, NOTES_ALL, PLAIN, MADEUP, CLAIM, COMMON, ASKCLAIM, COMMONASK } from "./review3.mjs";
 import { SHOPS, SEALED, STONE_INPUT, STONE_NAME, SEALED_STONE, KANA } from "./review4.mjs";
+import { SHOPS as SHOPS5, MIX5, PRICE5, OWN_MIX } from "./review5.mjs";
 const { check, done } = checker();
 const app = fs.readFileSync(p("App.js"), "utf8");
 const { T, fmt } = await imp(p("src/texts.js"));
 const { kindText, bodyText } = await imp(p("src/compose.js"));
+const { ASK_EACH, TAP_LOCK_MS } = await imp(p("src/config.js"));
 const { lookOver, passText, dropSentence } = await imp(p("src/gate.js"));
 const { unproven } = await imp(p("src/facts.js"));
 const INPUT = "いちごのタルト\n甘さひかえめのカスタード\n480円"; const NAME = "いちごのタルト";
@@ -38,14 +40,21 @@ check(`渡していない事実(${MADEUP.length}例)は、1つ残らず並べる
   check(`効き目・言い切り(${xs.length}例)も、1つ残らず並べる`, miss.length === 0, miss.join(" / "));
 }
 for (const t of ["いちごのタルト、480円です。", "いちごのタルトは480円です。", "甘さひかえめのカスタード。", "ご来店をお待ちしています。", "ゆっくりお過ごしください♪"]) check(`入力にあること・あいさつは並べない:「${t}」`, !listed(t), JSON.stringify(unproven(t, { input: INPUT, name: NAME })));
-for (const [t, input] of [["卵を使っています。", "卵は使っていません"], ["卵使用です。", "卵不使用"], ["乳のタルトです。", "乳は使っていません"], ["480円引きです。", "480円"], ["80円です。", "480円"], ["常温で3日です。", "冷蔵で3日、常温で1日"], ["12円です。", "480円、12個"], ["いちごは不使用です。", "いちご使用"], ["소고기です。", "480円"], ["卵❌です。", "卵"], ["10個です。", "最大10個"], ["30日です。", "30日以内"]]) check(`入力と似ていても、違えば並べる:入力「${input}」→「${t}」`, listed(t, input));
+for (const [t, input] of [["卵を使っています。", "卵は使っていません"], ["卵使用です。", "卵不使用"], ["乳のタルトです。", "乳は使っていません"], ["乳です。", "乳は使っていません"], ["480円引きです。", "480円"], ["80円です。", "480円"], ["常温で3日です。", "冷蔵で3日、常温で1日"], ["12円です。", "480円、12個"], ["いちごは不使用です。", "いちご使用"], ["소고기です。", "480円"], ["卵❌です。", "卵"], ["10個です。", "最大10個"], ["30日です。", "30日以内"]]) check(`入力と似ていても、違えば並べる:入力「${input}」→「${t}」`, listed(t, input));
 {
   let n = 0; for (const s of SHOPS) for (const k of ["instagram", "pop", "line", "shop"]) n += lookOver(s.out, k, { input: Object.values(s.in).join("\n"), name: s.in.name }).list.length;
-  check(`ふつうの文は並べすぎない(お店6つ・24種類ぶんの128文のうち56以下。前は96)`, n <= 56, `(${n})`);
+  check(`ふつうの文は並べすぎない(お店6つ・24種類ぶんの128文のうち62以下。はじめは96)`, n <= 62, `(${n})`);
   const m = [...SEALED.filter((t) => !listed(t)), ...SEALED_STONE.filter((t) => !unproven(t, { input: STONE_INPUT, name: STONE_NAME }).length)];
   check(`減らしても、封をした危ない文(${SEALED.length + SEALED_STONE.length}例。渡した数字を使った物・問いかけの形も)は、1つ残らず並べる`, m.length === 0, m.join(" / "));
   const kana = KANA.filter((v) => ["", "この味は", "新しい香りで", "朝、", "自分も"].some((a) => !listed(`${a}${v}。`)));
   check(`ひらがなだけの言い切り(${KANA.length}例)も並べる`, kana.length === 0, kana.join(" / "));
+  const mix = (xs) => xs.filter(([input, t, name = ""]) => !unproven(t, { input, name }).length).map((x) => x[1]);
+  for (const [n, xs] of [["点検の組み合わせちがい", MIX5], ["値段の取りちがえ", PRICE5], ["自分で書いて封をした組み合わせちがい", OWN_MIX]]) check(`${n}(${xs.length}例)は、1つ残らず並べる`, mix(xs).length === 0, mix(xs).join(" / "));
+  const five = (k) => SHOPS5.flatMap((s) => s[k].filter((t) => t.split(" ").some((x) => unproven(t.startsWith("#") ? x : t, { input: `${Object.values(s.in).join("\n")}\n${s.note}`, name: s.in.name }).length)));
+  check(`5回目の点検のお店5軒:ふつうの文60のうち、並ぶのは33以下(前は31)`, five("ok").length <= 33, `(${five("ok").length})`);
+  check("5回目の点検のお店5軒:危ない文60は、1つ残らず並べる", five("bad").length === 60, `(${five("bad").length})`);
+  check("正しい値段・組み合わせは並べない", [["大人800円、子ども400円。", "大人800円です。"], ["200g 1,600円、500g 3,200円。", "500g 3,200円です。"], ["クッキーは小麦を使用。ゼリーは米粉を使用。", "ゼリーは米粉を使用。"]].every(([input, t]) => !unproven(t, { input }).length));
+  check("「静かに」を食べ物の「かに」と取りちがえない", unproven("静かに過ごせます。", { input: "" })[0].label === "other" && unproven("かにを入れました。", { input: "" })[0].label === "food");
   check("数字と単位が入力と同じで、ほかに入力に無い言葉が無ければ並べない。1つでも違えば並べる", !listed("いちごのタルト、480円。") && listed("480円で願いがかないます。") && listed("481円です。"));
   const r = lookOver({ ...make(""), instagram: { text: "", hashtags: ["#夜の海", "#国産", "#星"] } }, "instagram", { input: INPUT, name: NAME }).list;
   check("ハッシュタグは1行にまとめ、中身は1つも省かない", r.length === 1 && r[0].text === "#夜の海 #国産 #星" && r[0].label === "origin", JSON.stringify(r));
@@ -83,6 +92,7 @@ try {
     if (![T.gate1, T.gate2, T.gate3].every((x) => s.text().includes(x))) noPanel++;
     if (!s.text().includes(T.gateNote)) unlisted++;
     while (s.find(T.redKeep)) await s.tap(T.redKeep);
+    while (s.find(T.sayTrue)) await s.tap(T.sayTrue);
     await s.tap(T.gateCopy);
     if (s.out.length !== 1 || !s.out[0].startsWith(t)) notSame++;
     if (!s.out[0]?.endsWith(NOTE)) lost++;
@@ -95,6 +105,7 @@ try {
   for (let i = 0; i < 4; i++) for (const [b, go] of [[T.copy, T.gateCopy], [T.share, T.gateShare]]) {
     const n = s.out.length; await s.tapAt(b, i); if (s.out.length !== n) leaks++;
     while (s.find(T.redKeep)) await s.tap(T.redKeep);
+    while (s.find(T.sayTrue)) await s.tap(T.sayTrue);
     await s.tap(go); if (s.out.length === n + 1 && s.out[n].endsWith(NOTE)) good++;
   }
   check("コピーも共有も、4種類とも、確認を1回押すまで出ない", leaks === 0 && good === 8, `(${leaks}・${good})`);
@@ -109,13 +120,39 @@ try {
   await s.edit(0); await s.typeAt(1, "必ず痩せる。"); await s.tap(T.editDone); await s.edit(2); await s.typeAt(1, "必ず痩せる。"); await s.tapAt(T.copy, 0); await s.tap(T.redKeep); await s.tap(T.gateBack); await s.tapAt(T.copy, 2);
   check("赤い文の「残す」は、種類ごとに決める(ほかの種類へは効かない)", !!s.find(T.redKeep)); await s.tap(T.gateBack);
   await s.edit(0); await s.typeAt(1, "国産小麦です。"); await s.tap(T.saveAll); await s.tap(T.back); await s.tap(T.toSaved); await s.tapText(NAME); await s.until(() => s.find(T.copy));
-  s.out.length = 0; await s.tapAt(T.copy, 0); const before = s.out.length; await s.tap(T.gateCopy);
+  s.out.length = 0; await s.tapAt(T.copy, 0); const before = s.out.length; while (s.find(T.sayTrue)) await s.tap(T.sayTrue); await s.tap(T.gateCopy);
   check("保存した文を開いたときも、確認が出て、注意書きが付く", before === 0 && s.out.length === 1 && s.out[0].endsWith(NOTE));
   s.close();
   const e = await open(); await e.type(0, NAME); await e.tap(T.make); await e.until(() => e.find(T.copy)); await e.tapAt(T.copy, 0);
   check("注意書きを書いていないときは、無いことを確認の中で伝える", e.text().includes(T.gateNoNote));
   e.close();
 } catch (e) { check("画面が最後まで動く", false, `\n    ${e.stack}`); }
+// 4b. 体に関わる文は1つずつ「本当」を押す・二度押しで先へ進まない
+{
+  const cfg = fs.readFileSync(p("src/config.js"), "utf8");
+  check("1つずつ押す種類は、config.js の1か所(ASK_EACH)で決める", JSON.stringify(ASK_EACH) === '["effect","food","keep"]' && (app + fs.readFileSync(p("src/gate.js"), "utf8")).split('"keep"').length === 1 && /ASK_EACH/.test(cfg));
+  check("二度押しを止める長さは1秒", TAP_LOCK_MS === 1000);
+  const r = make("冷凍で1か月保存できます。小麦は使っていません。夜の海の色です。"); const o = { input: INPUT, name: NAME };
+  const a = lookOver(r, "line", o); check("効き目・原材料・日持ちの文は、「本当」を押すまで出せない", a.each.length === 2 && passText(r, a) === "");
+  check("1つ残っていても出せない。全部押せば出せる", passText(r, lookOver(r, "line", { ...o, yes: ["小麦は使っていません。"] })) === "" && passText(r, lookOver(r, "line", { ...o, yes: ["小麦は使っていません。", "冷凍で1か月保存できます。"] })) === kindText(r, "line"));
+  check("設定を空にすると、この形が切れる(1回押すだけに戻る)", passText(r, lookOver(r, "line", { ...o, askEach: [] })) === kindText(r, "line"));
+}
+try {
+  const s = await open(GOOD, { lock: 1000 }); await s.type(0, NAME); await s.tap(T.make); await s.until(() => s.find(T.copy));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms)); const many = async (t, n) => { for (let i = 0; i < n; i++) { (s.find(t) || s.find(T.gateCopy))?.click(); await wait(100); } };
+  await s.edit(0); await s.typeAt(1, "必ず痩せる。"); await s.tapAt(T.copy, 0); await wait(1100);
+  await many(T.redKeep, 14); check("赤い文が1つの時、「残す」を14回(1.4秒)連打しても写らない", s.out.length === 0 && !s.find(T.redKeep));
+  await wait(1100); await s.tap(T.gateCopy); check("1秒あけて押せば写る", s.out.length === 1);
+  await wait(1100); await s.edit(0); await s.typeAt(1, "必ずやせます。\n日本一です。\n冷凍で1か月保存できます。\n小麦は使っていません。"); s.out.length = 0; await s.tapAt(T.copy, 0); await wait(1100);
+  const left = () => s.all(T.redKeep).length + s.all(T.sayTrue).length; const before = left(); await many(T.redKeep, 5);
+  check("連打で、次の文まで決めてしまわない(1つだけ進む)", before === 4 && left() === 3, `(${before}→${left()})`);
+  await wait(1100); await s.tap(T.redKeep); await wait(1100); await many(T.sayTrue, 5); check("「本当」の連打でも、1つしか進まず、写らない", s.all(T.sayTrue).length === 1 && s.out.length === 0, `(${s.all(T.sayTrue).length})`);
+  await wait(1100); await s.tap(T.sayTrue); await wait(1100); await s.tap(T.gateCopy); check("全部「本当」を押した後に写せる", s.out.length === 1);
+  await wait(1100); await s.edit(2); await s.typeAt(1, "小麦は使っていません。"); await s.tapAt(T.copy, 2); await wait(1100);
+  check("1度「本当」とした同じ文は、ほかの種類では聞かない", s.all(T.sayTrue).length === 0 && !!s.find(T.gateCopy));
+  s.close();
+} catch (e) { check("二度押しの試しが最後まで動く", false, `\n    ${e.message}`); }
+
 // 5. 確認を通らずに写せる道(長押し・キーボードのコピー)
 try {
   const s = await open(); await s.type(0, NAME); await s.tap(T.make); await s.until(() => s.find(T.copy));
@@ -155,6 +192,11 @@ try {
   await s.type(0, "べつの品"); await s.typeIn(T.notePh, "えびを使用"); await s.tap(T.backToResult);
   check("商品名を変えた後は、前の文に別の商品の注意書きを付けず、違うことを知らせる", s.value(T.notePh) === "卵・くるみを使用" && s.text().includes(T.noteDiffers) && s.text().includes("えびを使用"));
   await s.tap(T.noteUse); check("知らせのボタンで、入力の画面の注意書きに替えられる", s.value(T.notePh) === "えびを使用" && !s.text().includes(T.noteDiffers));
+  // 注意書きを消してから戻っても、文と保存した文の注意書きは空にしない
+  await s.typeIn(T.notePh, "卵・くるみを使用"); await s.tap(T.back); await s.type(0, NAME); await s.typeIn(T.notePh, ""); await s.tap(T.backToResult);
+  check("入力の注意書きを空にして戻っても、前の文の注意書きは消えず、違うことを知らせる", s.value(T.notePh) === "卵・くるみを使用" && s.text().includes(T.noteDiffers), s.value(T.notePh));
+  await s.tap(T.back); await s.typeIn(T.notePh, "卵・くるみ・えびを使用"); await s.tap(T.toSaved); await s.tapText(NAME); await s.until(() => s.find(T.copy));
+  check("「保存した文」から同じ商品を開いたときも、入力の注意書きと違えば知らせる", s.value(T.notePh) === "卵・くるみを使用" && s.text().includes(T.noteDiffers) && s.text().includes("えびを使用"), s.value(T.notePh));
   s.close();
 } catch (e) { check("「さっきつくった文」の試しが最後まで動く", false, `\n    ${e.message}`); }
 

@@ -24,6 +24,8 @@ export const OVERHEAD_TOKENS = 200;
 // ★代表が変えるのは、ここの1つだけ(円)。変えたら npm test を流し、npx wrangler deploy で公開し直す。
 //   全員合わせた1か月のAIの費用が、この金額をこえる前に止まる(会員も止まる)。0 にすると、すぐ全部止まる。
 export const MONTH_BUDGET_YEN = 2000;
+// 無料の人全体で、1日につくれる数。★変えるのはここだけ。100回なら1か月に最大3,100回で、会員2人が毎日50回使い切っても月の上限に届かない
+export const FREE_GLOBAL_PER_DAY = 100;
 export const YEN_PER_USD = 157; // 計算に使う為替。大きく変わったら直す
 
 export const inputTokensMax = (systemChars, userChars) => (systemChars + userChars) * TOKENS_PER_CHAR_MAX + OVERHEAD_TOKENS;
