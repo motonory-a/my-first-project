@@ -23,9 +23,8 @@ export const FORM = [
 export const REPORT_REASONS = { wrong: "事実と違う", overclaim: "言いすぎ・大げさ", offensive: "不快・差別的", personal: "個人の情報が入っている", other: "そのほか" };
 export const REPORT_MAX = 2000;
 
-// 注意書きの長さの上限。注意書きはAIへ送らず、できた文の下にアプリがそのまま付ける(FORM・INPUT_LIMITS には入れない)
-export const NOTE_MAX = 300;
-
+// 注意書きはAIへ送らず、できた文の下にアプリがそのまま付ける(FORM・INPUT_LIMITS には入れない)。
+// 長さの上限は付けない(長い文をはり付けたとき、アレルギーなどが黙って切れるため)
 export const T = {
   appName: "ウレコトバ",
   tagline: "商品のことを書くだけで、販促の文ができあがります。",

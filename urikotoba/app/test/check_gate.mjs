@@ -6,7 +6,7 @@ import { open, GOOD } from "./_screen.mjs";
 import { EVERY, NOTES_ALL, PLAIN, MADEUP, CLAIM, COMMON, ASKCLAIM, COMMONASK } from "./review3.mjs";
 const { check, done } = checker();
 const app = fs.readFileSync(p("App.js"), "utf8");
-const { T, NOTE_MAX } = await imp(p("src/texts.js"));
+const { T } = await imp(p("src/texts.js"));
 const { kindText, bodyText } = await imp(p("src/compose.js"));
 const { lookOver, passText, dropSentence } = await imp(p("src/gate.js"));
 const { unproven } = await imp(p("src/facts.js"));
@@ -102,5 +102,5 @@ try {
   check("注意書きを書いていないときは、無いことを確認の中で伝える", e.text().includes(T.gateNoNote));
   e.close();
 } catch (e) { check("画面が最後まで動く", false, `\n    ${e.stack}`); }
-check("注意書きの長さに上限がある", NOTE_MAX === 300);
+check("注意書きの欄に長さの上限を付けない(はり付けた文が、黙って切れないように)", (app.match(/placeholder=\{T\.notePh\}[^>]*/g) || []).length === 2 && !/placeholder=\{T\.notePh\}[^>]*maxLength/.test(app));
 done();
