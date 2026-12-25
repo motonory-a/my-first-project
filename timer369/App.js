@@ -13,7 +13,7 @@ import { unlocked, newlyUnlocked, todayCheer, allRewards } from "./src/rewards.j
 import { t, pickLang, deviceLocale, fmtClock, fmtDuration } from "./src/i18n.js";
 import { THEMES, isPro, effectiveRhythm, canCustomizeRhythm, canExport, canUseTheme, effectiveTheme, resolveMode } from "./src/access.js";
 import { DEFAULT_SETTINGS } from "./src/persist.js";
-import { TARGET, CLOCK, clockSize } from "./src/layout.js";
+import { TARGET, CLOCK, BIG_TEXT, clockSize, wordsFit, halfRoom } from "./src/layout.js";
 import { createStore } from "./src/store.js";
 import { exportCsv, removeExport } from "./src/exporter.js";
 import { planNotifications, ringFor } from "./src/notify_core.js";
@@ -301,6 +301,10 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
   }), [sessions, today, lang]);
   const max = Math.max(30, ...bars.map((b) => b.minutes));
   const wd = L("weekdays").split(",");
+  // 文字が大きくて言葉の途中で折れるときは、上の2つのカードを縦に並べる
+  const { width, fontScale } = useWindowDimensions();
+  const top = [["streak", L("days", { n: run })], ["today", L("times", { n: done })]];
+  const stack = !top.every(([, v]) => wordsFit(v, s.big.fontSize * fontScale, halfRoom(width)));
   const onExport = async () => {
     if (!sessions.length) return Alert.alert(L("exportEmpty"));
     if (!(await exportCsv(toCsv(sessions), L("exportBtn")))) Alert.alert(L("exportFailed"));
@@ -308,9 +312,8 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
   return (
     <ScrollView contentContainerStyle={s.page}>
       <Text style={s.h1} accessibilityRole="header">{L("recordsTitle")}</Text>
-      <View style={s.row}>
-        <View style={[s.card, s.half]}><Text style={s.sub}>{L("streak")}</Text><Text style={s.big}>{L("days", { n: run })}</Text></View>
-        <View style={[s.card, s.half]}><Text style={s.sub}>{L("today")}</Text><Text style={s.big}>{L("times", { n: done })}</Text></View>
+      <View style={[s.row, stack && { flexDirection: "column" }]}>
+        {top.map(([k, v]) => <View key={k} style={[s.card, stack ? { marginBottom: 2 } : s.half]}><Text style={s.sub}>{L(k)}</Text><Text style={s.big}>{v}</Text></View>)}
       </View>
 
       <View style={s.card}>
@@ -340,7 +343,7 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
             return (
               <View key={r.id} style={[s.chip, on && { borderColor: r.color }]}>
                 <Text style={[s.chipText, on ? { color: r.color } : { color: th.sub }]}>{on ? L("reward_" + r.id) : L("lockedReward")}</Text>
-                <Text style={s.tiny}>{L("rewardHow_" + r.kind, { n: r.n })}</Text>
+                <Text style={[s.tiny, s.fit]}>{L("rewardHow_" + r.kind, { n: r.n })}</Text>
               </View>
             );
           })}
@@ -358,6 +361,7 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, t
   const pro = isPro(own);
   const r = effectiveRhythm(own, st.rhythm);
   const RH = [["focusMin", "rhythmFocus", "unitMin", 5], ["breakMin", "rhythmBreak", "unitMin", 1], ["longBreakMin", "rhythmLong", "unitMin", 1], ["longEvery", "rhythmEvery", "unitTimes", 1], ["dailyGoal", "rhythmGoal", "unitTimes", 1]];
+  const big = useWindowDimensions().fontScale >= BIG_TEXT; // 文字が大きいときは、名前の下にボタンを置く
   const step = (k, d) => setSettings({ rhythm: T.clampRhythm({ ...r, [k]: r[k] + d }) });
   const erase = () => Alert.alert(L("eraseTitle"), L("eraseConfirm"), [
     { text: L("cancel"), style: "cancel" },
@@ -370,8 +374,8 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, t
       <View style={s.card}>
         <Text style={s.h2}>{L("rhythmTitle")}</Text>
         {RH.map(([k, label, unit, d]) => (
-          <View key={k} style={s.line}>
-            <Text style={[s.body, { flex: 1 }]}>{L(label)}</Text>
+          <View key={k} style={[s.line, big && { flexWrap: "wrap" }]}>
+            <Text style={[s.body, big ? { flexBasis: "100%" } : { flex: 1 }]}>{L(label)}</Text>
             {pro && <Btn s={s} small label="−" say={L("less", { name: L(label) })} onPress={() => step(k, -d)} />}
             <Text style={[s.body, s.num]}>{r[k]} {L(unit)}</Text>
             {pro && <Btn s={s} small label="+" say={L("more", { name: L(label) })} onPress={() => step(k, d)} />}
@@ -490,9 +494,10 @@ function makeStyles(th) {
     col: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 4 },
     colBar: { width: 18, borderRadius: 4 },
     wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
-    chip: { borderWidth: 1, borderColor: th.line, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
+    chip: { borderWidth: 1, borderColor: th.line, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap", maxWidth: "100%" },
+    fit: { flexShrink: 1 },
     chipOn: { borderColor: th.accent },
-    chipText: { color: th.text, fontSize: 14 },
+    chipText: { color: th.text, fontSize: 14, flexShrink: 1 },
     swatch: { width: 14, height: 14, borderRadius: 7 },
     line: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 6 },
     num: { minWidth: 64, textAlign: "center" },
@@ -502,7 +507,7 @@ function makeStyles(th) {
     btnText: { color: th.text, fontSize: 16 },
     btnTextPrimary: { color: "#101318", fontWeight: "600" },
     link: { color: th.text, textDecorationLine: "underline", fontSize: 14 },
-    danger: { color: "#D98080", fontSize: 14, textAlign: "center" },
+    danger: { color: th.danger, fontSize: 14, textAlign: "center" },
     toast: { position: "absolute", left: 20, right: 20, bottom: 12, backgroundColor: th.card, borderColor: th.accent, borderWidth: 1, borderRadius: 12, padding: 14 },
     toastText: { color: th.text, fontSize: 15, textAlign: "center" },
     tabs: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: th.line, backgroundColor: th.bg },

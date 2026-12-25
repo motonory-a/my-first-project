@@ -1,6 +1,6 @@
 // 押す所の大きさ(48以上)・文字を大きくしたとき・Android の戻るボタンを、アプリを動かして確かめる。 node test/check_app_touch.mjs
 import { boot, reporter, textOf, MIN, T0, SETTINGS } from "./app_harness.mjs";
-import { clockSize } from "../src/layout.js";
+import { clockSize, wordsFit, halfRoom } from "../src/layout.js";
 const { check, done } = reporter();
 const flat = (x) => Object.assign({}, ...[x].flat(9).filter(Boolean));
 const small = (h) => h.root.root.findAll((n) => n.type === "Pressable").filter((n) => { const s = flat(n.props.style); return !(s.minHeight >= 48 && (s.minWidth >= 48 || s.flex === 1)); }).map((n) => n.props.accessibilityLabel || textOf(n));
@@ -47,6 +47,30 @@ check("画面の時計が、その計算どおりの大きさ。スマホ側で�
 await h.press("記録");
 check("棒グラフの高さを固定しない(文字が大きいと、上がはみ出すため)", !h.root.root.findAll((n) => n.type === "View" && flat(n.props.style).height === 160).length);
 await h.close();
+
+// 文字2倍で、札の説明や設定の行が枠からはみ出さない(ブラウザで撮った写真でも確かめた。ここでは決まりが外れていないかを見る)
+const views = (h, f) => h.root.root.findAll((n) => n.type === "View" && f(flat(n.props.style), n));
+const texts = (n) => n.findAll((x) => x.type === "Text");
+for (const lang of ["ja", "en"]) {
+  h = await boot({ fresh: true, saved: { v: 1, settings: { ...PRO, lang } } });
+  h.S.fontScale = 2;
+  await h.press(lang === "ja" ? "記録" : "Records");
+  const cards = views(h, (st) => st.borderRadius === 10);
+  check(`${lang}:札は、横幅が枠までで止まり、中の文字は折り返す`, cards.length > 5 && cards.every((c) => flat(c.props.style).maxWidth === "100%" && texts(c).every((x) => flat(x.props.style).flexShrink === 1)));
+  if (lang === "en") check("en:文字2倍では、上の2つのカードを縦に並べる(「sessions」の途中で折れない)", views(h, (st, n) => st.flexDirection === "column" && texts(n).length === 4).length === 1);
+  await h.press(lang === "ja" ? "設定" : "Settings");
+  const rows = () => views(h, (st, n) => n.findAll((x) => x.type === "Pressable").length === 2 && texts(n).length === 4);
+  check(`${lang}:文字2倍では、設定の行を2段にする(名前の下に「−」と「+」)`, rows().length === 5 && rows().every((x) => flat(x.props.style).flexWrap === "wrap" && flat(texts(x)[0].props.style).flexBasis === "100%"));
+  await h.close();
+}
+h = await boot({ fresh: true, saved: { v: 1, settings: PRO } });
+await h.press("記録");
+check("ふつうの大きさでは、これまでどおり横に2つ並ぶ", views(h, (st, n) => st.flexDirection === "column" && texts(n).length === 4).length === 0 && views(h, (st, n) => st.flexDirection === "row" && texts(n).length === 4).length === 1);
+await h.press("設定");
+check("ふつうの大きさでは、設定の行は1段のまま", views(h, (st) => st.flexWrap === "wrap" && st.paddingVertical === 6).length === 0);
+await h.close();
+
+check("カードを縦に並べるのは、言葉が収まらないときだけ", wordsFit("0 sessions", 28, halfRoom(360)) && !wordsFit("0 sessions", 28 * 1.3, halfRoom(393)) && wordsFit("9回", 56, halfRoom(360)) && !wordsFit("369日", 56, halfRoom(360)));
 
 // 札の知らせ(トースト)が、下のタブに重ならない
 h = await boot({ fresh: true, saved: { v: 1, settings: SETTINGS, sessions: Array.from({ length: 2 }, (_, i) => ({ s: T0 - (i * 40 + 70) * MIN, e: T0 - (i * 40 + 40) * MIN, done: true })) } });
