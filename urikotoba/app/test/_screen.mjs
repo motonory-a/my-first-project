@@ -17,7 +17,7 @@ const plugin = { name: "screen", setup(b) {
   b.onResolve({ filter: /src[\\/]purchases\.js$/ }, () => ({ path: "purchases", namespace: "stub" }));
   b.onResolve({ filter: /.*/ }, (a) => (a.path in STUBS ? { path: a.path, namespace: "stub" } : a.path === "react-native-purchases" ? { path: a.path, external: true } : undefined));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: STUBS[a.path], resolveDir: APP }));
-  b.onLoad({ filter: /[\\/]src[\\/]config\.js$/ }, async (a) => ({ contents: (await import("fs")).readFileSync(a.path, "utf8").replace(/export const API_URL = "[^"]*"/, 'export const API_URL = "https://api.example.test"') }));
+  b.onLoad({ filter: /[\\/]src[\\/]config\.js$/ }, async (a) => ({ contents: (await import("fs")).readFileSync(a.path, "utf8").replace(/export const API_URL = "[^"]*"/, 'export const API_URL = "https://api.example.test"').replace(/TAP_LOCK_MS = \d+/, "TAP_LOCK_MS = window.__lock") }));
 } };
 const out = await build({
   stdin: { contents: 'import React from "react"; import { createRoot } from "react-dom/client"; import App from "./App.js"; createRoot(document.getElementById("root")).render(React.createElement(App));', resolveDir: APP, loader: "js" },
@@ -26,12 +26,12 @@ const out = await build({
 });
 
 export const GOOD = { ok: true, result: { instagram: { text: "焼けました。", hashtags: ["#a"] }, pop: { headline: "タルト", body: "" }, line: { text: "来てね。" }, shop: { title: "タルト", body: "冷蔵。" } }, status: { paid: false, left: 2 } };
-export async function open(answer = GOOD, { shop = false } = {}) {
+export async function open(answer = GOOD, { shop = false, lock = 0 } = {}) {
   const sent = []; const server = { answer, status: { paid: false, left: 3 } }; // 途中で書きかえると、サーバーの返事が変わる
   const dom = new JSDOM('<!DOCTYPE html><div id="root"></div>', { runScripts: "outside-only", pretendToBeVisual: true, url: "http://localhost/" });
   const w = dom.window;
   w.fetch = async (u, o) => { if (!server.status && !String(u).endsWith("/generate")) throw new Error("offline"); if (String(u).endsWith("/generate")) sent.push(JSON.parse(o.body)); return { ok: true, json: async () => (String(u).endsWith("/generate") ? server.answer : server.status) }; };
-  Object.assign(w, { AbortController, TextEncoder, __out: [], __bought: [], __shop: shop });
+  Object.assign(w, { AbortController, TextEncoder, __out: [], __bought: [], __shop: shop, __lock: lock });
   w.navigator.share = async (d) => { w.__out.push(d.text); }; // コピー・共有で外へ出た文は、どちらも __out にたまる
   w.eval(out.outputFiles[0].text);
   const tick = () => new Promise((r) => setTimeout(r, 15));
