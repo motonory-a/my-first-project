@@ -7,7 +7,9 @@
     "start": "expo start",
     "ios": "expo start --ios",
     "engine": "node scripts/build_engine.mjs",
-    "test": "node test/run_all.mjs"
+    "test": "node test/run_all.mjs",
+    "eas-build-post-install": "node scripts/check_release.mjs",
+    "check:release": "node scripts/check_release.mjs --production"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
