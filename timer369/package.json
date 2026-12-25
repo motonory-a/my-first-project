@@ -7,7 +7,6 @@
     "start": "expo start",
     "ios": "expo start --ios",
     "android": "expo start --android",
-    "icon": "node scripts/make_placeholder_icon.mjs",
     "test": "node test/run_all.mjs",
     "check-release": "node scripts/check_release.mjs",
     "eas-build-pre-install": "node scripts/check_release.mjs"

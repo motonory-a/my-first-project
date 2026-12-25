@@ -51,6 +51,17 @@ function png(path) {
     p += 12 + len;
   }
   const raw = zlib.inflateSync(Buffer.concat(idat));
+  // 行ごとの圧縮の工夫(filter)を戻してから色を読む
+  const n = type === 6 ? 4 : 3, stride = w * n + 1;
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * stride];
+    for (let i = 0; i < w * n; i++) {
+      const o = y * stride + 1 + i, l = i >= n ? raw[o - n] : 0, u = y ? raw[o - stride] : 0, ul = y && i >= n ? raw[o - stride - n] : 0;
+      const q = l + u - ul, pa = Math.abs(q - l), pb = Math.abs(q - u), pc = Math.abs(q - ul);
+      raw[o] += [0, l, u, (l + u) >> 1, pa <= pb && pa <= pc ? l : pb <= pc ? u : ul][f];
+    }
+    raw[y * stride] = 0;
+  }
   return { w, h, depth, type, raw };
 }
 for (const [label, path] of [["アイコン(expo.icon)", app.icon], ["アイコン(ios.icon)", app.ios?.icon]]) {
@@ -61,7 +72,9 @@ for (const [label, path] of [["アイコン(expo.icon)", app.icon], ["アイコ�
   if (!im) continue;
   // 四隅が白いと、角を丸く切られたとき白が出る
   const px = (x, y) => { const o = y * (1024 * 3 + 1) + 1 + x * 3; return im.raw[o] + im.raw[o + 1] + im.raw[o + 2]; };
-  check(`${label} の四隅が白くない`, [px(0, 0), px(1023, 0), px(0, 1023), px(1023, 1023)].every((v) => v < 600));
+  // 正式な絵Aは左上が明るいミント色で、合計値だけでは白と区別できない。色ごとの差で確かめる(白は3色がそろう)。
+  const rgb = (x, y) => { const o = y * (1024 * 3 + 1) + 1 + x * 3; return [im.raw[o], im.raw[o + 1], im.raw[o + 2]]; };
+  check(`${label} の四隅が白くない`, [rgb(0, 0), rgb(1023, 0), rgb(0, 1023), rgb(1023, 1023)].every((c) => Math.max(...c) - Math.min(...c) > 20 || c[0] + c[1] + c[2] < 600));
   const first = im.raw.subarray(1, 4);
   let single = true;
   for (let y = 0; y < 1024 && single; y += 37) for (let x = 0; x < 1024; x += 41) { const o = y * (1024 * 3 + 1) + 1 + x * 3; if (im.raw[o] !== first[0] || im.raw[o + 1] !== first[1] || im.raw[o + 2] !== first[2]) { single = false; break; } }

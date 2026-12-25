@@ -30,8 +30,9 @@
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#0E1220",
-        "foregroundImage": "./assets/placeholder-android-foreground.png",
-        "monochromeImage": "./assets/placeholder-android-monochrome.png"
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundImage": "./assets/adaptive-background.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png"
       },
       "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "blockedPermissions": [
@@ -41,20 +42,23 @@
         "android.permission.RECORD_AUDIO"
       ]
     },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
     "owner": "ryuride",
     "plugins": [
       [
         "expo-notifications",
         {
-          "icon": "./assets/placeholder-android-notification.png",
+          "icon": "./assets/notification.png",
           "color": "#8FA8D8"
         }
       ],
       [
         "expo-splash-screen",
         {
-          "image": "./assets/icon.png",
-          "imageWidth": 200,
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
           "resizeMode": "contain",
           "backgroundColor": "#0E1220"
         }
