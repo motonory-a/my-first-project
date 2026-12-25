@@ -33,7 +33,7 @@ export const T = {
   personalStop: "個人の情報らしいものが入っています:{words}\nお客様のものなら消してください。お店の連絡先など、載せてよいものだけなら、このままつくれます。",
   personalFix: "もどって直す",
   personalGo: "このままつくる",
-  sendNote: "「文をつくる」を押すと、上に書いた内容がAI(Anthropic社のClaude)へ送られます。写真は送りません。",
+  sendNote: "「文をつくる」を押すと、上に書いた内容がAI(Anthropic社のClaude)へ送られます。「注意書き」の欄と写真は送りません。",
   personalNote: "お客様のお名前や電話番号など、個人の情報は入れないでください。",
   categoryLabel: "業種",
   toneLabel: "文の雰囲気",
