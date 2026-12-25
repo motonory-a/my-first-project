@@ -91,8 +91,8 @@ check("新しく手に入れた札だけを知らせる", newlyUnlocked(three.sl
 check("3日続けて「streak_3」の札、合わせて9回で「total_9」の札",
   unlocked([daysAgo(0), daysAgo(1), daysAgo(2)]).includes("streak_3") && unlocked(Array.from({ length: 9 }, (_, i) => daysAgo(i % 2, 8 + i))).includes("total_9"));
 check("一度手に入れた札は、連続が途切れても消えない", unlocked([sess(L(2026, 12, 1), 30), sess(L(2026, 12, 2), 30), sess(L(2026, 12, 3), 30)]).includes("streak_3"));
-check("今日のひとこと:3回目・6回目・ゴール", todayCheer(three, now, 9)?.key === "cheer3" && todayCheer(three.slice(0, 2), now, 9) === null
-  && todayCheer(Array.from({ length: 9 }, (_, i) => daysAgo(0, 8 + i)), now, 9)?.key === "cheerGoal" && todayCheer(three, now, 3)?.key === "cheerGoal");
+check("今日のひとこと:3回目・6回目・ゴール", todayCheer(three.length, 9)?.key === "cheer3" && todayCheer(2, 9) === null
+  && todayCheer(9, 9)?.key === "cheerGoal" && todayCheer(3, 3)?.key === "cheerGoal");
 
 // --- タイマーに渡す、その日の回数 ---
 const mix = [sess(L(2027, 1, 19, 23, 40), 30), sess(L(2027, 1, 19, 20), 30), sess(L(2027, 1, 20, 0, 30), 30), sess(L(2027, 1, 20, 9), 30, false), sess(L(2027, 1, 20, 23, 0), 59), sess(L(2027, 1, 20, 23, 30), 30)];

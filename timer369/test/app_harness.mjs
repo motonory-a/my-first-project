@@ -65,7 +65,13 @@ export const T0 = Date.UTC(2027, 0, 14, 12, 0, 0);
 const clock = { wall: T0, mono: 1000, timers: new Map(), id: 1 };
 const S = globalThis.__stub = { os: "android", width: 360, height: 640, fontScale: 1 };
 
+// スマホのことばは日本語
+const ro = Intl.DateTimeFormat.prototype.resolvedOptions; Intl.DateTimeFormat.prototype.resolvedOptions = function () { return { ...ro.call(this), locale: "ja-JP" }; };
+
 // ---- 偽物の時計 ----
+// 日付の計算をした回数(S.dates)も数える。記録を数え直すと、記録の数だけ増える
+globalThis.Date = class extends real.Date { constructor(...a) { super(...a); S.dates++; } };
+S.dates = 0;
 Date.now = () => clock.wall;
 performance.now = () => clock.mono;
 globalThis.setInterval = (fn, ms) => { const id = clock.id++; clock.timers.set(id, { fn, ms, at: clock.mono + ms, every: true }); return id; };
@@ -75,11 +81,12 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 // ---- 偽物の保存場所(disk は、アプリを閉じても残る)----
 S.disk = new Map();
-S.fail = { get: 0, set: 0 };
+S.fail = { get: 0, set: 0 }; // key を入れると、その鍵だけ失敗する。remove は消すときの失敗
+S.bytes = 0;
 S.storage = {
   getItem: async (k) => { await S.gate; if (S.fail.get > 0) { S.fail.get--; throw new Error("read"); } return S.disk.has(k) ? S.disk.get(k) : null; },
-  setItem: async (k, v) => { if (S.fail.set > 0) { S.fail.set--; throw new Error("full"); } S.disk.set(k, v); S.writes.push(k); },
-  removeItem: async (k) => { S.disk.delete(k); },
+  setItem: async (k, v) => { if (S.fail.set > 0 && (!S.fail.key || S.fail.key === k)) { S.fail.set--; throw new Error("full"); } S.disk.set(k, v); S.writes.push(k); S.bytes += Buffer.byteLength(v); },
+  removeItem: async (k) => { if (S.fail.remove > 0) { S.fail.remove--; throw new Error("remove"); } S.disk.delete(k); },
   multiRemove: async (ks) => { ks.forEach((k) => S.disk.delete(k)); },
 };
 // ---- 偽物のお知らせ(queue は、アプリを閉じても残る)。delay = Android の省電力で遅れるミリ秒 ----
@@ -100,18 +107,21 @@ const N = S.notif = {
 };
 const ring = (id, content, channelId, how) => { const x = { id, content, channelId, how, at: clock.wall }; N.presented = N.presented.filter((p) => p.id !== id).concat(x); N.rang.push(x); };
 const deliver = () => { for (const [id, q] of [...N.queue]) if (q.at + N.delay <= clock.wall) { N.queue.delete(id); ring(id, q.content, q.channelId, "alarm"); } };
-S.fs = {}; S.sharing = {};
+// ---- 偽物のファイルと共有 ----
+S.files = new Set(); const body = new Map();
+S.fs = { Paths: { cache: "file:///cache" }, File: class { constructor(...p) { this.uri = p.join("/"); } get exists() { return S.files.has(this.uri); } create() { S.files.add(this.uri); } async write(t) { await null; S.files.add(this.uri); body.set(this.uri, t); } delete() { S.files.delete(this.uri); } } };
+S.sharing = { isAvailableAsync: async () => true, shareAsync: async (uri, o) => { if (S.sendFails) throw new Error("share"); S.sent.push({ uri, ...o, text: body.get(uri) }); } };
 
 const flat = (n) => (n == null || typeof n === "boolean" ? "" : typeof n === "string" ? n : Array.isArray(n) ? n.map(flat).join("") : flat(n.children));
 
 // 起動する。saved を渡すと保存を入れ替え、fresh で全部まっさらにする
 export async function boot({ saved, fresh = false, wait = true, os: osName = "android", granted } = {}) {
   const { App, TR, act, React } = await load();
-  if (fresh) { S.disk.clear(); N.queue.clear(); N.presented = []; N.rang = []; N.log = []; N.granted = true; N.canAskAgain = true; N.answer = true; N.delay = 0; N.askGate = N.permGate = null; clock.wall = T0; S.fail = { get: 0, set: 0 }; S.fontScale = 1; S.width = 360; S.openFails = false; S.gate = null; }
+  if (fresh) { S.disk.clear(); N.queue.clear(); N.presented = []; N.rang = []; N.log = []; N.granted = true; N.canAskAgain = true; N.answer = true; N.delay = 0; N.askGate = N.permGate = null; clock.wall = T0; S.fail = { get: 0, set: 0 }; S.fontScale = 1; S.width = 360; S.openFails = false; S.gate = null; S.sendFails = false; S.files.clear(); }
   S.os = osName;
   if (granted !== undefined) N.granted = granted;
-  if (saved !== undefined) S.disk.set("timer369:v1", typeof saved === "string" ? saved : JSON.stringify(saved));
-  clock.timers.clear(); S.appListeners = new Set(); S.back = []; S.alerts = []; S.opened = []; S.shared = []; S.writes = []; S.appState = "active"; clock.mono = 1000;
+  if (saved !== undefined) S.disk.set("timer369:v1", typeof saved === "string" ? saved : JSON.stringify({ sessions: [], ...saved }));
+  clock.timers.clear(); S.appListeners = new Set(); S.back = []; S.alerts = []; S.opened = []; S.shared = []; S.sent = []; S.writes = []; S.appState = "active"; clock.mono = 1000;
   let root;
   await act(async () => { root = TR.create(React.createElement(App)); if (wait) await settle(); });
   const h = {
