@@ -2,7 +2,9 @@
 import fs from "fs";
 import * as W from "../src/index.js";
 let ok = true; const check = (n, c, x = "") => { console.log((c ? "OK  " : "NG  ") + n + (c ? "" : " " + x)); ok &&= !!c; };
-const real = Date.now; let shift = 0; Date.now = () => real() + shift; const DAY = 86400000;
+// 時計は、いつ走らせても「今日の昼12時(世界標準時)」から始める(日付の変わり目で結果が変わらないように)
+const clock = Date.now, startedAt = clock(), noon = (Math.floor(startedAt / 86400000) + 0.5) * 86400000;
+const real = () => noon + (clock() - startedAt); let shift = 0; Date.now = () => real() + shift; const DAY = 86400000;
 let fetched = 0; globalThis.fetch = async () => { fetched++; return new Response("{}", { status: 500 }); };
 const logs = []; for (const k of ["info", "warn", "error", "debug"]) console[k] = (...a) => logs.push(a.join(" "));
 const ns = () => {
