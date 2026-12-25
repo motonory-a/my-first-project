@@ -50,7 +50,7 @@ check("初期設定:お知らせはオン・許可はまだ聞いていない・
 check("起動直後は前回の購入の状態を使い、RevenueCat の返事が来たらそちらを優先して覚え直す",
   DEFAULT_SETTINGS.proCache === false && sanitizeSettings({ proCache: "true" }).proCache === false && sanitizeSettings({ proCache: true }).proCache === true
   && /const proNow = pur\.known \? pur\.own\.pro : data\.settings\.proCache;/.test(read("App.js")) && /proCache: pur\.own\.pro/.test(read("App.js")) && /setKnown\(true\)/.test(pur));
-check("記録を全部消せる(確認してから)", /eraseConfirm/.test(read("App.js")) && /commit\(\{ sessions: \[\] \}/.test(read("App.js")) && /next\.sessions \?\? prev\.sessions/.test(read("App.js")));
+check("記録を全部消せる(確認してから)", /eraseConfirm/.test(read("App.js")) && /store\.erase\(count\(\{ \.\.\.ref\.current, sessions: \[\] \}\)\)/.test(read("App.js")) && /next\.sessions \?\? prev\.sessions/.test(read("App.js")));
 
 // --- 費用0円・オフラインの約束 ---
 const pkg = JSON.parse(read("package.json"));

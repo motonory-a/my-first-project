@@ -8,7 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import * as T from "./src/timer.js";
-import { applyEvents, dayKey, todayDone, streak, weekBars, totals, toCsv } from "./src/stats.js";
+import { applyEvents, dayKey, todayDone, streak, weekBars, totals, toCsv, withRounds } from "./src/stats.js";
 import { unlocked, newlyUnlocked, todayCheer, allRewards } from "./src/rewards.js";
 import { t, pickLang, deviceLocale, fmtClock, fmtDuration } from "./src/i18n.js";
 import { THEMES, isPro, effectiveRhythm, canCustomizeRhythm, canExport, canUseTheme, effectiveTheme, resolveMode } from "./src/access.js";
@@ -23,6 +23,8 @@ import { PRIVACY_URL, TERMS_URL, CONTACT_URL, CONTACT_EMAIL, COMPANY_URL } from 
 
 const VERSION = "1.0.0";
 const monoClock = () => (globalThis.performance && typeof performance.now === "function" ? performance.now() : null);
+// お知らせの「◯回目」と長い休憩は、その日の記録から数え直した回数を使う(前の日の続きにしない)
+const count = (d) => ({ ...d, timer: withRounds(d.timer, d.sessions, Date.now()) });
 const open = (u) => Linking.openURL(u).catch(() => {});
 
 export default function App() {
@@ -63,9 +65,9 @@ function Main() {
   const s = useMemo(() => makeStyles(th), [th.id, th.mode]);
 
   // 保存とお知らせの入れ直し
-  const persist = useCallback(async (d) => {
+  const persist = useCallback(async (d, opt) => {
     lastSave.current = Date.now();
-    const ok = await store.save(d);
+    const ok = await store.save(d, opt);
     if (!ok && !saveNg.current) setToast({ text: t(pickLang(d.settings.lang, deviceLocale()), "saveFailed") }); // 失敗が続く間は1回だけ
     saveNg.current = !ok;
   }, [store]);
@@ -84,7 +86,7 @@ function Main() {
     const prev = ref.current;
     const base = next.sessions ?? prev.sessions; // 記録を全部消すときは next.sessions に [] が来る
     const sessions = events?.length ? applyEvents(base, events) : base;
-    const d = { ...prev, ...next, sessions };
+    const d = count({ ...prev, ...next, sessions });
     ref.current = d;
     setData(d);
     setNow(Date.now());
@@ -98,7 +100,7 @@ function Main() {
   }, [persist, resync]);
 
   const runTimer = useCallback((fn) => {
-    const cur = ref.current;
+    const cur = count(ref.current);
     const { state, events } = T.press(cur.timer, rhythmOf(cur), Date.now(), mono(), fn);
     commit({ timer: state }, events);
   }, [rhythmOf, commit]);
@@ -106,13 +108,13 @@ function Main() {
   // 1秒ごと・画面に戻ったときの確認
   const doTick = useCallback(() => {
     if (!store.isReady()) return;
-    const cur = ref.current;
+    const cur = count(ref.current);
     const { state, events } = T.tick(cur.timer, rhythmOf(cur), Date.now(), mono());
     if (events.length) commit({ timer: state }, events);
     else {
       ref.current = { ...cur, timer: state };
       setNow(Date.now());
-      if (Date.now() - lastSave.current > 10000 && state.status === "running") persist(ref.current);
+      if (Date.now() - lastSave.current > 10000 && state.status === "running") persist(ref.current, { light: true });
     }
   }, [store, rhythmOf, commit, persist]);
 
@@ -130,10 +132,11 @@ function Main() {
     if (!r.ok) return setFailed(true);
     const d = r.data;
     if (r.from === "bak") setToast({ text: t(pickLang(d.settings.lang, deviceLocale()), "restoredFromBackup") });
+    if (r.from === "lost") { const lg = pickLang(d.settings.lang, deviceLocale()); Alert.alert(t(lg, "loadFailedTitle"), t(lg, "recordsLost")); }
     ref.current = d;
     setData(d);
     setLoaded(true);
-    const { state, events } = T.tick(d.timer, rhythmOf(d), Date.now(), mono());
+    const { state, events } = T.tick(count(d).timer, rhythmOf(d), Date.now(), mono());
     commit({ timer: state }, events);
     refreshDenied();
   }, [store, rhythmOf, commit, refreshDenied]);
@@ -150,7 +153,7 @@ function Main() {
     const sub = AppState.addEventListener("change", (st) => {
       activeRef.current = st === "active";
       if (st === "active") { doTick(); if (loaded) { resync(ref.current); refreshDenied(); } }
-      else { ref.current = { ...ref.current, timer: T.suspend(ref.current.timer) }; persist(ref.current); }
+      else { ref.current = { ...ref.current, timer: T.suspend(ref.current.timer) }; persist(ref.current, { light: true }); }
     });
     return () => sub.remove();
   }, [loaded, doTick, persist, resync, refreshDenied]);
@@ -175,6 +178,16 @@ function Main() {
   }, [toast]);
 
   const setSettings = (patch) => commit({ settings: { ...ref.current.settings, ...patch } }, [], { notify: true });
+
+  // 「記録を全部消す」:保存した分まで全部消せたときだけ true。保存に失敗したら、画面の記録もそのまま残す
+  const eraseAll = async () => {
+    const before = ref.current.sessions;
+    const files = removeExport();
+    const r = await store.erase(count({ ...ref.current, sessions: [] }));
+    if (!r.ok) { store.save(ref.current); return false; } // 途中まで書けていたときのために、いまの記録を書き直す
+    commit({ sessions: ref.current.sessions.slice(before.length) }, []); // 消している間に終えた分だけ残す
+    return r.rest && files;
+  };
 
   const onStart = async () => {
     if (asking.current) return; // 許可の返事を待っている間の押し直し
@@ -214,7 +227,7 @@ function Main() {
       <View style={{ flex: 1 }}>
         {tab === "timer" && <TimerScreen {...{ s, th, L, data, now, rhythm, onStart, runTimer, denied }} />}
         {tab === "records" && <RecordsScreen {...{ s, th, L, lang, sessions: data.sessions, now, own }} />}
-        {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit, forget: () => { store.forget(); removeExport(); } }} />}
+        {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, eraseAll }} />}
         {toast && <View style={s.toast} accessibilityLiveRegion="polite"><Text style={s.toastText}>{toast.text}</Text></View>}
       </View>
       <SafeAreaView edges={["bottom"]} style={s.tabs}>
@@ -340,7 +353,7 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
 }
 
 // ---------- 設定 ----------
-function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit, forget }) {
+function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, eraseAll }) {
   const st = data.settings;
   const pro = isPro(own);
   const r = effectiveRhythm(own, st.rhythm);
@@ -348,7 +361,7 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, t
   const step = (k, d) => setSettings({ rhythm: T.clampRhythm({ ...r, [k]: r[k] + d }) });
   const erase = () => Alert.alert(L("eraseTitle"), L("eraseConfirm"), [
     { text: L("cancel"), style: "cancel" },
-    { text: L("eraseOk"), style: "destructive", onPress: () => { forget(); commit({ sessions: [] }, [], {}); Alert.alert(L("erased")); } },
+    { text: L("eraseOk"), style: "destructive", onPress: async () => { Alert.alert(L((await eraseAll()) ? "erased" : "eraseFailed")); } },
   ]);
   return (
     <ScrollView contentContainerStyle={s.page}>

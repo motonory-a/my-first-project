@@ -81,11 +81,12 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 // ---- 偽物の保存場所(disk は、アプリを閉じても残る)----
 S.disk = new Map();
-S.fail = { get: 0, set: 0 };
+S.fail = { get: 0, set: 0 }; // key を入れると、その鍵だけ失敗する。remove は消すときの失敗
+S.bytes = 0;
 S.storage = {
   getItem: async (k) => { await S.gate; if (S.fail.get > 0) { S.fail.get--; throw new Error("read"); } return S.disk.has(k) ? S.disk.get(k) : null; },
-  setItem: async (k, v) => { if (S.fail.set > 0) { S.fail.set--; throw new Error("full"); } S.disk.set(k, v); S.writes.push(k); },
-  removeItem: async (k) => { S.disk.delete(k); },
+  setItem: async (k, v) => { if (S.fail.set > 0 && (!S.fail.key || S.fail.key === k)) { S.fail.set--; throw new Error("full"); } S.disk.set(k, v); S.writes.push(k); S.bytes += Buffer.byteLength(v); },
+  removeItem: async (k) => { if (S.fail.remove > 0) { S.fail.remove--; throw new Error("remove"); } S.disk.delete(k); },
   multiRemove: async (ks) => { ks.forEach((k) => S.disk.delete(k)); },
 };
 // ---- 偽物のお知らせ(queue は、アプリを閉じても残る)。delay = Android の省電力で遅れるミリ秒 ----
@@ -119,7 +120,7 @@ export async function boot({ saved, fresh = false, wait = true, os: osName = "an
   if (fresh) { S.disk.clear(); N.queue.clear(); N.presented = []; N.rang = []; N.log = []; N.granted = true; N.canAskAgain = true; N.answer = true; N.delay = 0; N.askGate = N.permGate = null; clock.wall = T0; S.fail = { get: 0, set: 0 }; S.fontScale = 1; S.width = 360; S.openFails = false; S.gate = null; S.sendFails = false; S.files.clear(); }
   S.os = osName;
   if (granted !== undefined) N.granted = granted;
-  if (saved !== undefined) S.disk.set("timer369:v1", typeof saved === "string" ? saved : JSON.stringify(saved));
+  if (saved !== undefined) S.disk.set("timer369:v1", typeof saved === "string" ? saved : JSON.stringify({ sessions: [], ...saved }));
   clock.timers.clear(); S.appListeners = new Set(); S.back = []; S.alerts = []; S.opened = []; S.shared = []; S.sent = []; S.writes = []; S.appState = "active"; clock.mono = 1000;
   let root;
   await act(async () => { root = TR.create(React.createElement(App)); if (wait) await settle(); });

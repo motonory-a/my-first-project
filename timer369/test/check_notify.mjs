@@ -87,8 +87,8 @@ const half = fakeApi(); const orig = half.scheduleNotificationAsync; half.schedu
 const doneHalf = await syncNotifications(half, planNotifications(T.start(T.initialState(), R, t0, null).state, R, t0, "ja"), ON);
 check("片方の予約が失敗しても、もう片方は入る", doneHalf.join() === IDS.breakEnd && half.q.size === 1);
 // 終わって間もないときだけ、その場で鳴らす対象になる
-const endEv = [{ type: "focus", s: t0, e: t0 + 30 * M, done: true }, { type: "focusDone", at: t0 + 30 * M, round: 3 }];
-check("終わって5秒以内なら鳴らす対象。長い休憩の分数も正しい", ringFor(endEv, R, t0 + 30 * M + 900, "ja")?.id === IDS.focusEnd && ringFor(endEv, R, t0 + 30 * M + 900, "ja").body.includes("18分"));
+const endEv = [{ type: "focus", s: t0, e: t0 + 30 * M, done: true }, { type: "focusDone", at: t0 + 30 * M, round: 3, today: 7 }];
+check("終わって5秒以内なら鳴らす対象。長い休憩の分数も正しい", ringFor(endEv, R, t0 + 30 * M + 900, "ja")?.id === IDS.focusEnd && ringFor(endEv, R, t0 + 30 * M + 900, "ja").body.includes("18分") && ringFor(endEv, R, t0 + 30 * M + 900, "ja").body.startsWith("7回目"));
 check("ずっと前に終わった分・とばした分は、鳴らす対象にしない", ringFor(endEv, R, t0 + 40 * M, "ja") === null && ringFor([{ type: "breakSkipped", at: t0 }], R, t0, "ja") === null && ringFor([], R, t0, "ja") === null);
 
 // 画面側の約束:起動直後に許可を聞かない・状態が変わるたびに入れ直す
