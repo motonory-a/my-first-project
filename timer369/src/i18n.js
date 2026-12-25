@@ -124,6 +124,7 @@ export const STRINGS = {
     loadFailedBody: "記録は消えていません。守るために、読めるまでは何も書きこみません。もう一度読み込むか、アプリを閉じて開き直してください。",
     loadRetry: "もう一度読み込む",
     restoredFromBackup: "保存がこわれていたため、記録を控えから戻しました。",
+    recordsLost: "保存がこわれていて、これまでの記録を読めませんでした。使える控えも無かったため、記録は0件から始まります。",
     saveFailed: "記録を保存できませんでした。スマホの空き容量を確かめてください。",
     exportFailed: "書き出せませんでした。時間をおいてもう一度お試しください。",
     contactTitle: "お問い合わせ先",
@@ -137,6 +138,7 @@ export const STRINGS = {
     eraseConfirm: "これまでの記録と札を全部消します。元に戻せません。消しますか?",
     eraseOk: "消す",
     erased: "記録を消しました。",
+    eraseFailed: "記録を全部は消せませんでした。スマホの空き容量を確かめて、もう一度お試しください。",
     company: "リュウライド株式会社",
     version: "バージョン {v}",
 
@@ -265,6 +267,7 @@ export const STRINGS = {
     loadFailedBody: "They have not been erased. To protect them, nothing is written until they can be read. Try loading again, or close and reopen the app.",
     loadRetry: "Load again",
     restoredFromBackup: "The saved data was damaged, so your records were restored from the backup copy.",
+    recordsLost: "The saved data was damaged, so your past records could not be read. There was no usable backup copy, so your records start from zero.",
     saveFailed: "Your records could not be saved. Please check the free space on your phone.",
     exportFailed: "The export did not work. Please try again later.",
     contactTitle: "Contact address",
@@ -278,6 +281,7 @@ export const STRINGS = {
     eraseConfirm: "This erases all your records and cards. It cannot be undone. Erase?",
     eraseOk: "Erase",
     erased: "Your records have been erased.",
+    eraseFailed: "Not all of your records could be erased. Please check the free space on your phone and try again.",
     company: "Ryuride Inc.",
     version: "Version {v}",
 

@@ -24,7 +24,7 @@ export async function exportCsv(text, title) {
   try { await Share.share({ message: text, title: NAME }); return true; } catch { return false; }
 }
 
-// 書き出したファイルの残りを消す(「記録を全部消す」のとき)
+// 書き出したファイルの残りを消す(「記録を全部消す」のとき)。返事:残っていないか
 export function removeExport() {
-  try { const f = file(); if (f.exists) f.delete(); } catch {}
+  try { const f = file(); if (f.exists) f.delete(); return true; } catch { return false; }
 }

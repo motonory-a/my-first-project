@@ -64,9 +64,9 @@ function Main() {
   const s = useMemo(() => makeStyles(th), [th.id, th.mode]);
 
   // 保存とお知らせの入れ直し
-  const persist = useCallback(async (d) => {
+  const persist = useCallback(async (d, opt) => {
     lastSave.current = Date.now();
-    const ok = await store.save(d);
+    const ok = await store.save(d, opt);
     if (!ok && !saveNg.current) setToast({ text: t(pickLang(d.settings.lang, deviceLocale()), "saveFailed") }); // 失敗が続く間は1回だけ
     saveNg.current = !ok;
   }, [store]);
@@ -113,7 +113,7 @@ function Main() {
     else {
       ref.current = { ...cur, timer: state };
       setNow(Date.now());
-      if (Date.now() - lastSave.current > 10000 && state.status === "running") persist(ref.current);
+      if (Date.now() - lastSave.current > 10000 && state.status === "running") persist(ref.current, { light: true });
     }
   }, [store, rhythmOf, commit, persist]);
 
@@ -131,6 +131,7 @@ function Main() {
     if (!r.ok) return setFailed(true);
     const d = r.data;
     if (r.from === "bak") setToast({ text: t(pickLang(d.settings.lang, deviceLocale()), "restoredFromBackup") });
+    if (r.from === "lost") { const lg = pickLang(d.settings.lang, deviceLocale()); Alert.alert(t(lg, "loadFailedTitle"), t(lg, "recordsLost")); }
     ref.current = d;
     setData(d);
     setLoaded(true);
@@ -151,7 +152,7 @@ function Main() {
     const sub = AppState.addEventListener("change", (st) => {
       activeRef.current = st === "active";
       if (st === "active") { doTick(); if (loaded) { resync(ref.current); refreshDenied(); } }
-      else { ref.current = { ...ref.current, timer: T.suspend(ref.current.timer) }; persist(ref.current); }
+      else { ref.current = { ...ref.current, timer: T.suspend(ref.current.timer) }; persist(ref.current, { light: true }); }
     });
     return () => sub.remove();
   }, [loaded, doTick, persist, resync, refreshDenied]);
@@ -169,6 +170,16 @@ function Main() {
   }, [toast]);
 
   const setSettings = (patch) => commit({ settings: { ...ref.current.settings, ...patch } }, [], { notify: true });
+
+  // 「記録を全部消す」:保存した分まで全部消せたときだけ true。保存に失敗したら、画面の記録もそのまま残す
+  const eraseAll = async () => {
+    const before = ref.current.sessions;
+    const files = removeExport();
+    const r = await store.erase(count({ ...ref.current, sessions: [] }));
+    if (!r.ok) { store.save(ref.current); return false; } // 途中まで書けていたときのために、いまの記録を書き直す
+    commit({ sessions: ref.current.sessions.slice(before.length) }, []); // 消している間に終えた分だけ残す
+    return r.rest && files;
+  };
 
   const onStart = async () => {
     if (asking.current) return; // 許可の返事を待っている間の押し直し
@@ -208,7 +219,7 @@ function Main() {
       <View style={{ flex: 1 }}>
         {tab === "timer" && <TimerScreen {...{ s, th, L, data, now, rhythm, onStart, runTimer, denied }} />}
         {tab === "records" && <RecordsScreen {...{ s, th, L, lang, sessions: data.sessions, now, own }} />}
-        {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit, forget: () => { store.forget(); removeExport(); } }} />}
+        {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, eraseAll }} />}
       </View>
       {toast && <View style={s.toast}><Text style={s.toastText}>{toast.text}</Text></View>}
       <SafeAreaView edges={["bottom"]} style={s.tabs}>
@@ -332,7 +343,7 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
 }
 
 // ---------- 設定 ----------
-function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, commit, forget }) {
+function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, eraseAll }) {
   const st = data.settings;
   const pro = isPro(own);
   const r = effectiveRhythm(own, st.rhythm);
@@ -340,7 +351,7 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, t
   const step = (k, d) => setSettings({ rhythm: T.clampRhythm({ ...r, [k]: r[k] + d }) });
   const erase = () => Alert.alert(L("eraseTitle"), L("eraseConfirm"), [
     { text: L("cancel"), style: "cancel" },
-    { text: L("eraseOk"), style: "destructive", onPress: () => { forget(); commit({ sessions: [] }, [], {}); Alert.alert(L("erased")); } },
+    { text: L("eraseOk"), style: "destructive", onPress: async () => { Alert.alert(L((await eraseAll()) ? "erased" : "eraseFailed")); } },
   ]);
   return (
     <ScrollView contentContainerStyle={s.page}>

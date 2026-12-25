@@ -52,6 +52,45 @@ h = await boot();
 check("本体だけ無くなっていても、控えから戻す", h.saved().sessions.length === 6);
 await h.close();
 
+// 読めるが、中の記録が無い形にこわれた
+for (const bad of ["{}", '{"v":1}', '{"v":1,"sessions":null}', '{"v":1,"sessions":{}}', '{"v":1,"sessions":[{},null]}', "[]"]) {
+  h = await boot({ fresh: true, saved: SAVED }); await h.close();
+  h = await boot({ saved: bad });
+  check(`本体が ${bad} にこわれても、控えから5件もどす`, h.saved().sessions.length === 5 && h.saved(BAK).sessions.length === 5 && has(h, "控えから戻しました"), JSON.stringify(h.saved()).slice(0, 80));
+  check("  こわれた中身は取っておく", h.S.disk.get(BROKEN) === bad);
+  await h.close();
+}
+h = await boot({ fresh: true, saved: SAVED }); await h.close();
+h = await boot({ saved: { ...SAVED, sessions: [] } });
+check("本体が正しい0件なら(消した直後など)、控えの記録を勝手に戻さない", h.saved().sessions.length === 0 && !has(h, "控えから"));
+await h.close();
+// こわれて、控えも無い
+const lost = (h) => h.S.alerts.some((a) => String(a.body).includes("記録は0件から"));
+h = await boot({ fresh: true, saved: '{"v":1,"se' });
+check("こわれて控えも無いときは、だまって0件で始めずに知らせる。こわれた中身は残す", lost(h) && h.S.disk.get(BROKEN) === '{"v":1,"se');
+await h.close();
+h = await boot({ fresh: true, saved: JSON.stringify({ v: 1, settings: { ...SETTINGS, mode: "light" } }) });
+check("記録だけ読めないときは、知らせて、読めた設定はそのまま使う", lost(h) && h.saved().settings.mode === "light");
+await h.close();
+h = await boot({ fresh: true }); check("はじめての起動では、何も知らせない", !h.S.alerts.length);
+await h.close();
+h.S.disk.set(BAK, "{"); h.S.disk.delete(STORAGE_KEY);
+h = await boot(); check("本体が無く、控えもこわれているときも知らせる", lost(h) && h.S.disk.get(BROKEN) === "{");
+await h.close();
+
+// 裏に回るとき・動いている間の保存(アプリが急に止められ、その間に時計が戻されても、残り時間が正しい)
+h = await boot({ fresh: true, saved: SAVED });
+await h.press("開始"); await h.run(8000); await h.state("background"); await h.close();
+h.clock.wall -= 60 * MIN; h = await boot();
+check("裏に回るときに保存する(8秒後に裏へ → 止められて時計が1時間戻っても、残り 29:52)", has(h, "29:52"), h.text().slice(0, 40));
+await h.close();
+h = await boot({ fresh: true, saved: SAVED });
+await h.press("開始"); await h.run(25000); await h.close();
+h.clock.wall -= 60 * MIN; h = await boot();
+const at = h.text().match(/29:(\d\d)/);
+check("動いている間も、10秒ほどごとに保存する(25秒で急に止まっても、失うのは11秒まで)", at && +at[1] >= 35 && +at[1] <= 46, h.text().slice(0, 40));
+await h.close();
+
 // 保存できない(空きがない)
 h = await boot({ fresh: true, saved: SAVED });
 h.S.fail.set = 1000;
@@ -75,6 +114,27 @@ h = await boot();
 check("消したあとで保存がこわれても、消した記録は戻ってこない", h.saved().sessions.length === 0);
 await h.close();
 
+// 消せないとき
+const eraseIt = async (h) => { h.S.alerts = []; await h.press("設定"); await h.press("記録を全部消す"); await h.do(() => h.S.alerts[0].buttons.find((b) => b.text === "消す").onPress()); return h.S.alerts.slice(1).map((a) => a.title).join(); };
+for (const [name, fail] of [["空きが無くて保存できない", { set: 1000 }], ["控えだけ書けない", { set: 1000, key: BAK }]]) {
+  h = await boot({ fresh: true, saved: SAVED });
+  Object.assign(h.S.fail, fail);
+  let said = await eraseIt(h);
+  check(`${name}とき、「消しました」と言わずに、消せなかったと知らせる`, !said.includes("記録を消しました") && said.includes("消せませんでした"), said);
+  await h.press("記録");
+  check("  画面の記録も残っていて、新しい札の知らせも出ない", has(h, "5回") && !has(h, "新しい札"), h.text());
+  await h.close(); h.S.fail = { get: 0, set: 0 };
+  h = await boot(); await h.press("記録");
+  check("  開き直しても、画面で見たとおり5件ある", has(h, "5回") && h.saved().sessions.length === 5);
+  said = await eraseIt(h);
+  check("  空きができてからもう一度消すと、消えて「記録を消しました」", said === "記録を消しました。" && h.saved().sessions.length === 0 && h.saved(BAK).sessions.length === 0, said);
+  await h.close();
+}
+h = await boot({ fresh: true, saved: SAVED });
+h.S.disk.set(BROKEN, "x"); h.S.fail.remove = 1;
+check("取っておいたこわれた中身だけ消せないときも、「消しました」と言わない", !(await eraseIt(h)).includes("記録を消しました"));
+await h.close();
+
 // 長く使った人:保存の大きさ・1秒ごとの重さ・書き出し
 const many = Array.from({ length: MAX_SESSIONS }, (_, i) => ({ s: T0 - (MAX_SESSIONS - i) * 160 * MIN, e: T0 - (MAX_SESSIONS - i) * 160 * MIN + 30 * MIN, done: true }));
 const size = Buffer.byteLength(serialize({ ...parseSaved(null), sessions: many }));
@@ -83,6 +143,8 @@ h = await boot({ fresh: true, saved: { ...SAVED, settings: { ...SETTINGS, proCac
 await h.press("開始");
 h.S.dates = 0; await h.run(20000);
 check("タイマーが動いている20秒の間、2万件の記録を数え直さない", h.S.dates < 1000, `日付の計算 ${h.S.dates}回`);
+h.S.bytes = 0; await h.run(10 * MIN);
+check("動いている10分の間に書く量は、100KB まで(2万件の記録を書き直さない)", h.S.bytes > 0 && h.S.bytes < 100e3, `${Math.round(h.S.bytes / 1000)}KB`);
 await h.press("記録");
 h.S.dates = 0; await h.run(20000);
 check("記録の画面を開いたままでも、数え直さない", h.S.dates < 1000, `日付の計算 ${h.S.dates}回`);
