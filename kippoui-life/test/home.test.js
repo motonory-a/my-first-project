@@ -51,3 +51,20 @@ test('磁石なしで自宅から日盤に合う町の例を出す',()=>{
   }
   a.deepEqual(outings(null,['N']),[]);
 });
+test('元資料の48地域ごとに県・代表住所・緯度経度まで一致',()=>{
+  // kaiun-site 7b2e3a2 の RG/PF と各 towns-N の先頭。再生成に追随させない。
+  const known=require('./regions.json');
+  a.equal(known.length,48);
+  a.deepEqual(require('../data/towns.json').regions,known.map(r=>r.slice(0,2)));
+  for(const [,pref,city,name,lat,lon] of known){
+    const label=pref+city+name;
+    a.deepEqual(lookup(label)[0],{label,lat,lon},label);
+  }
+});
+test('参照版から再生成した全町と検索処理の指紋',()=>{
+  const fs=require('node:fs'),{createHash}=require('node:crypto');
+  for(const [path,expected] of [
+    ['data/towns.json','7f6bc9bbc22f3041fdb9e8ed6d1e0ec07195fa7e337aadaeae44c387a0950754'],
+    ['src/searchSite.js','57457d9404faaf70d9243afdc304969ce9053ff080df1a9c70c6009c504f594f']
+  ])a.equal(createHash('sha256').update(fs.readFileSync(require.resolve('../'+path))).digest('hex'),expected,path);
+});

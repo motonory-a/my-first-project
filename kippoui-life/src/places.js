@@ -36,7 +36,12 @@ function lookup(input){
       }
     }
   }
-  if(matches.length)return matches.sort((a,b)=>Number(text.includes(norm(b.label)))-Number(text.includes(norm(a.label)))).slice(0,30);
+  // A shorter town can be a prefix of the requested chome.
+  const rank=m=>{
+    const label=norm(m.label);
+    return label.endsWith(text)||text.endsWith(label)?2:text.includes(label)?1:0;
+  };
+  if(matches.length)return matches.sort((a,b)=>rank(b)-rank(a)).slice(0,30);
   return search(text).filter(valid).map(({lat,lon,label,lvl})=>({lat,lon,label:lvl===1?label+'（市区町村の目安）':label}));
 }
 function span(p,km){return {lat:km/111.32,lon:km/(111.32*Math.max(0.01,Math.cos(p.lat*Math.PI/180)))}}

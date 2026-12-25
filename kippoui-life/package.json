@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "expo start",
-    "test": "node --test test/*.test.js && node scripts/permissions.cjs",
+    "test": "node --test test/*.test.js && node scripts/permissions.cjs && node scripts/denial.cjs",
     "export": "expo export --platform ios --max-workers 2 && expo export --platform android --max-workers 2 --output-dir dist-android"
   },
   "dependencies": {
