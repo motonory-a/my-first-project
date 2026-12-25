@@ -130,6 +130,46 @@ await h.press("開始"); await h.press("開始"); h.clock.wall += 20000; await h
 check("許可の返事を待つ間に何度押しても、聞くのは1回。時間は返事のあとから数える", h.N.log.filter((x) => x === "ask").length === 1 && h.saved().timer.endsAt === T0 + 20000 + 30 * MIN, h.N.log.join());
 await h.close();
 
+// --- 終わりぎわで一時停止しても、完走した1回は必ず数える ---
+const skipTo = async (h, ms) => { await h.state("background"); await h.sleep(ms); await h.state("active"); }; // 画面を消して時間だけ進める(1秒ずつ動かすより速い)
+for (const left of [1, 2, 3, 4, 5, 6]) {
+  h = await boot({ fresh: true, saved: { v: 1, settings: SETTINGS, sessions: [] } });
+  await h.press("開始"); await skipTo(h, 30 * MIN - left * 1000); await h.press("一時停止"); await h.run(3000); await h.press("再開"); await h.run(left * 1000 + 1000);
+  check(`残り${left}秒で一時停止 → 再開 → 完走で「今日 1 / 9 回」`, has(h, "今日 1 / 9 回") && h.saved().timer.phase === "break", h.text().slice(0, 60));
+  await h.close();
+}
+
+// --- お知らせの「◯回目」と長い休憩は、その日の回数で数える ---
+const doneAt = (...ago) => ago.map((m) => ({ s: T0 - (m + 30) * MIN, e: T0 - m * MIN, done: true }));
+const DAY = 24 * 60, old = { phase: "ready", status: "idle", round: 2 };
+const body = (h) => h.N.queue.get(FE)?.content.body || "";
+h = await boot({ fresh: true, saved: { v: 1, settings: SETTINGS, timer: old, sessions: doneAt(DAY + 40, DAY) } });
+await h.press("開始");
+check("前の日に2回終えていても、きょうの最初は「1回目」で、休憩は6分", body(h).startsWith("1回目") && body(h).includes("6分") && h.N.queue.get(BE)?.at === T0 + 36 * MIN, body(h));
+await skipTo(h, 30 * MIN - 2000); await h.run(5000);
+check("終わったときも同じ(今日 1 回・ふつうの休憩)", has(h, "今日 1 / 9 回") && has(h, "05:57") && h.N.rang.at(-1)?.content.body.startsWith("1回目"), h.text().slice(0, 60));
+await h.close();
+h = await boot({ fresh: true, saved: { v: 1, settings: SETTINGS, timer: old, sessions: doneAt(80, 40) } });
+await h.press("開始");
+check("同じ日に2回終えていれば「3回目」で、18分の長い休憩", body(h).startsWith("3回目") && body(h).includes("18分") && h.N.queue.get(BE)?.at === T0 + 48 * MIN, body(h));
+await h.press("やり直す"); await h.do(() => h.S.alerts[0].buttons.at(-1).onPress()); await h.press("開始");
+check("「やり直す」と、長い休憩までの回数だけ0に戻る(きょうの3回目・休憩6分)", body(h).startsWith("3回目") && body(h).includes("6分") && h.N.queue.get(BE)?.at === T0 + 36 * MIN, body(h));
+await h.run(3000); await h.close(); h = await boot();
+check("閉じて開き直しても、「やり直す」のあとの数え方のまま", body(h).startsWith("3回目") && body(h).includes("6分"), body(h));
+await h.close();
+// T0 は日本時間 21:00。3回目を 23:50 に始めると、終わるのは次の日の 0:20
+h = await boot({ fresh: true, saved: { v: 1, settings: SETTINGS, timer: old, sessions: doneAt(80, 40) } });
+await h.run(1000); h.clock.wall = T0 + 170 * MIN; await h.press("開始");
+check("夜0時をまたぐ集中は、終わる日の「1回目」(画面の数え方と同じ)", body(h).startsWith("1回目") && body(h).includes("6分"), body(h));
+await skipTo(h, 30 * MIN - 2000); await h.run(4000);
+check("またいで終わると、今日 1 回・休憩6分", has(h, "今日 1 / 9 回") && has(h, "05:58"), h.text().slice(0, 60));
+await h.close();
+// 一時停止したまま日付が変わる
+h = await boot({ fresh: true, saved: { v: 1, settings: SETTINGS, timer: old, sessions: doneAt(80, 40) } });
+await h.press("開始"); await h.run(5000); await h.press("一時停止"); h.clock.wall = T0 + 12 * 60 * MIN; await h.run(61000); await h.press("再開");
+check("一時停止したまま日付が変わって再開すると「1回目」", body(h).startsWith("1回目") && body(h).includes("6分"), body(h));
+await h.close();
+
 // 開きっぱなしで日付が変わる
 h = await boot({ fresh: true, saved: { v: 1, settings: SETTINGS, sessions: [{ s: T0 - 40 * MIN, e: T0 - 10 * MIN, done: true }] } });
 check("今日 1 / 9 回", has(h, "今日 1 / 9 回"));

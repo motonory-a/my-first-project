@@ -61,6 +61,9 @@ check("夏時間が終わる週でも7日がつながっている", wkDst2.map((
 const evs = [{ type: "focus", s: 1000, e: 1000 + 30 * M, done: true }, { type: "focus", s: 0, e: 3000, done: false }, { type: "breakDone", at: 5 }, { type: "focus", s: NaN, e: 9 }];
 const added = St.applyEvents([], evs);
 check("記録に足すのは集中だけ。5秒未満・壊れた値は足さない", added.length === 1 && added[0].done === true);
+const cut = (ms, done) => St.applyEvents([], [{ type: "focus", s: 0, e: ms, done }]).length;
+check("途中でやめた分は、5秒ちょうどから記録する(4.999秒は押しまちがいとして捨てる)", cut(4999, false) === 0 && cut(5000, false) === 1 && cut(59000, false) === 1);
+check("完走した分は、最後の区切りが短くても必ず記録する", cut(1, true) === 1 && cut(4999, true) === 1);
 const base = [sess(L(2027, 1, 1), 30)];
 check("出来事がなければ、記録はそのまま(同じもの)", St.applyEvents(base, [{ type: "breakDone" }]) === base);
 check("今日の回数・今日の時間", St.todayDone([daysAgo(0), daysAgo(0, 9), { ...daysAgo(0, 7), done: false }], now) === 2 && St.todayMs([daysAgo(0)], now) === 30 * M);
@@ -90,6 +93,14 @@ check("3日続けて「streak_3」の札、合わせて9回で「total_9」の�
 check("一度手に入れた札は、連続が途切れても消えない", unlocked([sess(L(2026, 12, 1), 30), sess(L(2026, 12, 2), 30), sess(L(2026, 12, 3), 30)]).includes("streak_3"));
 check("今日のひとこと:3回目・6回目・ゴール", todayCheer(three.length, 9)?.key === "cheer3" && todayCheer(2, 9) === null
   && todayCheer(9, 9)?.key === "cheerGoal" && todayCheer(3, 3)?.key === "cheerGoal");
+
+// --- タイマーに渡す、その日の回数 ---
+const mix = [sess(L(2027, 1, 19, 23, 40), 30), sess(L(2027, 1, 19, 20), 30), sess(L(2027, 1, 20, 0, 30), 30), sess(L(2027, 1, 20, 9), 30, false), sess(L(2027, 1, 20, 23, 0), 59), sess(L(2027, 1, 20, 23, 30), 30)];
+check("doneOn は、画面の「今日の回数」(todayDone)と同じ数になる(0時ちょうども)", [L(2027, 1, 19, 21), L(2027, 1, 20, 0, 0), L(2027, 1, 20, 23, 59), L(2027, 1, 21, 0, 0)].every((n) => St.doneOn(mix, n) === St.todayDone(mix, n)) && St.doneOn(mix, now) === 3);
+const rt = (x, n = now) => St.withRounds({ phase: "ready", status: "idle", ...x }, mix, n);
+check("withRounds:長い休憩までの回数は、「やり直す」のあとの分だけ", rt({}).today === 3 && rt({}).round === 3 && rt({ cycleFrom: L(2027, 1, 20, 12) }).round === 1 && rt({ cycleFrom: L(2027, 1, 20, 12) }).today === 3);
+check("withRounds:時計が戻って、やり直した時刻が先になったら使わない", rt({ cycleFrom: L(2027, 2, 1) }).round === 3);
+check("withRounds:集中が動いている間は、終わる日で数える", rt({ phase: "focus", status: "running", endsAt: L(2027, 1, 21, 0, 10) }).round === 1);
 
 // --- 時間帯に左右されない(スマホの時間帯での日時で作った記録なら、どの国でも同じ集計) ---
 const h = createHash("sha256");
