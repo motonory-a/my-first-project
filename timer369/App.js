@@ -17,7 +17,7 @@ import { TARGET, CLOCK, BIG_TEXT, clockSize, wordsFit, halfRoom } from "./src/la
 import { createStore } from "./src/store.js";
 import { exportCsv, removeExport } from "./src/exporter.js";
 import { planNotifications, ringFor } from "./src/notify_core.js";
-import { applyPlan, askPermission, isGranted } from "./src/notify.js";
+import { applyPlan, askPermission, isGranted, exactAllowed, requestExact } from "./src/notify.js";
 import { usePurchases } from "./src/purchases.js";
 import { PRIVACY_URL, TERMS_URL, CONTACT_URL, CONTACT_EMAIL, COMPANY_URL } from "./src/links.js";
 
@@ -56,6 +56,9 @@ function Main() {
   const lastSave = useRef(0);
   const saveNg = useRef(false);
   const asking = useRef(false);
+  const protectUntil = useRef(0);
+  const sleepingEvents = useRef([]);
+  const [needsExact, setNeedsExact] = useState(false);
 
   const lang = pickLang(data.settings.lang, deviceLocale());
   const L = useCallback((k, v) => t(lang, k, v, Platform.OS), [lang]);
@@ -110,7 +113,11 @@ function Main() {
     if (!store.isReady()) return;
     const cur = count(ref.current);
     const { state, events } = T.tick(cur.timer, rhythmOf(cur), Date.now(), mono());
-    if (events.length) commit({ timer: state }, events);
+    // 消灯後にもJSが動く端末では、OSが配信待ちの終了通知を消さない。
+    if (events.length) {
+      if (!activeRef.current) sleepingEvents.current = events;
+      commit({ timer: state }, events, { notify: activeRef.current });
+    }
     else {
       ref.current = { ...cur, timer: state };
       setNow(Date.now());
@@ -121,7 +128,10 @@ function Main() {
   // お知らせの許可を確かめ直す(スマホの設定で変えて戻ってきたとき)
   const refreshDenied = useCallback(async () => {
     const st = ref.current.settings;
-    if (st.notif && st.askedNotif) setDenied(!(await isGranted()));
+    if (!st.notif || !st.askedNotif) return;
+    const allowed = await isGranted();
+    setDenied(!allowed);
+    setNeedsExact(allowed && Platform.OS === "android" && !(await exactAllowed()));
   }, []);
 
   // 起動:保存を読み、止まっていた間の分を片づける
@@ -152,8 +162,13 @@ function Main() {
   useEffect(() => {
     const sub = AppState.addEventListener("change", (st) => {
       activeRef.current = st === "active";
-      if (st === "active") { doTick(); if (loaded) { resync(ref.current); refreshDenied(); } }
-      else { ref.current = { ...ref.current, timer: T.suspend(ref.current.timer) }; persist(ref.current, { light: true }); }
+      if (st === "active") {
+        doTick();
+        // 消灯中に終了処理済みでも、終了直後の復帰なら配信済みか確認してから予約を更新する。
+        if (loaded) { resync(ref.current, sleepingEvents.current); refreshDenied(); }
+        sleepingEvents.current = [];
+      }
+      else { protectUntil.current = 0; ref.current = { ...ref.current, timer: T.suspend(ref.current.timer) }; persist(ref.current, { light: true }); }
     });
     return () => sub.remove();
   }, [loaded, doTick, persist, resync, refreshDenied]);
@@ -189,8 +204,9 @@ function Main() {
     return r.rest && files;
   };
 
+  const startBlocked = () => asking.current || ref.current.timer.phase === "focus";
   const onStart = async () => {
-    if (asking.current) return; // 許可の返事を待っている間の押し直し
+    if (startBlocked()) return;
     const st = ref.current.settings;
     if (st.notif && !st.askedNotif) {
       asking.current = true;
@@ -199,13 +215,26 @@ function Main() {
       setDenied(!ok);
       commit({ settings: { ...ref.current.settings, askedNotif: true } }, [], { notify: false });
     }
+    protectUntil.current = (monoClock() ?? Date.now()) + 400;
     runTimer(T.start);
+    refreshDenied();
+  };
+  // 開始と同じ場所に現れるボタンへの2タップ目を除外する。
+  const afterStart = (fn) => {
+    if ((monoClock() ?? Date.now()) >= protectUntil.current) runTimer(fn);
+  };
+  const openExact = async () => {
+    try { await requestExact(); }
+    catch { setToast({ text: L("exactUnavailable") }); }
+    await refreshDenied();
+    resync(ref.current);
   };
 
   const toggleNotif = async (on) => {
     setSettings({ notif: on, askedNotif: ref.current.settings.askedNotif || on });
     if (!on) return;
-    setDenied(!(await askPermission(lang).catch(() => false)));
+    await askPermission(lang).catch(() => false);
+    await refreshDenied();
     resync(ref.current); // 許可が出たら、いまの回から予約を入れる
   };
 
@@ -225,9 +254,9 @@ function Main() {
     <SafeAreaView style={s.root} edges={["top", "left", "right"]}>
       <StatusBar style={th.mode === "dark" ? "light" : "dark"} />
       <View style={{ flex: 1 }}>
-        {tab === "timer" && <TimerScreen {...{ s, th, L, data, now, rhythm, onStart, runTimer, denied }} />}
+        {tab === "timer" && <TimerScreen {...{ s, th, L, data, now, rhythm, onStart, runTimer, afterStart, denied, needsExact, openExact }} />}
         {tab === "records" && <RecordsScreen {...{ s, th, L, lang, sessions: data.sessions, now, own }} />}
-        {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, eraseAll }} />}
+        {tab === "settings" && <SettingsScreen {...{ s, th, L, lang, data, own, pur, setSettings, denied, needsExact, openExact, toggleNotif, eraseAll }} />}
         {toast && <View style={s.toast} accessibilityLiveRegion="polite"><Text style={s.toastText}>{toast.text}</Text></View>}
       </View>
       <SafeAreaView edges={["bottom"]} style={s.tabs}>
@@ -242,7 +271,7 @@ function Main() {
 }
 
 // ---------- タイマー ----------
-function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, denied }) {
+function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, afterStart, denied, needsExact, openExact }) {
   const tm = data.timer;
   const rem = T.remainingMs(tm, now);
   const shown = rem == null ? T.focusLenMs(rhythm) : rem;
@@ -271,9 +300,9 @@ function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, denied })
 
       <View style={s.row}>
         {tm.phase === "ready" && <Btn s={s} primary label={L("start")} onPress={onStart} />}
-        {tm.phase !== "ready" && tm.status === "running" && <Btn s={s} primary label={L("pause")} onPress={() => runTimer((st, r, w, m) => T.pause(st, w, m))} />}
+        {tm.phase !== "ready" && tm.status === "running" && <Btn s={s} primary label={L("pause")} onPress={() => afterStart((st, r, w, m) => T.pause(st, w, m))} />}
         {tm.status === "paused" && <Btn s={s} primary label={L("resume")} onPress={() => runTimer((st, r, w, m) => T.resume(st, w, m))} />}
-        {tm.phase !== "ready" && <Btn s={s} label={L("skip")} onPress={() => runTimer(T.skip)} />}
+        {tm.phase !== "ready" && <Btn s={s} label={L("skip")} onPress={() => afterStart(T.skip)} />}
       </View>
       {tm.phase === "break" && <LinkBtn s={s} label={L("startBreakEarly")} onPress={onStart} button />}
 
@@ -287,6 +316,7 @@ function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, denied })
       <Text style={[s.small, { marginTop: 24 }]}>{L("rhythmLine", { focus: rhythm.focusMin, brk: rhythm.breakMin, long: rhythm.longBreakMin, every: rhythm.longEvery })}</Text>
       {tm.phase !== "ready" || tm.status !== "idle" ? null : <Text style={s.small}>{L("notifHint")}</Text>}
       {denied && data.settings.notif && <Denied s={s} L={L} />}
+      {!denied && needsExact && data.settings.notif && <ExactOption {...{ s, L, openExact }} />}
       {tm.phase !== "ready" && <View style={{ marginTop: 12 }}><LinkBtn s={s} label={L("reset")} onPress={confirmReset} button /></View>}
     </ScrollView>
   );
@@ -356,7 +386,7 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
 }
 
 // ---------- 設定 ----------
-function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, toggleNotif, eraseAll }) {
+function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, needsExact, openExact, toggleNotif, eraseAll }) {
   const st = data.settings;
   const pro = isPro(own);
   const r = effectiveRhythm(own, st.rhythm);
@@ -404,6 +434,7 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, t
       <Choice s={s} title={L("languageTitle")} value={st.lang} onChange={(v) => setSettings({ lang: v })} options={[["auto", L("languageAuto")], ["ja", "日本語"], ["en", "English"]]} />
       <Choice s={s} title={L("notifTitle")} value={st.notif ? "on" : "off"} onChange={(v) => toggleNotif(v === "on")} options={[["on", L("notifOn")], ["off", L("notifOff")]]} />
       {denied && st.notif && <Denied s={s} L={L} />}
+      {!denied && needsExact && st.notif && <ExactOption {...{ s, L, openExact }} />}
 
       <View style={s.card}>
         <Text style={s.h2}>{L("proTitle")}</Text>
@@ -444,6 +475,13 @@ function Choice({ s, title, value, options, onChange }) {
 }
 
 // お知らせが許可されていないときの案内と、スマホの設定を開くリンク
+function ExactOption({ s, L, openExact }) {
+  return <View>
+    <Text style={s.small}>{L("exactHint")}</Text>
+    <LinkBtn s={s} label={L("openExact")} onPress={openExact} button />
+  </View>;
+}
+
 function Denied({ s, L }) {
   return (
     <View>

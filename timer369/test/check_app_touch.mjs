@@ -11,7 +11,7 @@ for (const [name, settings] of [["無料", SETTINGS], ["プロ", PRO]]) {
   let h = await boot({ fresh: true, granted: false, saved: { v: 1, settings } });
   const bad = {}, roles = [];
   const look = (k) => { const x = small(h); if (x.length) bad[k] = x; roles.push(...noRole(h)); };
-  look("待っている"); await h.press("開始"); look("集中"); await h.press("とばす"); look("休憩"); await h.press("一時停止"); look("一時停止");
+  look("待っている"); await h.press("開始"); await h.run(500); look("集中"); await h.press("とばす"); look("休憩"); await h.press("一時停止"); look("一時停止");
   await h.press("記録"); look("記録"); await h.press("設定"); look("設定");
   check(`${name}:押す所が、どの画面でも縦横 48 以上`, !Object.keys(bad).length, "\n    " + JSON.stringify(bad));
   check(`${name}:押す所に、全部役目(ボタン・リンクなど)が付いている(読み上げのため)`, !roles.length, [...new Set(roles)].join());

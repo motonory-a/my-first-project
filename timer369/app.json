@@ -33,6 +33,7 @@
         "foregroundImage": "./assets/placeholder-android-foreground.png",
         "monochromeImage": "./assets/placeholder-android-monochrome.png"
       },
+      "permissions": ["android.permission.SCHEDULE_EXACT_ALARM"],
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",

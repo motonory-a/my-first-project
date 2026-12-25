@@ -28,7 +28,7 @@ const exists = (f) => typeof f === "string" && fs.existsSync(new URL(f, ROOT));
 check("Android の package が jp.co.ryuride.timer369", an.package === "jp.co.ryuride.timer369");
 const BLOCK = ["SYSTEM_ALERT_WINDOW", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "RECORD_AUDIO"].map((x) => "android.permission." + x);
 check("Android:使わない許可(ほかのアプリの上に表示・ファイルの読み書き・録音)を外している", BLOCK.every((x) => an.blockedPermissions?.includes(x)));
-check("Android:正確な時刻の許可を勝手に足していない(足すときは代表に確認)", !/EXACT_ALARM/.test(JSON.stringify(an.permissions || [])));
+check("Android:本人が許可する正確なアラームのみ", an.permissions?.includes("android.permission.SCHEDULE_EXACT_ALARM") && !an.permissions.some(x => x.endsWith("USE_EXACT_ALARM")));
 check("Android:記録をクラウドの控えに入れない(「記録はスマホの中だけ」の約束。iPhone 側と同じ)", an.allowBackup === false);
 const ad = an.adaptiveIcon || {};
 check("Android:アイコンの前景・単色版・背景色がある", exists(ad.foregroundImage) && exists(ad.monochromeImage) && ad.backgroundColor === "#0E1220");

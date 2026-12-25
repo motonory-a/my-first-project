@@ -12,8 +12,20 @@ Notifications.setNotificationHandler({
 const CHANNEL = "timer-end";
 async function ensureChannel(lang) {
   if (Platform.OS !== "android") return undefined;
-  try { await Notifications.setNotificationChannelAsync(CHANNEL, { name: t(lang, "notifTitle"), importance: Notifications.AndroidImportance.HIGH, vibrationPattern: [0, 250, 250, 250] }); } catch {}
+  try { await Notifications.setNotificationChannelAsync(CHANNEL, { name: t(lang, "notifTitle"), importance: Notifications.AndroidImportance.HIGH, sound: "default", vibrationPattern: [0, 250, 250, 250] }); } catch {}
   return CHANNEL;
+}
+
+// Android 12以降の特別なアクセス。起動・開始時は照会だけにする。
+export async function exactAllowed() {
+  if (Platform.OS !== "android") return false;
+  try { return !!(await Notifications.getExactAlarmPermissionsAsync()).granted; }
+  catch { return false; }
+}
+
+export async function requestExact() {
+  if (Platform.OS !== "android") return;
+  await Notifications.requestExactAlarmPermissionsAsync();
 }
 
 export async function isGranted() {
@@ -37,5 +49,6 @@ export const applyPlan = latestOnly(async ({ plan, enabled, lang, ring }) => {
   if (Platform.OS === "web") return;
   const granted = enabled ? await isGranted() : false;
   const channelId = granted ? await ensureChannel(lang) : undefined;
-  await syncNotifications(Notifications, plan, { enabled, granted, ring, channelId, wait: (ms) => new Promise((r) => setTimeout(r, ms)) });
+  const exact = granted && await exactAllowed();
+  await syncNotifications(Notifications, plan, { exact, enabled, granted, ring, channelId, wait: (ms) => new Promise((r) => setTimeout(r, ms)) });
 });
