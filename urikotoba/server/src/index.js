@@ -164,7 +164,7 @@ export class Limiter {
 
   view(c, paid, L) {
     const perDay = paid ? L.PAID_PER_DAY : L.FREE_PER_DAY;
-    return { paid, left: Math.max(0, perDay - c.ok), perDay, freePerDay: L.FREE_PER_DAY, paidPerDay: L.PAID_PER_DAY };
+    return { paid, paused: c.month >= L.MONTH_CALLS, left: Math.max(0, perDay - c.ok), perDay, freePerDay: L.FREE_PER_DAY, paidPerDay: L.PAID_PER_DAY };
   }
 
   async statusOp({ deviceId, paid, who, L }, now) {
@@ -180,16 +180,17 @@ export class Limiter {
     if (!this.hit(`r:${who}`, L.RATE_PER_MIN, now)) return { error: "too_fast" };
     const c = await this.counts(deviceId, paid, day);
     const st = this.view(c, paid, L);
+    // 月の上限を、いちばん先に見る(止まっている間に「会員になると…」と、すすめないため)
+    if (c.month >= L.MONTH_CALLS) return { error: "month_paused", status: st };
     if (st.left <= 0) return { error: paid ? "day_limit" : "free_used_up", status: st };
     if (c.tries >= (paid ? L.PAID_TRIES_PER_DAY : L.FREE_TRIES_PER_DAY)) return { error: "too_many_tries", status: st };
-    if (c.month >= L.MONTH_CALLS) return { error: "month_paused", status: st };
     if (c.gAll >= L.AI_GLOBAL_EFFECTIVE) return { error: "ai_paused", status: st };
     if (!paid && c.gFree >= L.FREE_GLOBAL_PER_DAY) return { error: "free_paused", status: st };
     const [kOk, kTry, kGFree, kGAll, kMonth] = c.keys;
     const put = { [kOk]: String(c.ok + 1), [kTry]: String(c.tries + 1), [kGAll]: String(c.gAll + 1), [kMonth]: String(c.month + 1) };
     if (!paid) put[kGFree] = String(c.gFree + 1);
     await this.storage.put(put);
-    return { ok: true, day, status: this.view({ ...c, ok: c.ok + 1 }, paid, L) };
+    return { ok: true, day, status: this.view({ ...c, ok: c.ok + 1, month: c.month + 1 }, paid, L) };
   }
 
   // ちゃんと作れなかったとき:仮に進めた「作れた回数」を戻す(「AIを呼んだ回数」は戻さない=費用の上限は守る)

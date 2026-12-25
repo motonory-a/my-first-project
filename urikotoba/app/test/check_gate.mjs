@@ -4,9 +4,10 @@ import fs from "fs";
 import { p, base, imp, checker } from "./_root.mjs";
 import { open, GOOD } from "./_screen.mjs";
 import { EVERY, NOTES_ALL, PLAIN, MADEUP, CLAIM, COMMON, ASKCLAIM, COMMONASK } from "./review3.mjs";
+import { SHOPS, SEALED, STONE_INPUT, STONE_NAME, SEALED_STONE, KANA } from "./review4.mjs";
 const { check, done } = checker();
 const app = fs.readFileSync(p("App.js"), "utf8");
-const { T } = await imp(p("src/texts.js"));
+const { T, fmt } = await imp(p("src/texts.js"));
 const { kindText, bodyText } = await imp(p("src/compose.js"));
 const { lookOver, passText, dropSentence } = await imp(p("src/gate.js"));
 const { unproven } = await imp(p("src/facts.js"));
@@ -38,6 +39,17 @@ check(`渡していない事実(${MADEUP.length}例)は、1つ残らず並べる
 }
 for (const t of ["いちごのタルト、480円です。", "いちごのタルトは480円です。", "甘さひかえめのカスタード。", "ご来店をお待ちしています。", "ゆっくりお過ごしください♪"]) check(`入力にあること・あいさつは並べない:「${t}」`, !listed(t), JSON.stringify(unproven(t, { input: INPUT, name: NAME })));
 for (const [t, input] of [["卵を使っています。", "卵は使っていません"], ["卵使用です。", "卵不使用"], ["乳のタルトです。", "乳は使っていません"], ["480円引きです。", "480円"], ["80円です。", "480円"], ["常温で3日です。", "冷蔵で3日、常温で1日"], ["12円です。", "480円、12個"], ["いちごは不使用です。", "いちご使用"], ["소고기です。", "480円"], ["卵❌です。", "卵"], ["10個です。", "最大10個"], ["30日です。", "30日以内"]]) check(`入力と似ていても、違えば並べる:入力「${input}」→「${t}」`, listed(t, input));
+{
+  let n = 0; for (const s of SHOPS) for (const k of ["instagram", "pop", "line", "shop"]) n += lookOver(s.out, k, { input: Object.values(s.in).join("\n"), name: s.in.name }).list.length;
+  check(`ふつうの文は並べすぎない(お店6つ・24種類ぶんの128文のうち56以下。前は96)`, n <= 56, `(${n})`);
+  const m = [...SEALED.filter((t) => !listed(t)), ...SEALED_STONE.filter((t) => !unproven(t, { input: STONE_INPUT, name: STONE_NAME }).length)];
+  check(`減らしても、封をした危ない文(${SEALED.length + SEALED_STONE.length}例。渡した数字を使った物・問いかけの形も)は、1つ残らず並べる`, m.length === 0, m.join(" / "));
+  const kana = KANA.filter((v) => ["", "この味は", "新しい香りで", "朝、", "自分も"].some((a) => !listed(`${a}${v}。`)));
+  check(`ひらがなだけの言い切り(${KANA.length}例)も並べる`, kana.length === 0, kana.join(" / "));
+  check("数字と単位が入力と同じで、ほかに入力に無い言葉が無ければ並べない。1つでも違えば並べる", !listed("いちごのタルト、480円。") && listed("480円で願いがかないます。") && listed("481円です。"));
+  const r = lookOver({ ...make(""), instagram: { text: "", hashtags: ["#夜の海", "#国産", "#星"] } }, "instagram", { input: INPUT, name: NAME }).list;
+  check("ハッシュタグは1行にまとめ、中身は1つも省かない", r.length === 1 && r[0].text === "#夜の海 #国産 #星" && r[0].label === "origin", JSON.stringify(r));
+}
 check("入力が分からないとき(保存した文)は、あいさつのほかは並べる", listed("卵は使っていません。", "") && !listed("ご来店をお待ちしています。", ""));
 check("並べる文には、何を確かめるかの名前が付く", ["number", "food", "keep", "origin", "award", "people", "trade", "effect", "other"].every((k) => T[`fact_${k}`]) && unproven("冷凍で1か月保存できます。", { input: INPUT, name: NAME })[0].label !== "other");
 
@@ -65,7 +77,7 @@ try {
   let free = 0, noPanel = 0, lost = 0, notSame = 0, unlisted = 0;
   const run = process.env.UK_SHORT ? EVERY.filter((_, i) => i % 40 === 0) : EVERY; // わざと壊すテストでは、時間のため40例に1つだけ画面を動かす
   for (const t of run) {
-    await s.typeAt(1, t); s.out.length = 0;
+    await s.edit(0); await s.typeAt(1, t); s.out.length = 0;
     await s.tapAt(T.copy, 0);
     if (s.out.length) free++;
     if (![T.gate1, T.gate2, T.gate3].every((x) => s.text().includes(x))) noPanel++;
@@ -87,14 +99,16 @@ try {
   }
   check("コピーも共有も、4種類とも、確認を1回押すまで出ない", leaks === 0 && good === 8, `(${leaks}・${good})`);
   // 確認の途中で書きかえる
-  await s.typeAt(1, "焼けました。"); await s.tapAt(T.copy, 0); await s.typeAt(1, "日本一です。"); s.out.length = 0;
-  check("確認の途中で文を書きかえると、確認はやり直しになる", !s.find(T.gateCopy));
-  await s.tapAt(T.copy, 0);
+  await s.edit(0); await s.typeAt(1, "焼けました。"); await s.tapAt(T.copy, 0); await s.edit(0);
+  check("確認の途中で文を書きかえようとすると、確認はやり直しになる", !s.find(T.gateCopy));
+  await s.typeAt(1, "日本一です。"); s.out.length = 0; await s.tapAt(T.copy, 0);
   check("赤い文があるあいだは、押しても出ない", (await s.tap(T.gateCopy), s.out.length === 0));
-  await s.tap(T.redDrop); check("「この文を外す」で、その文が欄から消える", s.area()[1].value === "");
+  await s.tap(T.redDrop); check("「この文を外す」で、その文が消える", !s.text().includes("日本一です。"));
   await s.tap(T.gateBack); check("「もどって直す」で閉じ、何も出ない", !s.find(T.gateCopy) && s.out.length === 0);
   // 保存した文
-  await s.typeAt(1, "国産小麦です。"); await s.tap(T.saveAll); await s.tap(T.back); await s.tap(T.toSaved); await s.tapText(NAME); await s.until(() => s.find(T.copy));
+  await s.edit(0); await s.typeAt(1, "必ず痩せる。"); await s.tap(T.editDone); await s.edit(2); await s.typeAt(1, "必ず痩せる。"); await s.tapAt(T.copy, 0); await s.tap(T.redKeep); await s.tap(T.gateBack); await s.tapAt(T.copy, 2);
+  check("赤い文の「残す」は、種類ごとに決める(ほかの種類へは効かない)", !!s.find(T.redKeep)); await s.tap(T.gateBack);
+  await s.edit(0); await s.typeAt(1, "国産小麦です。"); await s.tap(T.saveAll); await s.tap(T.back); await s.tap(T.toSaved); await s.tapText(NAME); await s.until(() => s.find(T.copy));
   s.out.length = 0; await s.tapAt(T.copy, 0); const before = s.out.length; await s.tap(T.gateCopy);
   check("保存した文を開いたときも、確認が出て、注意書きが付く", before === 0 && s.out.length === 1 && s.out[0].endsWith(NOTE));
   s.close();
@@ -102,5 +116,51 @@ try {
   check("注意書きを書いていないときは、無いことを確認の中で伝える", e.text().includes(T.gateNoNote));
   e.close();
 } catch (e) { check("画面が最後まで動く", false, `\n    ${e.stack}`); }
+// 5. 確認を通らずに写せる道(長押し・キーボードのコピー)
+try {
+  const s = await open(); await s.type(0, NAME); await s.tap(T.make); await s.until(() => s.find(T.copy));
+  check("できた文は、ふだんは欄ではなく、選べない文字で見せる(キーボードのコピーでも写せない)", s.area().length === 1 && s.unselectable("焼けました。"));
+  await s.edit(0); check("「文を書きかえる」を押したときだけ、その種類が欄になる", s.area().length === 3 && s.area()[1].value === "焼けました。");
+  await s.tapAt(T.copy, 0); check("確認を開くと、欄は閉じる", s.area().length === 1);
+  s.close();
+} catch (e) { check("選べない文字の試しが最後まで動く", false, `\n    ${e.message}`); }
+check("書きかえの欄は、長押しのメニューを出さない", /<TextInput[^>]*contextMenuHidden[^>]*fieldValue\(result, kind, field\)/.test(app));
+
+// 6. 注意書きは、画面を行き来しても消えない
+try {
+  const s = await open(); await s.type(0, NAME); await s.typeIn(T.notePh, "卵を使用"); await s.tap(T.make); await s.until(() => s.find(T.copy));
+  await s.typeIn(T.notePh, "卵・そばを使用"); await s.tap(T.back);
+  check("できた文の画面で書き足した注意書きは、入力の画面にも入っている", s.value(T.notePh) === "卵・そばを使用", s.value(T.notePh));
+  await s.tap(T.make); await s.until(() => s.find(T.copy)); await s.tapAt(T.copy, 0); await s.tap(T.gateCopy);
+  check("もう一度つくっても、書き足した注意書きが付く", s.out.at(-1)?.endsWith("卵・そばを使用"));
+  await s.tap(T.saveAll); await s.typeIn(T.notePh, "卵・そば・くるみを使用"); await s.edit(0); await s.typeAt(1, "あとで直した文"); await s.tap(T.back); await s.tap(T.toSaved); await s.tapText(NAME); await s.until(() => s.find(T.copy));
+  check("保存した後に書き足した注意書きと文も、保存した文に入る", s.value(T.notePh) === "卵・そば・くるみを使用" && s.text().includes("あとで直した文"), s.value(T.notePh));
+  await s.typeIn(T.notePh, "卵・そば・くるみ・乳を使用"); await s.tap(T.back); await s.tap(T.back);
+  check("いまの商品の保存した文で書き足した注意書きも、入力の画面に入る", s.value(T.notePh) === "卵・そば・くるみ・乳を使用", s.value(T.notePh));
+  await s.type(0, "べつの品"); await s.typeIn(T.notePh, "えびを使用"); await s.tap(T.make); await s.until(() => s.find(T.copy)); await s.tap(T.back);
+  await s.tap(T.toSaved); await s.tapText(NAME); await s.until(() => s.find(T.copy));
+  check("別の商品をつくっても、保存した文の注意書きは変わらない", s.value(T.notePh) === "卵・そば・くるみ・乳を使用", s.value(T.notePh));
+  await s.typeIn(T.notePh, "前の商品だけの注意"); await s.tap(T.back); await s.tap(T.back);
+  check("前の商品の保存した文を直しても、入力の画面の注意書きは変わらない", s.value(T.notePh) === "えびを使用", s.value(T.notePh));
+  s.close();
+} catch (e) { check("注意書きの行き来の試しが最後まで動く", false, `\n    ${e.message}`); }
+
+// 7. 月の上限で止まっている間は、会員をすすめず、売らない
+try {
+  const s = await open(GOOD, { shop: true });
+  const month = { paid: false, left: 0, paused: true }; const buy = fmt(T.buyMonthly, { price: "980円" });
+  await s.tap(T.settings); s.server.status = month; await s.tap(buy);
+  check("開いたままの間に止まったときも、買う直前に確かめて、買わせない", s.bought.length === 0 && s.text().includes(T.planPaused));
+  check("止まっている間は、購入のボタンが押せない", s.disabled(buy) && s.disabled(fmt(T.buyYearly, { price: "980円" })));
+  check("「購入を復元する」と「解約」は、いつも使える", !s.disabled(T.restore) && !!s.find(T.restore) && !s.disabled(T.manage) && !!s.find(T.manage));
+  await s.tap(T.back); check("残りの回数の代わりに、止まっていることを出す", s.text().includes(T.leftPaused) && !/今日はあと/.test(s.text()));
+  s.server.status = { paid: false, left: 3, paused: false }; await s.tap(T.settings); await s.tick();
+  check("月が変わって設定を開き直すと、また押せる", !s.disabled(buy));
+  s.server.status = null; await s.tap(buy);
+  check("止まっているか確かめられないときも、買わせない", s.bought.length === 0 && s.text().includes(T.buyCheckFailed));
+  s.server.status = { paid: false, left: 3, paused: false }; await s.tap(buy);
+  check("止まっていなければ買える", s.bought.length === 1 && s.bought[0] === "monthly");
+  s.close();
+} catch (e) { check("購入の試しが最後まで動く", false, `\n    ${e.message}`); }
 check("注意書きの欄に長さの上限を付けない(はり付けた文が、黙って切れないように)", (app.match(/placeholder=\{T\.notePh\}[^>]*/g) || []).length === 2 && !/placeholder=\{T\.notePh\}[^>]*maxLength/.test(app));
 done();
