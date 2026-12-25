@@ -1,4 +1,5 @@
 export const ja={
+ play:'1分で石当て',offline:'写真も通信も不要。ヒントから石を選ぶ3問です。',start:'写真なしで遊ぶ',quiz:'どの石でしょう？',correct:'正解！',answer:'答えは',yours:'選んだ石',results:'結果を見る',next:'次の問題',finish:'今回の記録',points:'問正解',replay:'もう一度遊ぶ',exit:'最初に戻る',
  examples:'候補の見本を見る',sample:'見本（写真とは無関係です）',settings:'設定',language:'English',guide:'図鑑を見る',home:'撮影に戻る',later:'準備中',intro:'写真を使う前に',
  purpose:'石に似た候補を探すため、送信先の Anthropic に位置情報を除いた写真を渡す予定です。人物や住所が写っていない写真を選んでください。',
  demo:'試作中です。写真は端末内にとどまり、まだ判別できません。',
@@ -11,6 +12,7 @@ export const ja={
  character:'担当',desc:'説明',line:'ひとこと',frame:'絵は準備中',reset:'同意を取り消しました。',wait:'処理中…'
 };
 export const en={
+ play:'One-minute gem quiz',offline:'Three clues. Pick the gem. No photo or internet needed.',start:'Play without a photo',quiz:'Which gem is it?',correct:'Correct!',answer:'Answer:',yours:'Your choice:',results:'See score',next:'Next question',finish:'Your score',points:'correct',replay:'Play again',exit:'Back to start',
  examples:'Show sample candidates',sample:'Examples unrelated to your photo',settings:'Settings',language:'日本語',guide:'Open collection',home:'Back to photos',later:'Coming soon',intro:'Before you use a photo',
  purpose:'We plan to send the photo without location data to Anthropic to find stones with a similar appearance. Avoid photos showing people or addresses.',
  demo:'Prototype. Photos stay on this device. Photo recognition is not available yet.',
