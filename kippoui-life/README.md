@@ -1,6 +1,6 @@
 # 開運！吉方位ライフ
 
-日本語の試験用アプリ。Expo SDK 58、Node 24。識別名 jp.co.ryuride.kippouilife は案。未選定の絵やアイコンを追加しない。画面にはサイトの既存色と標準部品を利用。
+日本語の試験用アプリ。Expo SDK 58、Node 24。識別名 jp.co.ryuride.kippouilife は案。未選定の絵を追加しない。アイコンは代表が選んだA(方位じしん)。assets/icon.png を元に大きさ合わせと切り抜きだけで各用途を作り、test/icons.test.js が確かめる。assets/notification.png はお知らせ機能を足す時の小さい印(今は未使用)。画面にはサイトの既存色と標準部品を利用。
 
 - npm ci
 - npm test
