@@ -2,7 +2,7 @@
 // サーバーなし。計算も保存も、全部スマホの中だけで行う。
 // 鑑定の計算と文章は、サイト(my-first-project/index.html)から写した src/engine.js をそのまま使う(書き換えない)。
 import React, { useEffect, useMemo, useState } from "react";
-import { BackHandler, Platform, View, Text, Pressable, ScrollView, TextInput, Linking, StyleSheet, Switch, Alert, Modal } from "react-native";
+import { AppState, BackHandler, Platform, View, Text, Pressable, ScrollView, TextInput, Linking, StyleSheet, Switch, Alert, Modal } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Image } from "expo-image";
@@ -15,6 +15,8 @@ import {
 import { BUST, THUMB } from "./src/images.js";
 import { validBirth, todayCard, luckyDaysOf } from "./src/daily.js";
 import { askPermission, reschedule, cancelAll } from "./src/notify.js";
+import { createJournal } from "./src/journal.js";
+import { watchClock } from "./src/scheduler.js";
 import { previousScreen, storeInfo } from "./src/platform.js";
 import { usePurchases, MANAGE_URL } from "./src/purchases.js";
 import { canSeeDeep, canAddMatch, calendarLocked } from "./src/access.js";
@@ -54,10 +56,10 @@ const Note = () => <Small style={s.center}>{DISCLAIMER_SHORT}{DISCLAIMER}</Small
 
 // ---------- 保存(スマホの中だけ) ----------
 async function loadState() {
-  try { const v = await AsyncStorage.getItem(KEY); return v ? JSON.parse(v) : {}; } catch { return {}; }
-}
-async function saveState(st) {
-  try { await AsyncStorage.setItem(KEY, JSON.stringify(st)); } catch {}
+  const raw = await AsyncStorage.getItem(KEY);
+  const data = raw == null ? {} : JSON.parse(raw);
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw Error("invalid state");
+  return { ...data, prefs: { ...DEFAULT_PREFS, ...data.prefs }, friends: data.friends || [] };
 }
 
 // ---------- 生年月日の入力 ----------
@@ -338,8 +340,9 @@ function Match({ st, setSt, own, go }) {
   const canAdd = canAddMatch(own, friends.length);
   const add = () => {
     if (!birth) return;
-    setSt({ ...st, friends: [...friends, { name: name.trim() || `登録${friends.length + 1}`, birth }] });
-    setName(""); setBirth(null); setKey(key + 1);
+    setSt({ ...st, friends: [...friends, { name: name.trim() || `登録${friends.length + 1}`, birth }] }, () => {
+      setName(""); setBirth(null); setKey(key + 1);
+    });
   };
   const del = (i) => Alert.alert("消しますか？", `${friends[i].name}さんの登録を消します。`, [
     { text: "やめる", style: "cancel" }, { text: "消す", style: "destructive", onPress: () => setSt({ ...st, friends: friends.filter((_, k) => k !== i) }) },
@@ -479,6 +482,7 @@ function Paywall({ pur }) {
     <ScrollView contentContainerStyle={s.wrap}>
       <Text style={s.latin}>Premium</Text>
       <H>有料の機能</H>
+      {pur.msg ? <Text accessibilityRole="alert" style={[s.p,s.center]}>{pur.msg}</Text> : null}
       <Small style={s.center}>鑑定結果・今年の流れ・今日のひとこと・図鑑は、ずっと無料です。</Small>
       <Card>
         <Text style={s.b}>深掘りパス</Text>
@@ -492,8 +496,9 @@ function Paywall({ pur }) {
         {DEEP_FEATURES.map((x) => <P key={x}>・{x}</P>)}
         <Btn disabled={!pur.available("deep") || pur.busy || pur.own.deep} onPress={() => pur.buy("deep")}>{PRODUCTS.deep.label} {pur.price("deep")}</Btn>
       </Card>
-      {!pur.can || !pur.ready || !Object.keys(PRODUCTS).every(pur.available) ? <Small style={s.center}>購入の準備中です。もうしばらくお待ちください。</Small> : null}
-      {pur.msg ? <P style={s.center}>{pur.msg}</P> : null}
+      {!pur.ready ? <Small style={s.center}>購入の準備中です。</Small> :
+        !Object.keys(PRODUCTS).every(k => pur.pkgs[k]) ? <Small style={s.center}>購入できない商品があります。購入済みの内容は復元から確認できます。</Small> : null}
+      {pur.ready && <Btn kind="sub" disabled={pur.busy} onPress={pur.retry}>購入内容を再確認</Btn>}
       <Btn kind="sub" disabled={!pur.ready || pur.busy} onPress={pur.restore}>購入を復元する</Btn>
       <View style={[s.row, { justifyContent: "center" }]}>
         <Pressable style={s.hit} onPress={() => open(TERMS_URL)}><Text style={s.link}>{termsLabel}</Text></Pressable>
@@ -507,7 +512,7 @@ function Paywall({ pur }) {
 // ---------- 8. 設定 ----------
 function Settings({ st, setSt, pur, onReset, onNotif }) {
   const p = st.prefs;
-  const setP = (x) => setSt((prev) => ({ ...prev, prefs: { ...prev.prefs, ...x } }));
+  const setP = (x, done) => setSt((prev) => ({ ...prev, prefs: { ...prev.prefs, ...x } }), done);
   const [edit, setEdit] = useState(false);
   const [birth, setBirth] = useState(st.birth);
   return (
@@ -517,7 +522,7 @@ function Settings({ st, setSt, pur, onReset, onNotif }) {
         <Text style={s.label}>お知らせ</Text>
         <Pressable style={[s.rowB, { minHeight: 48 }]} accessibilityRole="switch"
           accessibilityState={{ checked: p.morning }} onPress={() => {
-            setP({ morning: !p.morning }); if (!p.morning) onNotif();
+            setP({ morning: !p.morning }, !p.morning ? onNotif : undefined);
           }}>
           <P style={{ flex: 1 }}>毎朝の「今日のひとこと」</P>
           <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -533,7 +538,7 @@ function Settings({ st, setSt, pur, onReset, onNotif }) {
         </View>
         <Pressable style={[s.rowB, { minHeight: 48 }]} accessibilityRole="switch"
           accessibilityState={{ checked: p.luckyEve }} onPress={() => {
-            setP({ luckyEve: !p.luckyEve }); if (!p.luckyEve) onNotif();
+            setP({ luckyEve: !p.luckyEve }, !p.luckyEve ? onNotif : undefined);
           }}>
           <P style={{ flex: 1 }}>ラッキーデーの前日(夜8時)</P>
           <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -548,7 +553,7 @@ function Settings({ st, setSt, pur, onReset, onNotif }) {
           <View>
             <BirthInput value={st.birth} onChange={setBirth} />
             <GenderSel value={st.gender} onChange={(g) => setSt({ ...st, gender: g })} />
-            <Btn disabled={!birth} onPress={() => { setSt({ ...st, birth }); setEdit(false); }}>保存する</Btn>
+            <Btn disabled={!birth} onPress={() => { setSt({ ...st, birth }, () => setEdit(false)); }}>保存する</Btn>
           </View>
         ) : (
           <View><P>生年月日：{st.birth}</P><Btn kind="sub" onPress={() => setEdit(true)}>生年月日・性別を変える</Btn></View>
@@ -558,6 +563,7 @@ function Settings({ st, setSt, pur, onReset, onNotif }) {
       </Card>
       <Card>
         <Text style={s.label}>購入</Text>
+        {pur.ready && <Btn kind="sub" disabled={pur.busy} onPress={pur.retry}>購入内容を再確認</Btn>}
         <Btn kind="sub" disabled={!pur.ready || pur.busy} onPress={pur.restore}>購入を復元する</Btn>
         <Btn kind="sub" onPress={() => open(MANAGE_URL)}>定期購入の確認・解約</Btn>
         {pur.msg ? <Small>{pur.msg}</Small> : null}
@@ -582,11 +588,39 @@ export default function App() {
   const [screen, setScreen] = useState("today");
   const [back, setBack] = useState([]);
   const pur = usePurchases();
-  useEffect(() => { loadState().then((v) => setStRaw({ prefs: DEFAULT_PREFS, friends: [], ...v })); }, []);
-  // v は新しい中身、または「前の中身 → 新しい中身」の関数
-  const setSt = (v) => setStRaw((prev) => { const n = typeof v === "function" ? v(prev) : v; saveState(n); return n; });
-  // 予約はアプリを開くたび・設定を変えるたびに入れ直す(30日先まで)
-  useEffect(() => { if (st?.birth && st?.consent) reschedule(st.birth, st.prefs).catch(() => {}); }, [st?.birth, st?.prefs?.morning, st?.prefs?.luckyEve, st?.prefs?.hour, st?.prefs?.minute, !!st?.consent, st?.notifAt]);
+  const journal = React.useRef(null);
+  const resetting = React.useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [issue, setIssue] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [noticeFailed, setNoticeFailed] = useState(false);
+  const [retryNotice, retry] = useState(0);
+  const openState = async () => {
+    setLoadFailed(false);
+    try {
+      const data = await loadState();
+      journal.current = createJournal(AsyncStorage, KEY, data, setStRaw, setIssue, setSaving);
+      setStRaw(data);
+    } catch { setLoadFailed(true); }
+  };
+  useEffect(() => { void openState(); }, []);
+  const setSt = (change, done) => journal.current.save(change, done);
+
+  useEffect(() => {
+    if (!st?.birth || !st.consent) return;
+    let active = true;
+    const rebuild = async () => {
+      if (resetting.current) return;
+      try {
+        await reschedule(st.birth, st.prefs);
+        if (active) setNoticeFailed(false);
+      } catch { if (active && !resetting.current) setNoticeFailed(true); }
+    };
+    void rebuild();
+    const stop = watchClock(AppState, rebuild);
+    return () => { active = false; stop(); };
+  }, [st?.birth, st?.prefs?.morning, st?.prefs?.luckyEve, st?.prefs?.hour,
+    st?.prefs?.minute, !!st?.consent, st?.notifAt, retryNotice]);
   const go = (k) => { setBack([...back, screen]); setScreen(k); };
   const tab = (k) => {
     if (k === screen) return;
@@ -605,16 +639,49 @@ export default function App() {
     const sub = BackHandler.addEventListener("hardwareBackPress", pop);
     return () => sub.remove();
   }, [screen, back]);
-  const onNotif = async () => { await askPermission().catch(() => false); setSt((p) => ({ ...p, notifAsked: true, notifAt: Date.now() })); };
-  const onReset = async () => { await cancelAll().catch(() => {}); try { await AsyncStorage.removeItem(KEY); } catch {} setStRaw({ prefs: DEFAULT_PREFS, friends: [] }); setBack([]); setScreen("today"); };
-  if (!st) return null;
+  const onNotif = async () => {
+    const owner = journal.current;
+    await askPermission().catch(() => false);
+    if (owner === journal.current && !resetting.current) {
+      setSt(p => ({ ...p, notifAsked: true, notifAt: Date.now() }));
+    }
+  };
+  const onReset = () => {
+    const empty = { prefs: DEFAULT_PREFS, friends: [] };
+    return journal.current.reset(async () => {
+      resetting.current = true;
+      await cancelAll();
+    }, empty, () => {
+      journal.current = createJournal(AsyncStorage, KEY, empty, setStRaw, setIssue, setSaving);
+      resetting.current = false;
+      setNoticeFailed(false);
+      setBack([]); setScreen("today");
+    });
+  };
+  if (!st) return loadFailed ? <View style={s.wrap}>
+    <P>記録を読み込めませんでした。上書きせずにもう一度確認します。</P>
+    <Btn onPress={openState}>読み込みを再試行</Btn>
+  </View> : null;
   const agreed = st.birth && st.consent?.v === CONSENT_V;
   return (
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: paper }} edges={["top", "left", "right"]}>
         <StatusBar style="dark" />
+        {issue ? <View style={s.card} accessibilityRole="alert">
+          <P>{issue}</P>
+          <Btn disabled={saving} onPress={() => journal.current.retry()}>再試行</Btn>
+          <Btn kind="sub" disabled={saving} onPress={() => {
+            journal.current.dismiss();
+            if (resetting.current && !saving) { resetting.current = false; retry(n => n + 1); }
+          }}>やめる</Btn>
+        </View> : noticeFailed ? <View style={s.card} accessibilityRole="alert">
+          <P>お知らせの予約が完了していません。</P>
+          <Btn onPress={() => retry(n => n + 1)}>予約を再試行</Btn>
+        </View> : null}
+        <View style={{flex:1}} pointerEvents={saving || issue ? "none" : "auto"}
+          accessibilityElementsHidden={!!issue} importantForAccessibility={issue ? "no-hide-descendants" : "auto"}>
         {!agreed ? (
-          <Welcome st={st} onDone={(v) => { setSt({ ...st, ...v }); setScreen("today"); }} />
+          <Welcome st={st} onDone={(v) => { setSt({ ...st, ...v }, () => setScreen("today")); }} />
         ) : (
           <View style={{ flex: 1 }}>
             {back.length ? <Pressable onPress={pop} style={s.back}><Text style={s.link}>‹ もどる</Text></Pressable> : null}
@@ -638,6 +705,7 @@ export default function App() {
             </SafeAreaView>
           </View>
         )}
+        </View>
       </SafeAreaView>
     </SafeAreaProvider>
   );

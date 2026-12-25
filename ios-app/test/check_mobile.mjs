@@ -54,7 +54,7 @@ for(const os of ["android","ios"]){
     assert.equal(new Set(saved.map(x=>x.trigger.date.getTime())).size,30);
     for(const {trigger} of saved){
       assert.equal(trigger.channelId,os==="android"?"daily":undefined);
-      assert(trigger.date>from);assert.equal(trigger.date.getHours(),8);
+      assert(trigger.date>from);assert.equal(trigger.date.getHours(),8);assert.equal(trigger.date.getMinutes(),30);
     }
     await Promise.all([run(7),api.cancelAll()]);assert.equal(saved.length,0);
   });
@@ -65,7 +65,7 @@ for(const os of ["android","ios"]){
     assert.deepEqual([found.monthly,found.yearly,found.deep],list);
     assert(!pickPackages([{product:{identifier:PRODUCTS.deep.id+":invalid"}}],os).deep);
     assert(!pickPackages([],os).monthly);
-    assert.equal(new URL(storeInfo(os).manage).host,os==="android"?"play.google.com":"apps.apple.com");
+    assert.equal(storeInfo(os).manage,os==="android"?"https://play.google.com/store/account/subscriptions":"https://apps.apple.com/account/subscriptions");
   });
 }
 test("S4 OSごとの説明・規約・戻る履歴",async()=>{
@@ -90,4 +90,30 @@ test("S5 本番限定の停止と仮値検知",async()=>{
   assert.deepEqual(releaseErrors(good),[]);
   for(const bad of [{ios:""},{android:""},{android:"goog_placeholder"},{project:""},{project:"仮"},{placeholderArt:true}])
     assert(releaseErrors({...good,...bad}).length>0);
+});
+
+test("S4 実際に登録した Android の戻るハンドラで履歴を消費",async()=>{
+  const {transformSync}=await import("esbuild");
+  const {runInNewContext}=await import("node:vm");
+  const handlers={},module={exports:{}},slots=[null,"deep",["today","result"]];
+  let index=0;
+  const React={
+    useRef:current=>({current}),useEffect:fn=>fn(),
+    useState:initial=>{const i=index++;return [slots[i]??initial,v=>slots[i]=v]},
+  };
+  const native={
+    Platform:{OS:"android"},StyleSheet:{create:s=>s},
+    BackHandler:{addEventListener:(k,f)=>{handlers[k]=f;return {remove(){}}}},
+  };
+  const mocks={react:React,"react-native":native,"./src/platform.js":await platform(),
+    "./src/purchases.js":{usePurchases:()=>({})},
+    "@react-native-async-storage/async-storage":{getItem:()=>new Promise(()=>{})}};
+  runInNewContext(transformSync(read("App.js"),{loader:"jsx",format:"cjs"}).code,{
+    module,require:key=>mocks[key]||{},
+  });
+  for(const expected of ["result","today",null]){
+    index=0;module.exports.default();
+    assert.equal(handlers.hardwareBackPress(),!!expected);
+    if(expected)assert.equal(slots[1],expected);
+  }
 });

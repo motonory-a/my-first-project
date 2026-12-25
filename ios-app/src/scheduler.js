@@ -48,3 +48,24 @@ export function scheduler(api, os, now = () => new Date()) {
   }
   return { askPermission, reschedule, cancelAll: () => reschedule(null) };
 }
+
+// Absolute DATE triggers must be rebuilt when the local date or clock zone changes.
+export function watchClock(appState, rebuild, now = () => new Date()) {
+  function stamp() {
+    const d = now();
+    return [d.getFullYear(), d.getMonth(), d.getDate(), d.getTimezoneOffset(),
+      Intl.DateTimeFormat().resolvedOptions().timeZone].join("/");
+  }
+  let last = stamp();
+  function check(status) {
+    if (status !== "active") return;
+    const next = stamp();
+    if (next !== last) {
+      last = next;
+      return rebuild();
+    }
+  }
+  const sub = appState.addEventListener("change", check);
+  const timer = setInterval(() => check(appState.currentState), 60000);
+  return () => { clearInterval(timer); sub.remove(); };
+}

@@ -1,10 +1,13 @@
 // 有料の機能(RevenueCat)。形だけ用意してある。
 // 鍵(RevenueCat の公開キー appl_…)はまだ入れていない。空のあいだは「準備中」と出て、買う画面は動かない。
 // 鍵を入れる・商品を作るのは、App Store Connect と RevenueCat の設定が済んでから(総合担当が行う)。
-import { useEffect, useState, useCallback } from "react";
-import { Platform } from "react-native";
-import { pickPackages, storeInfo } from "./platform.js";
-import { PRODUCTS, ENTITLEMENTS } from "./texts.js";
+import { useEffect, useState, useRef } from "react";
+import { AppState, Platform } from "react-native";
+import { storeInfo } from "./platform.js";
+import { PRODUCTS } from "./texts.js";
+
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { createBilling, initialBilling } from "./billing.js";
 
 export const RC_KEYS = { ios: "", android: "" };
 const RC_KEY = Platform.OS === "ios" ? process.env.EXPO_PUBLIC_RC_IOS || RC_KEYS.ios
@@ -18,51 +21,45 @@ const load = () => {
   return Purchases;
 };
 
-const entitled = (info) => {
-  const a = info?.entitlements?.active || {};
-  return { pass: !!a[ENTITLEMENTS.pass], deep: !!a[ENTITLEMENTS.deep] };
-};
-
 export function usePurchases() {
-  const [ready, setReady] = useState(false);
-  const [pkgs, setPkgs] = useState({});
-  const [own, setOwn] = useState({ pass: false, deep: false });
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
+  const [state, setState] = useState(initialBilling);
+  const controller = useRef(null);
   const can = !!RC_KEY && Platform.OS !== "web";
-
   useEffect(() => {
     if (!can) return;
-    (async () => {
-      try {
-        const P = load(); if (!P) return;
-        P.configure({ apiKey: RC_KEY });
-        const o = await P.getOfferings();
-        const all = o.current?.availablePackages || [];
-        setPkgs(pickPackages(all, Platform.OS));
-        setOwn(entitled(await P.getCustomerInfo()));
-        setReady(true);
-      } catch {}
-    })();
+    const sdk = load();
+    if (!sdk) return;
+    try { sdk.configure({apiKey: RC_KEY}); } catch { return; }
+    const bill = createBilling(sdk, Platform.OS, AsyncStorage, value => {
+      if (controller.current === bill) setState(value);
+    });
+    controller.current = bill;
+    void bill.start();
+    sdk.addCustomerInfoUpdateListener?.(bill.receive);
+    const subscription = AppState.addEventListener("change", status => {
+      if (status === "active") void bill.refresh();
+    });
+    return () => {
+      subscription.remove();
+      sdk.removeCustomerInfoUpdateListener?.(bill.receive);
+      controller.current = null;
+    };
   }, [can]);
 
-  const buy = useCallback(async (kind) => {
-    const pkg = pkgs[kind]; const P = load();
-    if (!pkg || !P || busy) return;
-    setBusy(true); setMsg("");
-    try { const r = await P.purchasePackage(pkg); setOwn(entitled(r?.customerInfo)); setMsg("ありがとうございます。ご購入の内容が使えるようになりました。"); }
-    catch (e) { if (!e?.userCancelled) setMsg("購入できませんでした。時間をおいてもう一度お試しください。"); }
-    setBusy(false);
-  }, [pkgs, busy]);
+  useEffect(() => {
+    if (!state.pending || state.busy) return;
+    const timers = [5000, 20000, 60000].map(ms => setTimeout(() => {
+      if (AppState.currentState === "active") void controller.current?.refresh();
+    }, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [state.pending, state.busy]);
 
-  const restore = useCallback(async () => {
-    const P = load(); if (!P || busy) return;
-    setBusy(true); setMsg("");
-    try { const e = entitled(await P.restorePurchases()); setOwn(e); setMsg(e.pass || e.deep ? "購入を復元しました。" : "復元できる購入は見つかりませんでした。"); }
-    catch { setMsg("復元できませんでした。時間をおいてもう一度お試しください。"); }
-    setBusy(false);
-  }, [busy]);
-
-  const price = (kind) => pkgs[kind]?.product?.priceString || PRODUCTS[kind].price;
-  return { can, ready, own, busy, msg, buy, restore, price, available: kind => !!pkgs[kind] };
+  return {
+    ...state, can,
+    price: kind => state.pkgs[kind]?.product?.priceString || PRODUCTS[kind].price,
+    available: kind => !!controller.current?.available(kind),
+    buy: kind => controller.current?.buy(kind),
+    restore: () => controller.current?.restore(),
+    retry: () => { void controller.current?.refresh(); void controller.current?.catalog(); },
+  };
 }
