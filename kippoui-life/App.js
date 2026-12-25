@@ -7,6 +7,8 @@ import {Compass} from './src/Compass';
 import {Home} from './src/Home';
 import {Action} from './src/controls';
 const {loadHome,saveHome,removeHome}=require('./src/places');
+// 承認後はこの1か所で日英一式を差し替える。
+const legal = require('./src/legal.json');
 export default function App(){
   const [tab,select]=useState('today'),[home,update]=useState(null);
   const [loaded,ready]=useState(false),[error,warn]=useState(false);
@@ -33,10 +35,10 @@ export default function App(){
       {error&&<Text accessibilityRole="alert">登録地点を読み込めません。自宅・地図で削除または再登録できます。</Text>}
       <View style={{display:tab==='today'?'flex':'none'}}><Today home={home} onMap={()=>go('home')}/></View>
       {tab==='compass'&&<Compass onFallback={()=>go('today')}/>}
-      {tab==='home'&&loaded&&<Home home={home} commit={commit}/>}
+      {tab==='home'&&loaded&&<Home home={home} commit={commit} loadError={error}/>}
       {tab==='legal'
         ? <View style={{gap:12}}>
-            {require('./src/legal.json').map(line=><Text key={line}>{line}</Text>)}
+            {legal.map(line=><Text key={line}>{line}</Text>)}
             <Action onPress={()=>go('today')}>今日の方位へ戻る</Action>
           </View>
         : <Action onPress={()=>go('legal')}>利用規約・個人情報 / English</Action>}
