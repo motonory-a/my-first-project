@@ -5,7 +5,7 @@
 // 「その日に終えた回数」は、終えた時刻の日に数える。
 // 1日の長さは 24時間とは限らない(夏時間の国では 23時間・25時間の日がある)ので、日付の計算に 24時間を足し引きしない。
 
-export const MIN_RECORD_MS = 5000; // 5秒より短いものは記録しない(押しまちがい)
+export const MIN_RECORD_MS = 5000; // 途中でやめた分は、5秒より短ければ記録しない(押しまちがい)。完走した分は、最後の区切りが短くても必ず記録する
 export const MAX_SESSIONS = 20000; // 保存しておく記録の上限(1日9回で6年分ほど)
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -19,7 +19,7 @@ export function applyEvents(sessions, events) {
   let out = sessions;
   for (const ev of events) {
     if (ev.type !== "focus") continue;
-    if (!(Number.isFinite(ev.s) && Number.isFinite(ev.e)) || ev.e - ev.s < MIN_RECORD_MS) continue;
+    if (!(Number.isFinite(ev.s) && Number.isFinite(ev.e)) || (!ev.done && ev.e - ev.s < MIN_RECORD_MS)) continue;
     if (out === sessions) out = sessions.slice();
     out.push({ s: ev.s, e: ev.e, done: !!ev.done });
   }
@@ -51,6 +51,22 @@ export function dailyTotals(sessions) {
 
 export const todayDone = (sessions, now) => dailyTotals(sessions)[dayKey(now)]?.done || 0;
 export const todayMs = (sessions, now) => dailyTotals(sessions)[dayKey(now)]?.ms || 0;
+
+// at の日に終えた回数(from より後に終えた分だけ)。1秒ごとに呼ぶので、記録ごとの日付の計算はしない
+export function doneOn(sessions, at, from = -Infinity) {
+  const a = startOfDay(at), b = addDays(at, 1);
+  let n = 0;
+  for (const x of sessions) if (x.done && x.e >= a && x.e < b && x.e > from) n++;
+  return n;
+}
+
+// タイマーに、その日の回数を入れる。today = 画面の「今日の回数」と同じ数、round = そのうち「やり直す」のあとの分(長い休憩までの数)。
+// 集中が動いている間は、終わる時刻の日で数える(終えた回数は、終えた日に入るため)
+export function withRounds(tm, sessions, now) {
+  const at = tm.phase === "focus" && tm.status === "running" ? tm.endsAt : now;
+  const from = tm.cycleFrom != null && tm.cycleFrom <= at ? tm.cycleFrom : undefined;
+  return { ...tm, today: doneOn(sessions, at), round: doneOn(sessions, at, from) };
+}
 
 // 連続日数:1回以上やり切った日が何日続いているか。今日まだなら、昨日までの続きを数える(今日のうちは途切れない)。
 export function streak(sessions, now) {
