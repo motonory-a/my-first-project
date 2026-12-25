@@ -89,7 +89,7 @@ const MUTANTS = [
   ["Android の対応を外す", "app.json", "\"ios\",\n      \"android\"", "\"ios\"", "check_app_json.mjs"],
   ["Android の使わない許可を1つ戻す", "app.json", "\"android.permission.SYSTEM_ALERT_WINDOW\",", "", "check_app_json.mjs"],
   ["Android で記録をクラウドの控えに入れる", "app.json", "\"allowBackup\": false", "\"allowBackup\": true", "check_app_json.mjs"],
-  ["お知らせのアイコンをアプリのアイコンに戻す(白い四角になる)", "app.json", "./assets/placeholder-android-notification.png", "./assets/icon.png", "check_app_json.mjs"],
+  ["お知らせのアイコンをアプリのアイコンに戻す(白い四角になる)", "app.json", "./assets/notification.png", "./assets/icon.png", "check_app_json.mjs"],
   ["Android のホーム画面の英語名を消す", "locales/en.json", "\"app_name\"", "\"name\"", "check_app_json.mjs"],
   ["Android の本番を apk にする", "eas.json", "\"app-bundle\"", "\"apk\"", "check_app_json.mjs"],
   ["Android の画面に「iPhone」と出す", "src/i18n.js", "notifDenied_android: \"お知らせが許可されていません。スマホの", "notifDenied_android: \"お知らせが許可されていません。iPhone の", "check_texts.mjs"],
