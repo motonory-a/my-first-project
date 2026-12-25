@@ -37,9 +37,9 @@ Enter your birth date to explore daily Nine Star Ki directions and see which one
 対象は通常版だけ。外部SDK・更新通信・クラッシュ報告の有無を署名済み配布候補で再確認し、端末外に出るデータがあれば申告を書き直す。試験版は端末に仮名、角度、精度等を最大10件保存するので配布しない。日英規約・プライバシーは src/legal.json。運営名・窓口・施行日と両公開URLは本人承認後に確定し、案の表示を外す。
 
 ## 審査担当者へ
-ログイン・購入不要。今日の方位で19900415を入力し「今日の方位を見る」を押します。「方位磁石」→「磁石で測る」で位置許可を断り、「地図・文字で見る」で結果に戻れます。「町名地図を開く」で地図を確認できます。位置情報を許可すると対応端末で真北の補正に使います。候補は「この地点を自宅に登録」を押した時だけ保存します。削除は「自宅・地図」→「自宅の登録を消す」。規約は画面下部にあります。
+ログイン・購入不要。今日の方位で19900415を入力し「今日の方位を見る」を押します。「方位磁石」→「磁石で測る」で位置許可を断り、「地図・文字で見る」で結果に戻れます。「町名地図を開く」で地図を確認できます。位置情報を許可すると対応端末で真北の補正に使います。候補は「この地点を自宅に登録」を押した時だけ保存します。削除は「自宅・地図」→「自宅の登録を消す」→「登録を削除する」。規約は画面下部にあります。
 
-No account or purchase is required. In 今日の方位 enter 19900415 and tap 今日の方位を見る. Open 方位磁石, tap 磁石で測る and deny location. Tap 地図・文字で見る to return to the results and 町名地図を開く for the map. If allowed, location supports true north correction on compatible phones. Only tapping この地点を自宅に登録 saves a home point. Remove it via 自宅・地図 → 自宅の登録を消す. Terms and privacy are at the bottom.
+No account or purchase is required. In 今日の方位 enter 19900415 and tap 今日の方位を見る. Open 方位磁石, tap 磁石で測る and deny location. Tap 地図・文字で見る to return to the results and 町名地図を開く for the map. If allowed, location supports true north correction on compatible phones. Only tapping この地点を自宅に登録 saves a home point. Remove it via 自宅・地図 → 自宅の登録を消す → 登録を削除する. Terms and privacy are at the bottom.
 
 ## アイコン注文書
 既存案を確認し、不足分だけ制作。明るい地に北を指す針と一つの光を大きく置く。文字、人物、他社地図の図柄、効果を保証する表現は使わない。iOS用は1024角、不透明、角丸加工なし。Android用は前景透過と背景を別々に1080角、主題を中央660角内に収め、単色版とPlay用512角も用意。縮小48pxと円・角丸マスクで針の向きが読めること。絵担当から原稿と権利確認記録を受け取る。

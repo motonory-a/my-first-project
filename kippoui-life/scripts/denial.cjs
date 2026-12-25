@@ -8,7 +8,10 @@ async function bundle(){
   return (await build({stdin:{contents:`
     import {createRoot} from 'react-dom/client';
     import App from './App';
-    createRoot(document.getElementById('root')).render(<App/>);`,resolveDir:root,loader:'jsx'},
+    const app=createRoot(document.getElementById('root'));
+    let version=0;
+    window.restart=()=>app.render(<App key={++version}/>);
+    window.restart();`,resolveDir:root,loader:'jsx'},
     loader:{'.js':'jsx'},jsx:'automatic',bundle:true,write:false,platform:'browser',
     define:{__DEV__:'false','process.env.NODE_ENV':'"production"','process.env.EXPO_PUBLIC_COMPASS_TRIAL':'"1"',global:'globalThis'},
     resolveExtensions:['.web.js','.js','.json'],plugins:[{name:'fixtures',setup(b){
@@ -24,7 +27,7 @@ async function bundle(){
           export const SafeAreaView=({children,style})=><View style={[style,{paddingTop:24,paddingBottom:24}]}>{children}</View>;`,
         'expo-location':`export const Accuracy={Balanced:3},requestForegroundPermissionsAsync=async()=>({granted:!!window.allow}),hasServicesEnabledAsync=async()=>{if(!window.allow)window.unexpected++;return true};
           export const getCurrentPositionAsync=async()=>{window.unexpected++},watchHeadingAsync=async (cb,fail)=>{if(window.noSensor){fail();return {remove(){}}}window.heading=cb;return {remove(){delete window.heading}}};`,
-        'expo-secure-store':`const data=new Map();export const getItemAsync=async k=>data.get(k),setItemAsync=async(k,v)=>data.set(k,v),deleteItemAsync=async k=>data.delete(k),WHEN_UNLOCKED_THIS_DEVICE_ONLY=1;`
+        'expo-secure-store':`const data=window.db=new Map();export const getItemAsync=async k=>data.get(k),setItemAsync=async(k,v)=>data.set(k,v),deleteItemAsync=async k=>{window.deletes++;if(window.failDelete)throw Error("test");data.delete(k)},WHEN_UNLOCKED_THIS_DEVICE_ONLY=1;`
       }[a.path]}));
     }}]})).outputFiles[0].text;
 }
@@ -70,6 +73,35 @@ async function bundle(){
         await tap('町名地図を開く');
         await p.getByText(/候補の表示に一度/).waitFor();
         assert.equal(await p.evaluate(()=>window.unexpected),0);
+        await p.evaluate(()=>{window.deletes=0});
+        await tap('東京駅付近から地図を開く');
+        await tap('この地点を自宅に登録');
+        await p.getByText('自宅をこの端末に登録しました。').waitFor();
+        const saved=await p.evaluate(()=>[...window.db]);
+        assert.equal(saved.length,1);
+        const reopen=async()=>{
+          await p.evaluate(()=>window.restart());
+          await p.getByPlaceholder('例 19900415').waitFor();
+          await tap('自宅・地図');
+          await p.getByText('自宅を選ぶ',{exact:true}).waitFor();
+        };
+        await tap('自宅の登録を消す');
+        assert.equal(await p.evaluate(()=>window.deletes),0,'確認前に削除された');
+        await tap('キャンセル');
+        await reopen();
+        await action('この地点を自宅に登録').waitFor();
+        assert.deepEqual(await p.evaluate(()=>[...window.db]),saved);
+        await p.evaluate(()=>{window.failDelete=true});
+        await tap('自宅の登録を消す');await tap('登録を削除する');
+        await p.getByText('端末の保存領域を確認してください。').waitFor();
+        assert.deepEqual(await p.evaluate(()=>[...window.db]),saved);
+        await reopen();
+        await action('この地点を自宅に登録').waitFor();
+        await p.evaluate(()=>{window.failDelete=false});
+        await tap('自宅の登録を消す');await tap('登録を削除する');
+        await p.getByText('自宅の登録を消しました。').waitFor();
+        await reopen();await action('東京駅付近から地図を開く').waitFor();
+        assert.deepEqual(await p.evaluate(()=>[window.deletes,window.db.size]),[2,0]);
         await p.evaluate(()=>{window.noSensor=false});
         await tap('方位磁石');await tap('磁石で測る');
         await p.waitForFunction(()=>typeof window.heading==="function");
