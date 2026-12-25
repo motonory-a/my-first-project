@@ -709,7 +709,7 @@ function Settings({ st, setSt, pur, onReset, onNotif }) {
         ) : (
           <View><P>生年月日：{st.birth}</P><Btn kind="sub" onPress={() => setEdit(true)}>生年月日・性別を変える</Btn></View>
         )}
-        <Btn kind="sub" onPress={() => confirmRemoval("入力を全部消しますか？", "生年月日・登録した人・お知らせの予約を、このスマホから消します。元には戻せません。", onReset)}>入力を全部消す</Btn>
+        <Btn kind="sub" onPress={() => confirmRemoval("入力を全部消しますか？", "生年月日・登録した人・お知らせの予約を、このスマホから消します。保存した石の組み合わせも消えます。元には戻せません。定期購入は解約されません。", onReset)}>入力を全部消す</Btn>
       </Card>
       <Card>
         <Text style={s.label}>購入</Text>
