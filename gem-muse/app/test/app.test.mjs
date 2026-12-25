@@ -11,9 +11,9 @@ test('50 unique, placeholders only',()=>{
 });
 test('no consent or revoked: zero calls',async()=>{
  let calls=0;
- for(const value of [false,null,undefined,1,'true'])await assert.rejects(submit(value,'photo',()=>calls++));
+ for(const value of [false,null,undefined,1,'true'])await assert.rejects(submit(value,'photo',()=>calls++,crypto.randomUUID()));
  assert.equal(calls,0);
- await submit(true,'photo',()=>{calls++;return simulate()});
+ await submit(true,'photo',()=>{calls++;return simulate()},crypto.randomUUID());
  assert.equal(calls,1);
 });
 test('no arbitrary text, certainty, value, effects or percentages',()=>{
@@ -21,7 +21,7 @@ test('no arbitrary text, certainty, value, effects or percentages',()=>{
  assert.match(text,/見た目からの候補です。鑑定ではありません/);
  assert.match(text,/Anthropic/);
  assert.doesNotMatch(text,/[%％￥$€]|本物|偽物|値段|効能|効果|必ず|当たる|genuine|fake|price|worth|healing/i);
- const a=simulate();assert.equal(a.candidates.length,3);
+ const a=simulate('demo');assert.equal(a.candidates.length,3);
  const unsafe={...a,text:'100% 本物',candidates:a.candidates.map(x=>({...x,note:'bad'}))};
  assert.deepEqual(clean(unsafe),a);
 });

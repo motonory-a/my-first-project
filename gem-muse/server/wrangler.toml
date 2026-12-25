@@ -19,4 +19,4 @@ new_sqlite_classes = ["Ledger"]
 GLOBAL_DAILY = "1000"
 DAY_BUDGET = "1000000"
 UNIT_COST = "2000"
-MOCK_CASE = "demo"
+MOCK_CASE = "unknown"

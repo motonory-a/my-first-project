@@ -67,11 +67,13 @@ try{
   assert.equal(decoded.width,1092);assert.equal(decoded.height,546);
   await snap('3-confirm');
   await tap(t.send);await p.getByText(t.caution,{exact:true}).waitFor();await snap('4-result');
+  await p.getByText(t.unknown,{exact:true}).waitFor();assert.equal(await p.getByText(t.close,{exact:true}).count(),0);
   await tap(t.report);await p.getByText(t.reported,{exact:true}).waitFor();
   await tap(t.home);await choose(false);await tap(t.settings);await tap(t.revoke);
   assert.equal(await button(t.send).count(),0);assert.equal(await button(t.library).count(),0);
   assert.equal(await p.locator('img').count(),0);
-  await tap(t.settings);await tap(t.uncertain);await tap(t.home);await tap(t.agree);
+  await tap(t.settings);await tap(t.examples);await p.getByText(t.close,{exact:true}).waitFor();
+  await tap(t.home);await tap(t.agree);
   for(let i=0;i<3;i++){
    await choose(false);await tap(t.send);
    if(i<2){await p.getByText(t.unknown,{exact:true}).waitFor();await tap(t.home)}

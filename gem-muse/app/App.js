@@ -1,20 +1,21 @@
 import React,{useRef,useState} from 'react';
 import {View,Text,ScrollView,Image,BackHandler} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
+import {uuid} from 'expo';
 import {getLocales} from 'expo-localization';
 import * as Picker from 'expo-image-picker';
 import {manipulateAsync} from 'expo-image-manipulator';
 import {APP_NAME} from './name';
 import {ja,en} from './src/strings.mjs';
 import {Btn,s} from './src/ui';
-import {catalog,submit} from './src/domain.mjs';
+import {catalog,submit,simulate} from './src/domain.mjs';
 import {photo} from './src/photo.mjs';
 import {trial,report} from './src/local';
 import {discard} from './src/discard';
 
 export default function App(){
  const [lang,setLang]=useState(()=>getLocales()[0]?.languageCode==='ja'?'ja':'en');
- const [unknown,setUnknown]=useState(false);
+ const operation=useRef(null);
  const t=lang==='ja'?ja:en;
  const [page,setPage]=useState('intro'),[message,setMessage]=useState('');
  const [image,setImage]=useState(null),[result,setResult]=useState(null);
@@ -24,7 +25,7 @@ export default function App(){
  const stone=x=>lang==='ja'?x.stone:x.en;
  const navigate=next=>{
   if(lock.current)return;
-  setImage(null);setResult(null);setMessage('');setReported(false);setPage(next);
+  operation.current=null;setImage(null);setResult(null);setMessage('');setReported(false);setPage(next);
  };
  function home(){navigate(consent.current?'choose':'intro')}
  React.useEffect(()=>{
@@ -49,16 +50,19 @@ export default function App(){
    const r=await launch({mediaTypes:['images'],allowsEditing:false,exif:false,quality:1});
    if(r.canceled)return;
    const data=await photo(r.assets[0],manipulateAsync,discard);
-   if(consent.current){setImage(data);setPage('confirm')}
+   if(consent.current){operation.current=uuid.v4();setImage(data);setPage('confirm')}
   });
  }
  function check(){
   run(async()=>{
    try{
-    const value=await submit(consent.current,image,payload=>trial(payload,unknown?'unknown':'demo'));
-    setResult(value);setPage('result');
-   }catch(e){setPage('choose');throw e}
-   finally{setImage(null)}
+    const value=await submit(consent.current,image,trial,operation.current);
+    operation.current=null;setImage(null);setResult(value);setPage('result');
+   }catch(e){
+    // A retry on this screen keeps the original operation, even after an ambiguous write.
+    if(e.message==='limit'){operation.current=null;setImage(null);setPage('choose')}
+    throw e;
+   }
   });
  }
  const button=(label,onPress,main=false,disabled=false)=>
@@ -99,9 +103,13 @@ export default function App(){
     {result.candidates.length?result.candidates.map(c=>card(catalog.find(x=>x.id===c.id),c.near)):<Text style={s.body}>{t.unknown}</Text>}
     {button(t.report,()=>run(async()=>{await report();setReported(true);setMessage('reported')}),false,reported)}
    </>}
+   {page==='sample'&&<>
+    <Text style={s.body}>{t.caution}</Text>
+    {simulate('demo').candidates.map(c=>card(catalog.find(x=>x.id===c.id),c.near))}
+   </>}
    {page==='settings'&&<>
     <Text style={s.body}>{t.purpose}</Text>
-    {button(unknown?t.examples:t.uncertain,()=>setUnknown(!unknown))}
+    {button(t.examples,()=>navigate('sample'))}
     {consent.current&&button(t.revoke,()=>{consent.current=false;navigate('intro');setMessage('reset')},true)}
    </>}
    {busy&&<Text accessibilityLiveRegion="polite" style={s.body}>{t.wait}</Text>}
