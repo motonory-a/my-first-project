@@ -8,7 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import * as T from "./src/timer.js";
-import { applyEvents, todayDone, streak, weekBars, totals, toCsv } from "./src/stats.js";
+import { applyEvents, todayDone, streak, weekBars, totals, toCsv, withRounds } from "./src/stats.js";
 import { unlocked, newlyUnlocked, todayCheer, allRewards } from "./src/rewards.js";
 import { t, pickLang, deviceLocale, fmtClock, fmtDuration } from "./src/i18n.js";
 import { THEMES, isPro, effectiveRhythm, canCustomizeRhythm, canExport, canUseTheme, effectiveTheme, resolveMode } from "./src/access.js";
@@ -20,6 +20,8 @@ import { PRIVACY_URL, TERMS_URL, CONTACT_URL, COMPANY_URL } from "./src/links.js
 
 const VERSION = "1.0.0";
 const monoClock = () => (globalThis.performance && typeof performance.now === "function" ? performance.now() : null);
+// お知らせの「◯回目」と長い休憩は、その日の記録から数え直した回数を使う(前の日の続きにしない)
+const count = (d) => ({ ...d, timer: withRounds(d.timer, d.sessions, Date.now()) });
 const open = (u) => Linking.openURL(u).catch(() => {});
 
 export default function App() {
@@ -76,7 +78,7 @@ function Main() {
     const prev = ref.current;
     const base = next.sessions ?? prev.sessions; // 記録を全部消すときは next.sessions に [] が来る
     const sessions = events?.length ? applyEvents(base, events) : base;
-    const d = { ...prev, ...next, sessions };
+    const d = count({ ...prev, ...next, sessions });
     ref.current = d;
     setData(d);
     setNow(Date.now());
@@ -90,14 +92,14 @@ function Main() {
   }, [persist, resync]);
 
   const runTimer = useCallback((fn) => {
-    const cur = ref.current;
+    const cur = count(ref.current);
     const { state, events } = T.press(cur.timer, rhythmOf(cur), Date.now(), mono(), fn);
     commit({ timer: state }, events);
   }, [rhythmOf, commit]);
 
   // 1秒ごと・画面に戻ったときの確認
   const doTick = useCallback(() => {
-    const cur = ref.current;
+    const cur = count(ref.current);
     const { state, events } = T.tick(cur.timer, rhythmOf(cur), Date.now(), mono());
     if (events.length) commit({ timer: state }, events);
     else {
@@ -122,7 +124,7 @@ function Main() {
       ref.current = d;
       setData(d);
       setLoaded(true);
-      const { state, events } = T.tick(d.timer, rhythmOf(d), Date.now(), mono());
+      const { state, events } = T.tick(count(d).timer, rhythmOf(d), Date.now(), mono());
       commit({ timer: state }, events);
       refreshDenied();
     })();

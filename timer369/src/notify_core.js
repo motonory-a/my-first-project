@@ -12,7 +12,7 @@ export function planNotifications(st, r, now, lang) {
   const out = [];
   if (st.phase === "focus") {
     const round = st.round + 1;
-    out.push({ id: IDS.focusEnd, at: st.endsAt, title: t(lang, "notifFocusEndTitle"), body: t(lang, "notifFocusEndBody", { n: round, min: breakLenMs(r, round) / 60000 }) });
+    out.push({ id: IDS.focusEnd, at: st.endsAt, title: t(lang, "notifFocusEndTitle"), body: t(lang, "notifFocusEndBody", { n: st.today + 1, min: breakLenMs(r, round) / 60000 }) });
     out.push({ id: IDS.breakEnd, at: st.endsAt + breakLenMs(r, round), title: t(lang, "notifBreakEndTitle"), body: t(lang, "notifBreakEndBody") });
   } else if (st.phase === "break") {
     out.push({ id: IDS.breakEnd, at: st.endsAt, title: t(lang, "notifBreakEndTitle"), body: t(lang, "notifBreakEndBody") });
@@ -28,7 +28,7 @@ export function ringFor(events, r, now, lang) {
   const e = [...events].reverse().find((x) => x.type === "focusDone" || x.type === "breakDone");
   if (!e || now - e.at > RING_WITHIN || now < e.at) return null;
   return e.type === "focusDone"
-    ? { id: IDS.focusEnd, at: e.at, title: t(lang, "notifFocusEndTitle"), body: t(lang, "notifFocusEndBody", { n: e.round, min: breakLenMs(r, e.round) / 60000 }) }
+    ? { id: IDS.focusEnd, at: e.at, title: t(lang, "notifFocusEndTitle"), body: t(lang, "notifFocusEndBody", { n: e.today, min: breakLenMs(r, e.round) / 60000 }) }
     : { id: IDS.breakEnd, at: e.at, title: t(lang, "notifBreakEndTitle"), body: t(lang, "notifBreakEndBody") };
 }
 
