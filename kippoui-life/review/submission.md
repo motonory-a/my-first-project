@@ -41,5 +41,5 @@ Enter your birth date to explore daily Nine Star Ki directions and see which one
 
 No account or purchase is required. In 今日の方位 enter 19900415 and tap 今日の方位を見る. Open 方位磁石, tap 磁石で測る and deny location. Tap 地図・文字で見る to return to the results and 町名地図を開く for the map. If allowed, location supports true north correction on compatible phones. Only tapping この地点を自宅に登録 saves a home point. Remove it via 自宅・地図 → 自宅の登録を消す → 登録を削除する. Terms and privacy are at the bottom.
 
-## アイコン注文書
-既存案を確認し、不足分だけ制作。明るい地に北を指す針と一つの光を大きく置く。文字、人物、他社地図の図柄、効果を保証する表現は使わない。iOS用は1024角、不透明、角丸加工なし。Android用は前景透過と背景を別々に1080角、主題を中央660角内に収め、単色版とPlay用512角も用意。縮小48pxと円・角丸マスクで針の向きが読めること。絵担当から原稿と権利確認記録を受け取る。
+## アイコン
+代表が選んだA(深緑・金の羅針輪、DOT-ICON-TWOAPPS-01)を反映済み。iPhone 用1024角(透過なし)、Android の前景・背景・単色版、起動画面(丸く切った絵)、ウェブ用は assets 内、Play 用512角は review/google-play-512.png。実機で丸・角の切れ方、テーマ色、起動画面を確認する。ストア画像8枚は別。権利面の類似調査は未実施。
