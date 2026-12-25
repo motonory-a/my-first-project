@@ -259,6 +259,15 @@ const envA = baseEnv();
   at("2027-01-31T12:00:00Z"); await call(env8, "/generate", gen(id8));
   const b8 = aiCalls; const [s8, d8] = await call(env8, "/generate", gen(id8));
   check("1か月の費用の上限に届いたら、日をまたいでも・AIが失敗した回も数えて、会員も含めてAIを呼ばない", s8 === 429 && d8.error === "month_paused" && aiCalls === b8 && d8.status.left === 49, JSON.stringify(d8));
+  // 今日の無料の3回を使い切った人にも、月の止まりを先に伝える(「会員になると…」と出さない)
+  const st8 = async (id) => (await call(env8, "/status?deviceId=" + id, null, "GET"))[1];
+  const used = { ...baseEnv(), MONTH_BUDGET_YEN: String(yen * 3.5) }; for (let i = 0; i < 3; i++) await call(used, "/generate", gen(dev(183)));
+  const [, u8] = await call(used, "/generate", gen(dev(183)));
+  check("無料の回数を使い切った人にも、月の上限で止まっていることを先に伝える", u8.error === "month_paused" && u8.status.paused === true, JSON.stringify(u8));
+  check("/status にも、止まっている印が付く。会員にも付く", (await st8(dev(184))).paused === true && (await st8(id8)).paused === true);
+  check("止まっていないときの印は false", (await call(baseEnv(), "/status?deviceId=" + dev(185), null, "GET"))[1].paused === false);
+  const edge = { ...baseEnv(), MONTH_BUDGET_YEN: String(yen * 1.5) };
+  check("最後の1回をつくった返事に、もう止まった印が付く", (await call(edge, "/generate", gen(dev(186))))[1].status?.paused === true);
   at("2027-02-01T00:10:00Z");
   check("月が変われば(世界標準時)、また作れる。前の月の合計は消える", (await call(env8, "/generate", gen(id8)))[0] === 200 && JSON.stringify([...env8.LIMITER.m.keys()].filter((k) => k.startsWith("m:"))) === '["m:2027-02"]');
   NOW_SHIFT = 0;

@@ -126,21 +126,25 @@ function Gate({ how, seen, note, onDrop, onKeep, onGo, onBack }) {
       {others.map((x, i) => <Text key={i} style={s.note}>{x.text}</Text>)}
       <Text style={s.h3}>{note.trim() ? T.gateNote : T.gateNoNote}</Text>
       {!!note.trim() && <Text style={s.body}>{note}</Text>}
-      <Btn label={how === "share" ? T.gateShare : T.gateCopy} onPress={onGo} disabled={seen.red.length > 0} />
+      <Btn label={how === "share" ? T.gateShare : T.gateCopy} onPress={onGo} disabled={seen.red.length > 0 || !seen.text} />
       <Btn kind="sub" label={T.gateBack} onPress={onBack} />
     </View>
   );
 }
 
-// 文の欄は、長押しの「コピー」を出さない(contextMenuHidden。確認を通らずに写せてしまうため)
+// 文は、ふだんは選べない文字で見せる。欄にするのは「文を書きかえる」を押した間だけ(欄のままだと、キーボードのコピーなどで、確認を通らずに写せるため)。
+// 欄にしている間も、長押しのメニューは出さない(contextMenuHidden)
 // できあがった文(作った直後も、保存した文を開いたときも同じ画面)
-function Result({ saveError, result, setResult, inputText, name, onSave, saved, onReport, onBack }) {
+function Result({ saveError, result, setResult, inputText, name, formNote, onSave, saved, onReport, onBack }) {
   const issues = useMemo(() => checkResult(result, inputText), [result, inputText]);
   const [msg, setMsg] = useState("");
   const [ask, setAsk] = useState(null); // 確認を出しているところ { kind, how }
-  const [keep, setKeep] = useState([]); // 赤い文のうち「残す」と決めた物
+  const [keep, setKeep] = useState({}); // 赤い文のうち「残す」と決めた物(種類ごと)
+  const [editing, setEditing] = useState(null); // 書きかえている種類
   const edit = (r) => { setAsk(null); setResult(r); }; // 書きかえたら、確認はやり直し
-  const seen = ask && lookOver(result, ask.kind, { input: inputText, name, keep });
+  const start = (kind) => { setAsk(null); setEditing(kind); };
+  const openGate = (kind, how) => { setMsg(""); setEditing(null); setAsk({ kind, how }); };
+  const seen = ask && lookOver(result, ask.kind, { input: inputText, name, keep: keep[ask.kind] });
   // 文がアプリの外へ出るのは、ここだけ
   const send = async () => {
     const text = passText(result, seen);
@@ -159,6 +163,13 @@ function Result({ saveError, result, setResult, inputText, name, onSave, saved, 
         <Text style={s.label}>{T.noteLabel}</Text>
         <TextInput style={s.input} multiline accessibilityLabel={T.noteLabel} value={result.note || ""} placeholder={T.notePh} onChangeText={(v) => edit({ ...result, note: v })} />
         <Text style={s.note}>{T.noteHint}</Text>
+        {formNote !== null && (
+          <View style={s.notice}>
+            <Text style={s.body}>{T.noteDiffers}</Text>
+            <Text style={s.body}>{formNote.trim() ? formNote : T.noteEmpty}</Text>
+            <Btn kind="sub" label={T.noteUse} onPress={() => edit({ ...result, note: formNote })} />
+          </View>
+        )}
       </View>
       {KINDS.map((kind) => (
         <View key={kind} style={s.card}>
@@ -166,19 +177,22 @@ function Result({ saveError, result, setResult, inputText, name, onSave, saved, 
           {FIELDS[kind].map((field) => (
             <View key={field}>
               {FIELDS[kind].length > 1 && <Text style={s.label}>{FIELD_LABEL[field]}</Text>}
-              <TextInput style={s.input} multiline contextMenuHidden accessibilityLabel={`${KIND_LABEL[kind]} ${FIELD_LABEL[field]}`} value={fieldValue(result, kind, field)}
-                onChangeText={(v) => edit(setField(result, kind, field, v))} />
+              {editing === kind ? (
+                <TextInput style={s.input} multiline contextMenuHidden accessibilityLabel={`${KIND_LABEL[kind]} ${FIELD_LABEL[field]}`} value={fieldValue(result, kind, field)}
+                  onChangeText={(v) => edit(setField(result, kind, field, v))} />
+              ) : <Text selectable={false} style={s.body}>{fieldValue(result, kind, field)}</Text>}
             </View>
           ))}
+          <Btn kind="sub" label={editing === kind ? T.editDone : T.edit} onPress={() => (editing === kind ? setEditing(null) : start(kind))} />
           <Issues issues={issues[kind]} onReplace={replace(kind)} />
           <Text style={[s.note, { color: C.caution }]}>{T.always}</Text>
           {ask?.kind === kind ? (
             <Gate how={ask.how} seen={seen} note={result.note || ""} onGo={send} onBack={() => setAsk(null)}
-              onDrop={(x) => setResult(dropSentence(result, kind, x))} onKeep={(x) => setKeep([...keep, x.text])} />
+              onDrop={(x) => setResult(dropSentence(result, kind, x))} onKeep={(x) => setKeep({ ...keep, [kind]: [...(keep[kind] || []), x.text] })} />
           ) : (
             <View style={s.row}>
-              <View style={{ flex: 1 }}><Btn kind="sub" label={T.copy} onPress={() => setAsk({ kind, how: "copy" })} /></View>
-              <View style={{ flex: 1 }}><Btn kind="sub" label={T.share} onPress={() => setAsk({ kind, how: "share" })} /></View>
+              <View style={{ flex: 1 }}><Btn kind="sub" label={T.copy} onPress={() => openGate(kind, "copy")} /></View>
+              <View style={{ flex: 1 }}><Btn kind="sub" label={T.share} onPress={() => openGate(kind, "share")} /></View>
             </View>
           )}
           <Btn kind="sub" label={T.report} onPress={() => onReport(kind, bodyText(result, kind))} />
@@ -246,7 +260,19 @@ function SavedList({ items, onOpen, onRemove, onBack }) {
   );
 }
 
-function Settings({ pur, consent, onWithdraw, onConsent, onBought, onBack }) {
+function Settings({ pur, paused, onCheck, consent, onWithdraw, onConsent, onBought, onBack }) {
+  const [checking, setChecking] = useState(false);
+  const [unknown, setUnknown] = useState(false);
+  // 月の上限で止まっている間は売らない(買っても使えないため)。買う直前に、もう一度サーバーに確かめる。確かめられないときも売らない
+  const buy = async (kind) => {
+    setChecking(true); setUnknown(false);
+    const st = await onCheck();
+    setChecking(false);
+    if (!st) { setUnknown(true); return; }
+    if (st.paused) return;
+    if (await pur.buy(kind)) onBought();
+  };
+  const locked = pur.busy || checking || paused;
   return (
     <Page>
       <Text style={s.h1}>{T.settings}</Text>
@@ -254,11 +280,13 @@ function Settings({ pur, consent, onWithdraw, onConsent, onBought, onBack }) {
         <Text style={s.h2}>{T.planTitle}</Text>
         <Text style={s.body}>{fmt(T.planBody, { paid: PAID_PER_DAY, free: FREE_PER_DAY })}</Text>
         <Text style={s.note}>{T.planLimit}</Text>
+        {paused && <Text accessibilityLiveRegion="polite" style={[s.body, { color: C.caution }]}>{T.planPaused}</Text>}
+        {unknown && <Text accessibilityLiveRegion="polite" style={[s.body, { color: C.caution }]}>{T.buyCheckFailed}</Text>}
         {pur.pro ? <Text style={s.body}>{T.isMember}</Text>
           : pur.ready ? (
             <>
-              {pur.has("monthly") && <Btn label={fmt(T.buyMonthly, { price: pur.price("monthly") })} onPress={async () => { if (await pur.buy("monthly")) onBought(); }} disabled={pur.busy} />}
-              {pur.has("yearly") && <Btn label={fmt(T.buyYearly, { price: pur.price("yearly") })} onPress={async () => { if (await pur.buy("yearly")) onBought(); }} disabled={pur.busy} />}
+              {pur.has("monthly") && <Btn label={fmt(T.buyMonthly, { price: pur.price("monthly") })} onPress={() => buy("monthly")} disabled={locked} />}
+              {pur.has("yearly") && <Btn label={fmt(T.buyYearly, { price: pur.price("yearly") })} onPress={() => buy("yearly")} disabled={locked} />}
             </>
           ) : pur.loadFailed ? (
             <>
@@ -311,7 +339,7 @@ function Main() {
     setStatus(await fetchStatus(id)); // 電波が悪くても画面は先に出す
   })(); }, []);
 
-  const refresh = useCallback(async () => { if (deviceId) setStatus(await fetchStatus(deviceId)); }, [deviceId]);
+  const refresh = useCallback(async () => { const st = deviceId ? await fetchStatus(deviceId) : null; if (st) setStatus(st); return st; }, [deviceId]);
   const inputIssues = useMemo(() => findIssues(Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n")), [form]);
 
   const personal = useMemo(() => findPersonal(Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n")), [form]);
@@ -339,15 +367,27 @@ function Main() {
   // 保存した文を書きかえたら、そのまま保存し直す(このスマホの中だけ)
   const keep = (id, r) => updateItem(id, r).then((x) => { setItems(x); setSaveError(false); }).catch(() => setSaveError(true));
   const setResultAndKeep = (r) => {
-    if (opened) { setOpened({ ...opened, result: r }); keep(opened.id, r); return; }
-    setLast({ ...last, result: r });
-    if (last.savedId) keep(last.savedId, r);
+    // 注意書きは、入力の画面と同じ物を持つ(作り直しても消えないように)。前に保存した別の商品の注意書きは、混ぜない
+    const mine = !!last && (!opened || opened.id === last.savedId);
+    if (mine && r.note !== cur.result.note && form.name.trim() === last.title) setForm((f) => ({ ...f, note: r.note }));
+    if (opened) setOpened({ ...opened, result: r });
+    if (mine) setLast({ ...last, result: r });
+    const id = opened ? opened.id : last.savedId;
+    if (id) keep(id, r);
   };
   const saveLast = async () => {
     try { const x = await saveItem({ title: last.title, tone: last.tone, result: last.result }); setItems(x); setLast((v) => ({ ...v, savedId: x[0].id })); setSaveError(false); }
     catch { setSaveError(true); }
   };
   const cur = opened || last;
+  // 「さっきつくった文にもどる」:同じ商品なら、入力の画面で直した注意書きを付ける。商品名が変わっていれば付けず、違うことを画面で知らせる
+  const backToLast = () => {
+    setOpened(null); setScreen("result");
+    if (form.name.trim() !== last.title || form.note === (last.result.note || "")) return;
+    const r = { ...last.result, note: form.note };
+    setLast({ ...last, result: r });
+    if (last.savedId) keep(last.savedId, r);
+  };
 
   // Android の「戻る」ボタン
   useEffect(() => {
@@ -362,7 +402,7 @@ function Main() {
 
   if (screen === "loading") return <SafeAreaView style={s.root}><ActivityIndicator style={{ marginTop: 80 }} color={C.main} /></SafeAreaView>;
 
-  const left = status ? fmt(status.paid ? T.leftPaid : T.leftFree, { n: status.left, max: status.paid ? PAID_PER_DAY : FREE_PER_DAY }) : "";
+  const left = status?.paused ? T.leftPaused : status ? fmt(status.paid ? T.leftPaid : T.leftFree, { n: status.left, max: status.paid ? PAID_PER_DAY : FREE_PER_DAY }) : "";
 
   return (
     <SafeAreaView style={s.root}>
@@ -415,10 +455,10 @@ function Main() {
               </View>
             </View>
           ) : <Btn label={T.make} onPress={make} disabled={!form.name.trim()} />}
-          {!!last && <Btn kind="sub" label={T.backToResult} onPress={() => { setOpened(null); setScreen("result"); }} />}
+          {!!last && <Btn kind="sub" label={T.backToResult} onPress={backToLast} />}
           <View style={s.row}>
             <View style={{ flex: 1 }}><Btn kind="sub" label={T.toSaved} onPress={() => setScreen("saved")} /></View>
-            <View style={{ flex: 1 }}><Btn kind="sub" label={T.settings} onPress={() => setScreen("settings")} /></View>
+            <View style={{ flex: 1 }}><Btn kind="sub" label={T.settings} onPress={() => { refresh(); setScreen("settings"); }} /></View>
           </View>
           <Links />
         </Page>
@@ -428,6 +468,7 @@ function Main() {
       )}
       {screen === "result" && cur && (
         <Result result={cur.result} name={cur.title} setResult={setResultAndKeep} inputText={cur.input || ""} saved={!!opened || !!last?.savedId}
+          formNote={!opened && form.note !== (last.result.note || "") ? form.note : null}
           saveError={saveError} onReport={(kind, text) => { if (!text.trim()) return; setReport({ kind, text: text.slice(0, REPORT_MAX) }); setScreen("report"); }} onSave={opened ? null : saveLast} onBack={() => setScreen(opened ? "saved" : "home")} />
       )}
       {screen === "report" && report && <Report report={report} deviceId={deviceId} onBack={() => setScreen("result")} />}
@@ -439,7 +480,7 @@ function Main() {
           onOpen={(x) => { setOpened({ id: x.id, result: x.result, title: x.title }); setScreen("result"); }} />
       )}
       {screen === "settings" && (
-        <Settings pur={pur} consent={consent} onBought={refresh}
+        <Settings pur={pur} paused={!!status?.paused} onCheck={refresh} consent={consent} onBought={refresh}
           onWithdraw={async () => { await saveConsent(false); setConsent(false); }}
           onConsent={() => setScreen("consent")} onBack={() => setScreen("home")} />
       )}

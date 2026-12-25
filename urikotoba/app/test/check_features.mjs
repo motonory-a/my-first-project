@@ -101,7 +101,7 @@ const CFG = (url) => [/config\.js$/, `export const API_URL=${JSON.stringify(url)
   check("初めて開いたとき(まだ同意していない)は同意の画面から始まる", /setScreen\(agreed \? "home" : "consent"\)/.test(app));
   check("設定から同意を取り消せる", /saveConsent\(false\)/.test(app) && /T\.consentWithdraw/.test(app));
   check("同意の画面・入力の画面・設定から、プライバシーポリシー・利用規約・特商法の表記を開ける", (app.match(/<Links \/>/g) || []).length >= 3 && /PRIVACY_URL/.test(app) && /TERMS_URL/.test(app) && /TOKUSHOHO_URL/.test(app));
-  check("コピー・共有のボタンは、文を出さずに確認を開くだけ(出すのは確認を通ったあと。くわしくは check_gate.mjs)", (app.match(/onPress=\{\(\) => setAsk\(\{ kind, how: "(?:copy|share)" \}\)\}/g) || []).length === 2);
+  check("コピー・共有のボタンは、文を出さずに確認を開くだけ(出すのは確認を通ったあと。くわしくは check_gate.mjs)", (app.match(/onPress=\{\(\) => openGate\(kind, "(?:copy|share)"\)\}/g) || []).length === 2);
   check("言い換え候補を押すと、その欄の言葉が置き換わる", /replaceWord\(fieldValue\(result, kind, x\.field\), x, alt\)/.test(app));
   check("報告で送るのはAIの文だけ(お店の注意書きは送らない)", /onReport\(kind, bodyText\(result, kind\)\)/.test(app));
   check("書きかえるたびに言葉のチェックをやり直す(checkResult を result から計算)", /useMemo\(\(\) => checkResult\(result, inputText\), \[result, inputText\]\)/.test(app));

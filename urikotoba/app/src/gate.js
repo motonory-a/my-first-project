@@ -15,8 +15,11 @@ export function lookOver(result, kind, { input = "", name = "", keep = [] } = {}
     return pieces(value, tags).filter((p) => bad.some((x) => x.index < p.end && x.index + x.word.length > p.start))
       .map((p) => ({ field, start: p.start, end: p.end, text: p.text.trim(), reason: bad.find((x) => x.index < p.end && x.index + x.word.length > p.start).reason }));
   }).filter((x) => !keep.includes(x.text));
-  const list = fields.flatMap(({ value, tags }) => (tags ? pieces(value, true).flatMap((p) => unproven(p.text, facts)) : unproven(value, facts)));
-  return { kind, text: kindText(result, kind), red, list: list.filter((x) => !red.some((r) => r.text === x.text)) };
+  const other = (xs) => xs.filter((x) => !red.some((r) => r.text === x.text));
+  // ハッシュタグは1行にまとめる(名前は、いちばん大事な物を付ける)
+  const line = (xs) => (xs.length ? [{ text: xs.map((x) => x.text).join(" "), label: (xs.find((x) => x.label !== "other") || xs[0]).label }] : []);
+  const list = fields.flatMap(({ value, tags }) => (tags ? line(other(pieces(value, true).flatMap((p) => unproven(p.text, facts)))) : other(unproven(value, facts))));
+  return { kind, text: kindText(result, kind), red, list };
 }
 
 // 外へ出してよい文。確認(seen)を見せていない・そのあと文が変わった・赤い文が決まっていない、のどれかなら空
