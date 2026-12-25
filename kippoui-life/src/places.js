@@ -22,6 +22,27 @@ function chome(s){
     return (t?(t>1?digits[t-1]:'')+'十':'')+(digits[d%10-1]||'')+'丁目';
   });
 }
+// 町名だけの完全一致用。座標は一致した行だけ数値に展開する。
+
+function byTown(text){
+  const needle=text+'|';
+  const out=[];
+  for(let i=0;i<index.length;i++){
+    const raw=cities[i][6];
+    // 座標を含む全件の展開を避ける。表記ゆれのある行だけ正規化する。
+    const needsFold=(text.includes('ケ')&&raw.includes('ヶ'))||
+      (text.includes('-')&&/[－‐ー−]/.test(raw))||
+      (/[0-9]/.test(text)&&/[０-９]/.test(raw));
+    if(!raw.includes(needle)&&!needsFold)continue;
+    const city=index[i];
+    for(const item of raw.split(';')){
+      if(!needsFold&&!item.startsWith(needle))continue;
+      const [name,y,x]=item.split('|');
+      if(norm(name)===text)out.push({label:city.pref+city.city+name,lat:+y,lon:+x});
+    }
+  }
+  return out;
+}
 function lookup(input){
   const text=chome(norm(input.normalize('NFKC')));
   if(!text)return [];
@@ -41,7 +62,11 @@ function lookup(input){
     const label=norm(m.label);
     return label.endsWith(text)||text.endsWith(label)?2:text.includes(label)?1:0;
   };
-  if(matches.length)return matches.sort((a,b)=>rank(b)-rank(a)).slice(0,30);
+  const towns=matches.length && matches.some(m=>rank(m)===2) ? [] : byTown(text);
+  if(towns.length||matches.length){
+    const sorted=matches.sort((a,b)=>rank(b)-rank(a));
+    return [...towns,...sorted.slice(0,30).filter(m=>!towns.some(t=>t.label===m.label))];
+  }
   return search(text).filter(valid).map(({lat,lon,label,lvl})=>({lat,lon,label:lvl===1?label+'（市区町村の目安）':label}));
 }
 function span(p,km){return {lat:km/111.32,lon:km/(111.32*Math.max(0.01,Math.cos(p.lat*Math.PI/180)))}}

@@ -68,3 +68,15 @@ test('参照版から再生成した全町と検索処理の指紋',()=>{
     ['src/searchSite.js','57457d9404faaf70d9243afdc304969ce9053ff080df1a9c70c6009c504f594f']
   ])a.equal(createHash('sha256').update(fs.readFileSync(require.resolve('../'+path))).digest('hex'),expected,path);
 });
+
+test('町名だけでも全48地域の正しい自治体が選べる',()=>{
+  for(const [,pref,city,name] of require('./regions.json')){
+    for(const query of [name,city+name]){
+      a.ok(lookup(query).some(m=>m.label===pref+city+name),query);
+    }
+  }
+  const hits=lookup('幸町');
+  a.ok(hits.some(m=>m.label==='埼玉県川越市幸町'));
+  a.ok(new Set(hits.map(m=>m.label)).size>1);
+  a.ok(hits.every(m=>!m.label.includes('目安')));
+});
