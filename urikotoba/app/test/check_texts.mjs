@@ -27,8 +27,11 @@ const kana = noComments.match(/[\u3041-\u3096\u30A1-\u30FA\u4E00-\u9FFF]+/g) || 
 check("App.js に日本語の文言を直接書いていない(全部 src/texts.js に置く)", kana.length === 0, `(${kana.slice(0, 5).join(",")})`);
 
 // 2. 使っている文言が全部ある・使っていない文言がない
-const used = new Set([...app.matchAll(/\bT\.([A-Za-z]+)/g)].map((m) => m[1]));
+const used = new Set([...app.matchAll(/\bT\.([A-Za-z_0-9]+)/g)].map((m) => m[1]));
 // 購入のお知らせ(pur.msg)は T[pur.msg] で出す
+// 並べる文の名前(fact_…)は T[`fact_${x.label}`] で出す
+if (/T\[`fact_\$\{x\.label\}`\]/.test(app)) Object.keys(T).filter((k) => k.startsWith("fact_")).forEach((k) => used.add(k));
+if (/T\.noteHead/.test(fs.readFileSync(p("src/compose.js"), "utf8"))) used.add("noteHead");
 const msgKeys = [...fs.readFileSync(p("src/purchases.js"), "utf8").matchAll(/setMsg\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/"([A-Za-z]+)"/g)].map((x) => x[1]));
 msgKeys.forEach((k) => used.add(k));
 const missing = [...used].filter((k) => !(k in T));
@@ -57,7 +60,9 @@ check("限定・値引きは入力に書いたときだけ文に入る、と伝�
 check("回数の表示(無料・会員)", fmt(T.leftFree, { n: 2, max: 3 }) === "今日はあと2回つくれます(無料は1日3回)" && fmt(T.leftPaid, { n: 49, max: 50 }) === "今日はあと49回つくれます(会員は1日50回)");
 check("会員の説明に1日50回・無料1日3回", fmt(T.planBody, { paid: 50, free: 3 }) === "1日50回まで文をつくれます(無料は1日3回)。");
 check("無料の回数を使い切ったときの文言で会員の回数(50回)を伝える", /50回/.test(ERROR_TEXT.free_used_up));
-check("何も見つからない時も、読んで確かめるよう伝える(機械の見のがしがあるため)", /機械では/.test(T.noIssue) && /確かめて/.test(T.noIssue));
+check("どの文にも、いつも注意が付く(機械の見のがしがあるため)", /確かめてください/.test(T.always) && /確かめてください/.test(T.gateListNone) && /見のがす/.test(T.gateListNone));
+check("写す前の確認に、効き目・成分や日持ち・数字と期間の3つがある", /効き目/.test(T.gate1) && /アレルギー/.test(T.gate2) && /成分や日持ち/.test(T.gate2) && /数字と期間/.test(T.gate3));
+check("会員のお申し込みの前に、全体の上限で会員も止まることがあると伝える", /会員の方も/.test(T.planLimit) && /T\.planLimit/.test(app));
 check("問い合わせ先は info@ryuride.co.jp", /export const CONTACT_MAIL = "info@ryuride\.co\.jp";/.test(cfgSrc) && /\{mail\}/.test(T.contact));
 
 // 4. サーバー・料金と同じ決まり

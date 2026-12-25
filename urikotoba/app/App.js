@@ -1,22 +1,23 @@
 // ウレコトバ
 // 商品名・特徴・値段・お店の雰囲気を入れる → AIが販促の文を4種類つくる(Instagram・POP・LINE・ネットショップ)。
-// 危ない言い切り(景品表示法・薬機法)は、AIへの指示とあとの機械チェックの二重で防ぐ。見つかったら言い換え候補を出す。
+// AIは本当でないことを書くことがある。だから、機械が何か見つけたかどうかに関係なく、文を写す前にいつも確認を見せる(src/gate.js)。
 // 入力をAIに送るのは、同意の画面で「同意してはじめる」を押した後だけ(Apple の決まり 5.1.2)。
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { SafeAreaView, ScrollView, View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Linking, Alert, Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
-import { T, ERROR_TEXT, FORM, TONES, CATEGORIES, KIND_LABEL, FIELD_LABEL, INPUT_LIMITS, fmt } from "./src/texts.js";
-import { FIELDS, KINDS, checkResult, findIssues, replaceWord, fieldValue, hasNg } from "./src/checker.js";
+import { T, ERROR_TEXT, FORM, TONES, CATEGORIES, KIND_LABEL, FIELD_LABEL, INPUT_LIMITS, NOTE_MAX, fmt } from "./src/texts.js";
+import { FIELDS, KINDS, checkResult, findIssues, replaceWord, fieldValue } from "./src/checker.js";
 import { PRIVACY_URL, TERMS_URL, TOKUSHOHO_URL, CONTACT_MAIL, MANAGE_URL, FREE_PER_DAY, PAID_PER_DAY } from "./src/config.js";
 import { findPersonal } from "./src/personal.js";
 import { getDeviceId, loadConsent, saveConsent } from "./src/device.js";
 import { generate, fetchStatus } from "./src/api.js";
 import { loadSaved, saveItem, updateItem, deleteItem } from "./src/storage.js";
-import { kindText, setField } from "./src/compose.js";
+import { setField } from "./src/compose.js";
+import { lookOver, passText, dropSentence } from "./src/gate.js";
 import { usePurchases } from "./src/purchases.js";
 
-const C = { main: "#E8762B", ink: "#2B2622", sub: "#6E6259", bg: "#FFF8F1", line: "#F0DCCB", ng: "#C0392B", caution: "#B7791F", ok: "#2E7D4F" };
-const EMPTY_FORM = { name: "", features: "", price: "", mood: "", season: "", category: "other" };
+const C = { main: "#E8762B", ink: "#2B2622", sub: "#6E6259", bg: "#FFF8F1", line: "#F0DCCB", ng: "#C0392B", caution: "#B7791F" };
+const EMPTY_FORM = { name: "", features: "", price: "", mood: "", season: "", category: "other", note: "" };
 
 function Btn({ label, onPress, kind = "main", disabled }) {
   return (
@@ -49,9 +50,8 @@ function Links() {
   );
 }
 
-// 見つかった危ない言葉と、言い換え候補(押すとその場で置き換わる)
+// 見つかった危ない言葉と、言い換え候補(押すとその場で置き換わる)。赤い言葉は、言葉だけ替えると文がこわれるので、候補を出さない
 function Issues({ issues, onReplace }) {
-  if (!issues.length) return <Text style={[s.note, { color: C.ok }]}>{T.noIssue}</Text>;
   return issues.map((x, i) => (
     <View key={`${x.field}-${x.index}-${i}`} style={[s.issue, { borderColor: x.level === "ng" ? C.ng : C.caution }]}>
       <Text style={[s.issueHead, { color: x.level === "ng" ? C.ng : C.caution }]}>
@@ -59,8 +59,9 @@ function Issues({ issues, onReplace }) {
       </Text>
       <Text style={s.note}>{x.reason}</Text>
       <View style={s.grid}>
-        {x.alts.length > 0 && <Text style={s.note}>{T.replaceLabel}</Text>}
-        {x.alts.map((a) => (
+        {x.level === "ng" && <Text style={s.note}>{T.rewriteNg}</Text>}
+        {x.level !== "ng" && x.alts.length > 0 && <Text style={s.note}>{T.replaceLabel}</Text>}
+        {x.level !== "ng" && x.alts.map((a) => (
           <Pressable key={a} accessibilityRole="button" onPress={() => onReplace(x, a)} style={s.alt}><Text style={s.altText}>{a}</Text></Pressable>
         ))}
       </View>
@@ -86,59 +87,88 @@ function Consent({ onAgree, onLater }) {
   );
 }
 
-// AIの文から外した文の知らせ。押すと、何を外したかと元の文が見える
-function Removed({ n, list }) {
-  const [open, setOpen] = useState(false);
-  if (!n) return null;
+// 写す前の確認。いつも出る(何も見つからなくても出る)
+function Gate({ how, seen, note, onDrop, onKeep, onGo, onBack }) {
+  const others = seen.list.filter((x) => x.label === "other");
   return (
-    <View style={s.notice}>
-      <Text style={s.body}>{fmt(T.removedNote, { n })}</Text>
-      {open && list.map((x) => (
-        <View key={`${x.kind}-${x.field}`} style={{ gap: 4, marginTop: 10 }}>
-          <Text style={s.h3}>{KIND_LABEL[x.kind]} {FIELD_LABEL[x.field]}</Text>
-          <Text style={s.label}>{T.removedGone}</Text>
-          {x.gone.map((g, i) => <Text key={i} style={s.body}>{g}</Text>)}
-          <Text style={s.label}>{T.removedBefore}</Text>
-          <Text style={s.note}>{x.before}</Text>
+    <View style={[s.notice, { gap: 8 }]}>
+      <Text style={s.h3}>{T.gateTitle}</Text>
+      {[T.gate1, T.gate2, T.gate3].map((x) => <Text key={x} style={s.body}>{x}</Text>)}
+      {seen.red.length > 0 && <Text style={[s.h3, { color: C.ng }]}>{T.gateRed}</Text>}
+      {seen.red.map((x) => (
+        <View key={`${x.field}-${x.start}`} style={[s.issue, { borderColor: C.ng }]}>
+          <Text style={s.body}>{x.text}</Text>
+          <Text style={s.note}>{x.reason}</Text>
+          <Btn kind="sub" label={T.redDrop} onPress={() => onDrop(x)} />
+          <Btn kind="sub" label={T.redKeep} onPress={() => onKeep(x)} />
         </View>
       ))}
-      {list.length > 0 && <View style={{ marginTop: 10 }}><Btn kind="sub" label={open ? T.removedClose : T.removedOpen} onPress={() => setOpen(!open)} /></View>}
+      <Text style={s.h3}>{seen.list.length ? T.gateList : T.gateListNone}</Text>
+      {seen.list.filter((x) => x.label !== "other").map((x, i) => (
+        <View key={i} style={[s.issue, { borderColor: C.caution }]}>
+          <Text style={s.note}>{T[`fact_${x.label}`]}</Text>
+          <Text style={s.body}>{x.text}</Text>
+        </View>
+      ))}
+      {others.length > 0 && <Text style={s.note}>{T.fact_other}</Text>}
+      {others.map((x, i) => <Text key={i} style={s.note}>{x.text}</Text>)}
+      <Text style={s.h3}>{note.trim() ? T.gateNote : T.gateNoNote}</Text>
+      {!!note.trim() && <Text style={s.body}>{note}</Text>}
+      <Btn label={how === "share" ? T.gateShare : T.gateCopy} onPress={onGo} disabled={seen.red.length > 0} />
+      <Btn kind="sub" label={T.gateBack} onPress={onBack} />
     </View>
   );
 }
 
+// 文の欄は、長押しの「コピー」を出さない(contextMenuHidden。確認を通らずに写せてしまうため)
 // できあがった文(作った直後も、保存した文を開いたときも同じ画面)
-function Result({ removed, removedList, result, setResult, inputText, onSave, saved, onBack }) {
+function Result({ result, setResult, inputText, name, onSave, saved, onBack }) {
   const issues = useMemo(() => checkResult(result, inputText), [result, inputText]);
   const [msg, setMsg] = useState("");
-  const guard = (kind, then) => {
-    if (!hasNg(issues[kind])) return then();
-    Alert.alert(T.warnTitle, T.warnBody, [{ text: T.cancel, style: "cancel" }, { text: T.useAnyway, onPress: then }]);
+  const [ask, setAsk] = useState(null); // 確認を出しているところ { kind, how }
+  const [keep, setKeep] = useState([]); // 赤い文のうち「残す」と決めた物
+  const edit = (r) => { setAsk(null); setResult(r); }; // 書きかえたら、確認はやり直し
+  const seen = ask && lookOver(result, ask.kind, { input: inputText, name, keep });
+  // 文がアプリの外へ出るのは、ここだけ
+  const send = async () => {
+    const text = passText(result, seen);
+    if (!text) return;
+    if (ask.how === "share") await Share.share({ message: text }).catch(() => {});
+    else { await Clipboard.setStringAsync(text); setMsg(`${KIND_LABEL[ask.kind]}:${T.copied}`); }
+    setAsk(null);
   };
-  const copy = (kind) => guard(kind, async () => { await Clipboard.setStringAsync(kindText(result, kind)); setMsg(`${KIND_LABEL[kind]}:${T.copied}`); });
-  const share = (kind) => guard(kind, () => Share.share({ message: kindText(result, kind) }).catch(() => {}));
-  const replace = (kind) => (x, alt) => setResult(setField(result, kind, x.field, replaceWord(fieldValue(result, kind, x.field), x, alt)));
+  const replace = (kind) => (x, alt) => edit(setField(result, kind, x.field, replaceWord(fieldValue(result, kind, x.field), x, alt)));
   return (
     <ScrollView contentContainerStyle={s.page}>
       <Text style={s.h1}>{T.resultTitle}</Text>
       <Text style={s.note}>{T.editHint}</Text>
-      <Removed n={removed} list={removedList} />
       {!!msg && <View style={s.notice}><Text style={s.body}>{msg}</Text></View>}
+      <View style={s.card}>
+        <Text style={s.label}>{T.noteLabel}</Text>
+        <TextInput style={s.input} multiline value={result.note || ""} placeholder={T.notePh} maxLength={NOTE_MAX} onChangeText={(v) => edit({ ...result, note: v })} />
+        <Text style={s.note}>{T.noteHint}</Text>
+      </View>
       {KINDS.map((kind) => (
         <View key={kind} style={s.card}>
           <Text style={s.h2}>{KIND_LABEL[kind]}</Text>
           {FIELDS[kind].map((field) => (
             <View key={field}>
               {FIELDS[kind].length > 1 && <Text style={s.label}>{FIELD_LABEL[field]}</Text>}
-              <TextInput style={s.input} multiline value={fieldValue(result, kind, field)}
-                onChangeText={(v) => setResult(setField(result, kind, field, v))} />
+              <TextInput style={s.input} multiline contextMenuHidden value={fieldValue(result, kind, field)}
+                onChangeText={(v) => edit(setField(result, kind, field, v))} />
             </View>
           ))}
           <Issues issues={issues[kind]} onReplace={replace(kind)} />
-          <View style={s.row}>
-            <View style={{ flex: 1 }}><Btn kind="sub" label={T.copy} onPress={() => copy(kind)} /></View>
-            <View style={{ flex: 1 }}><Btn kind="sub" label={T.share} onPress={() => share(kind)} /></View>
-          </View>
+          <Text style={[s.note, { color: C.caution }]}>{T.always}</Text>
+          {ask?.kind === kind ? (
+            <Gate how={ask.how} seen={seen} note={result.note || ""} onGo={send} onBack={() => setAsk(null)}
+              onDrop={(x) => setResult(dropSentence(result, kind, x))} onKeep={(x) => setKeep([...keep, x.text])} />
+          ) : (
+            <View style={s.row}>
+              <View style={{ flex: 1 }}><Btn kind="sub" label={T.copy} onPress={() => setAsk({ kind, how: "copy" })} /></View>
+              <View style={{ flex: 1 }}><Btn kind="sub" label={T.share} onPress={() => setAsk({ kind, how: "share" })} /></View>
+            </View>
+          )}
         </View>
       ))}
       <Text style={s.note}>{T.checkNote}</Text>
@@ -176,6 +206,7 @@ function Settings({ pur, consent, onWithdraw, onConsent, onBought, onBack }) {
       <View style={s.card}>
         <Text style={s.h2}>{T.planTitle}</Text>
         <Text style={s.body}>{fmt(T.planBody, { paid: PAID_PER_DAY, free: FREE_PER_DAY })}</Text>
+        <Text style={s.note}>{T.planLimit}</Text>
         {pur.pro ? <Text style={s.body}>{T.isMember}</Text>
           : pur.ready ? (
             <>
@@ -212,8 +243,6 @@ export default function App() {
   const [savedNow, setSavedNow] = useState(false);
   const [items, setItems] = useState([]);
   const [asking, setAsking] = useState(false); // 個人の情報らしいものがあり、送ってよいか聞いているところ
-  const [removedList, setRemovedList] = useState([]); // 外した文と元の文(画面で見せるだけ。保存しない)
-  const [removed, setRemoved] = useState(0); // 使えない言い切りとして、サーバーが外した文の数
   const pur = usePurchases(deviceId);
 
   useEffect(() => { (async () => {
@@ -239,7 +268,7 @@ export default function App() {
     if (out.status) setStatus(out.status);
     if (!out.ok) { setMessage(ERROR_TEXT[out.error] || ERROR_TEXT.server_error); setScreen("home"); return; }
     setUsedInput(Object.keys(INPUT_LIMITS).map((k) => form[k]).join("\n")); setUsedTitle(form.name.trim());
-    setRemoved(out.removed || 0); setRemovedList(out.removedList || []); setResult(out.result); setSavedId(null); setSavedNow(false); setScreen("result");
+    setResult({ ...out.result, note: form.note }); setSavedId(null); setSavedNow(false); setScreen("result");
   };
 
   // 保存した文を書きかえたら、そのまま保存し直す(この iPhone の中だけ)
@@ -271,6 +300,11 @@ export default function App() {
               {f.key === "season" && <Text style={s.note}>{T.seasonNote}</Text>}
             </View>
           ))}
+          <View>
+            <Text style={s.label}>{T.noteLabel}({form.note.length}/{NOTE_MAX})</Text>
+            <TextInput style={s.input} value={form.note} placeholder={T.notePh} multiline maxLength={NOTE_MAX} onChangeText={(v) => setForm({ ...form, note: v })} />
+            <Text style={s.note}>{T.noteHint}</Text>
+          </View>
           <Text style={s.note}>{T.personalNote}</Text>
           {inputIssues.length > 0 && (
             <View style={s.card}>
@@ -308,13 +342,13 @@ export default function App() {
         <View style={[s.page, { alignItems: "center" }]}><ActivityIndicator size="large" color={C.main} /><Text style={s.body}>{T.making}</Text></View>
       )}
       {screen === "result" && result && (
-        <Result removed={savedId ? 0 : removed} removedList={removedList} result={result} setResult={setResultAndKeep} inputText={savedId ? "" : usedInput} saved={savedNow || !!savedId}
+        <Result result={result} name={usedTitle} setResult={setResultAndKeep} inputText={savedId ? "" : usedInput} saved={savedNow || !!savedId}
           onSave={savedId ? null : async () => { setItems(await saveItem({ title: usedTitle, tone, result })); setSavedNow(true); }}
           onBack={() => setScreen(savedId ? "saved" : "home")} />
       )}
       {screen === "saved" && (
         <SavedList items={items} onBack={() => setScreen("home")} onRemove={async (id) => setItems(await deleteItem(id))}
-          onOpen={(x) => { setResult(x.result); setSavedId(x.id); setUsedInput(""); setScreen("result"); }} />
+          onOpen={(x) => { setResult(x.result); setSavedId(x.id); setUsedInput(""); setUsedTitle(x.title); setScreen("result"); }} />
       )}
       {screen === "settings" && (
         <Settings pur={pur} consent={consent} onBought={refresh}

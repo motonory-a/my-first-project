@@ -1,6 +1,6 @@
 // アプリの大事な決まりが外れていないかを確かめる。 node test/check_features.mjs
 // ・入力は同意のあとでしか送らない ・送る中身は決まった欄だけ ・入力は保存しない(作った文の保存はこの iPhone の中だけ)
-// ・危ない言葉が残っているとコピー・共有の前に確認が出る ・鍵はアプリに入れない ・課金(月額・年額)は形だけ(鍵は空)
+// ・コピー・共有の前にはいつも確認が出る ・鍵はアプリに入れない ・課金(月額・年額)は形だけ(鍵は空)
 import fs from "fs";
 import path from "path";
 import { build } from "esbuild";
@@ -79,12 +79,11 @@ const CFG = (url) => [/config\.js$/, `export const API_URL=${JSON.stringify(url)
   check("初めて開いたとき(まだ同意していない)は同意の画面から始まる", /setScreen\(agreed \? "home" : "consent"\)/.test(app));
   check("設定から同意を取り消せる", /saveConsent\(false\)/.test(app) && /T\.consentWithdraw/.test(app));
   check("同意の画面・入力の画面・設定から、プライバシーポリシー・利用規約・特商法の表記を開ける", (app.match(/<Links \/>/g) || []).length >= 3 && /PRIVACY_URL/.test(app) && /TERMS_URL/.test(app) && /TOKUSHOHO_URL/.test(app));
-  check("危ない言葉が残っていると、コピー・共有の前に確認が出る", /if \(!hasNg\(issues\[kind\]\)\) return then\(\);/.test(app) && /const copy = \(kind\) => guard\(kind,/.test(app) && /const share = \(kind\) => guard\(kind,/.test(app));
+  check("コピー・共有のボタンは、文を出さずに確認を開くだけ(出すのは確認を通ったあと。くわしくは check_gate.mjs)", (app.match(/onPress=\{\(\) => setAsk\(\{ kind, how: "(?:copy|share)" \}\)\}/g) || []).length === 2);
   check("言い換え候補を押すと、その欄の言葉が置き換わる", /replaceWord\(fieldValue\(result, kind, x\.field\), x, alt\)/.test(app));
   check("書きかえるたびに言葉のチェックをやり直す(checkResult を result から計算)", /useMemo\(\(\) => checkResult\(result, inputText\), \[result, inputText\]\)/.test(app));
   check("入力の欄も、打つたびに危ない言葉を調べて知らせる", /const inputIssues = useMemo\(\(\) => findIssues\(/.test(app) && /T\.inputWarnTitle/.test(app));
   check("入力欄に上限の文字数を設定している(サーバーと同じ上限)", /maxLength=\{INPUT_LIMITS\[f\.key\]\}/.test(app));
-  check("コピーは expo-clipboard、共有は iPhone の共有の画面", /Clipboard\.setStringAsync\(kindText\(result, kind\)\)/.test(app) && /Share\.share\(\{ message: kindText\(result, kind\) \}\)/.test(app));
   check("4種類それぞれにコピーと共有のボタンがある", /KINDS\.map\(\(kind\) =>/.test(app) && /label=\{T\.copy\}/.test(app) && /label=\{T\.share\}/.test(app));
   check("保存した文の一覧から、開く・消すができる(消す前に確認)", /onOpen\(x\)/.test(app) && /T\.removeTitle/.test(app) && /deleteItem\(id\)/.test(app));
   check("設定に、自動更新の説明・購入の復元・サブスクリプションの確認がある", /T\.autoRenew/.test(app) && /T\.restore/.test(app) && /MANAGE_URL/.test(app));

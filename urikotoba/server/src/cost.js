@@ -20,7 +20,13 @@ export const TOKENS_PER_CHAR_MAX = 3;
 // AIへの依頼の決まった部分(役割・形式など)の余裕
 export const OVERHEAD_TOKENS = 200;
 
+// ---- 1か月の使いすぎ止め ----
+// ★代表が変えるのは、ここの1つだけ(円)。変えたら npm test を流し、npx wrangler deploy で公開し直す。
+//   全員合わせた1か月のAIの費用が、この金額をこえる前に止まる(会員も止まる)。0 にすると、すぐ全部止まる。
+export const MONTH_BUDGET_YEN = 2000;
+export const YEN_PER_USD = 157; // 計算に使う為替。大きく変わったら直す
+
 export const inputTokensMax = (systemChars, userChars) => (systemChars + userChars) * TOKENS_PER_CHAR_MAX + OVERHEAD_TOKENS;
 export const costUsd = (inTok, outTok) => (inTok * PRICE.inputUsdPerMTok + outTok * PRICE.outputUsdPerMTok) / 1e6;
-// 1日の費用の上限から、1日にAIを呼べる回数を決める(切り捨て)
+// 費用の上限(ドル)から、AIを呼べる回数を決める(切り捨て)
 export const callsForBudget = (budgetUsd, perCallUsd) => (perCallUsd > 0 ? Math.floor(budgetUsd / perCallUsd) : 0);
