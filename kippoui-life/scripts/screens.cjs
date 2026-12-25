@@ -72,6 +72,9 @@ async function bundle(){
         await tap('この地点を自宅に登録');await p.getByText(/この端末に登録/).waitFor();
         await tap('今日の方位');await p.getByText(/自宅\s+地図で指定/).waitFor();
         await tap('自宅・地図');await tap('自宅の登録を消す');
+        await p.getByText('端末に保存した自宅の登録を削除しますか？削除すると元に戻せません。',{exact:true}).waitFor();
+        await tap('登録を削除する');
+        await p.getByText('自宅の登録を消しました。',{exact:true}).waitFor();
         await tap('今日の方位');await p.getByText(/自宅\s+未登録/).waitFor();
         assert.equal(await p.evaluate(()=>window.unexpected),0);assert.deepEqual(errors,[]);
         console.log('PASS',width,height,scale);
