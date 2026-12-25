@@ -59,3 +59,7 @@ test("再生成忘れなし、外部通信のない描画、店ボタンは末�
   assert.equal(screen.match(/open\(/g)?.length,1);
   assert.match(screen,/open\(SHOP_URL\)[\s\S]*<\/Btn>\s*<\/Card>\s*<\/ScrollView>/);
 });
+
+test("全消去の前に保存した石と定期購入の扱いを説明する",()=>{
+  assert.match(read("App.js"),/confirmRemoval\("入力を全部消しますか？", "[^"]*保存した石の組み合わせも消えます。[^"]*定期購入は解約されません。", onReset\)/);
+});
