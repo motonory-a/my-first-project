@@ -1,4 +1,4 @@
-// Local React Native Web layout checks only. No compass reading is simulated here.
+// Local React Native Web layout checks only. Includes synthetic boundary readings after an explicit retry.
 const {build}=require('esbuild');
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
@@ -22,8 +22,8 @@ async function bundle(){
         'react-native-safe-area-context':`import {View} from 'react-native-web';
           export const SafeAreaProvider=({children})=><View style={{flex:1}}>{children}</View>;
           export const SafeAreaView=({children,style})=><View style={[style,{paddingTop:24,paddingBottom:24}]}>{children}</View>;`,
-        'expo-location':`export const Accuracy={Balanced:3},requestForegroundPermissionsAsync=async()=>({granted:false}),hasServicesEnabledAsync=async()=>{window.unexpected++;return true};
-          export const getCurrentPositionAsync=async()=>{window.unexpected++},watchHeadingAsync=getCurrentPositionAsync;`,
+        'expo-location':`export const Accuracy={Balanced:3},requestForegroundPermissionsAsync=async()=>({granted:!!window.allow}),hasServicesEnabledAsync=async()=>{if(!window.allow)window.unexpected++;return true};
+          export const getCurrentPositionAsync=async()=>{window.unexpected++},watchHeadingAsync=async cb=>{window.heading=cb;return {remove(){delete window.heading}}};`,
         'expo-secure-store':`const data=new Map();export const getItemAsync=async k=>data.get(k),setItemAsync=async(k,v)=>data.set(k,v),deleteItemAsync=async k=>data.delete(k),WHEN_UNLOCKED_THIS_DEVICE_ONLY=1;`
       }[a.path]}));
     }}]})).outputFiles[0].text;
@@ -55,6 +55,14 @@ async function bundle(){
         assert.equal(await p.getByPlaceholder('例 19900415').inputValue(),'19900415');
         assert.equal(await p.locator('body').innerText(),before);
         assert.equal(await p.evaluate(()=>window.unexpected),0);assert.deepEqual(errors,[]);
+        await p.evaluate(()=>{window.allow=true});
+        await tap('方位磁石');await tap('磁石で測る');
+        await p.waitForFunction(()=>typeof window.heading==="function");
+        for(const [angle,expected] of [[14.99,'北　14.9°'],[15,'北東　15°'],[344.99,'北西　344.9°'],[345,'北　345°'],[359.99,'北　359.9°'],[0,'北　0°']]){
+          await p.evaluate(trueHeading=>window.heading({trueHeading,accuracy:3}),angle);
+          await p.getByText(expected+'　真北',{exact:true}).waitFor();
+        }
+        assert.deepEqual(errors,[]);
         console.log('PASS',width,height,scale);
       }finally{await p.close()}
     }

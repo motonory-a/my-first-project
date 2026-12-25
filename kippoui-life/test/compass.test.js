@@ -59,3 +59,21 @@ test('拒否時は利用可能なセンサー・位置・サービスの呼び�
   a.deepEqual(calls,[]);
   a.deepEqual(results,[{reason:'位置情報が許可されていません。'}]);
 });
+
+test('境界直前も表示角と実測の方位が同じ。記録は元の精度',()=>{
+  const {degrees}=require('../src/compassLogic');
+  const {palOf,PJ}=require('../src/core');
+  for(const edge of [15,75,105,165,195,255,285,345,360]){
+    for(const delta of [-0.051,-0.05,-0.001,-1e-12,0,0.001,0.051]){
+      const angle=(edge+delta)%360;
+      const r=reading({trueHeading:angle,accuracy:3});
+      const shown=Number(degrees(angle).slice(0,-1));
+      a.equal(PJ[palOf(shown)],r.direction);
+      a.ok(shown>=0&&shown<360&&Math.abs(angle-shown)<0.1);
+      a.equal(record(r,'試験','12').angle,angle);
+    }
+  }
+  a.equal(degrees(14.99),'14.9°');
+  a.equal(degrees(15),'15°');
+  a.equal(degrees(97.78),'97.8°');
+});

@@ -1,5 +1,11 @@
 const {declination,palOf,PJ}=require('./core');
 const valid=n=>Number.isFinite(n)&&n>=0&&n<360;
+// 方位は実測値で決める。表示の丸めで次の区間に入るときだけ、手前の0.1度に留める。
+function degrees(angle){
+  const rounded=Math.round(angle*10)/10;
+  const crosses=rounded===360||palOf(rounded)!==palOf(angle);
+  return (crosses?Math.round(rounded*10-1)/10:rounded)+'°';
+}
 function reading(sample,point){
   if(!sample)return {reason:'方位を感知できません。'};
   const accuracy=['不明','低','中','高'][sample.accuracy]||'不明';
@@ -57,4 +63,4 @@ function watch(api,publish,timeout=15000){
   })().catch(()=>fail('この端末では方位を取得できません。'));
   return stop;
 }
-module.exports={reading,watch,record};
+module.exports={degrees,reading,watch,record};

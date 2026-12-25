@@ -3,10 +3,9 @@ import {AppState,Platform,Text,View} from 'react-native';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import {Action,Field,gap} from './controls';
-const {watch,record}=require('./compassLogic');
+const {watch,record,degrees}=require('./compassLogic');
 const trial=process.env.EXPO_PUBLIC_COMPASS_TRIAL==='1';
 const entry=i=>'kippoui.test.'+i;
-const degrees=n=>(Math.round(n*10)/10%360)+'°';
 function Log({value}){
   const [place,name]=useState(''),[angle,edit]=useState(''),[rows,setRows]=useState([]);
   const [busy,setBusy]=useState(true),[error,setError]=useState('');
@@ -37,7 +36,7 @@ function Log({value}){
     <Field label="地図の真北から時計回りの角度" keyboardType="decimal-pad" value={angle} onChangeText={edit}/>
     <Action disabled={busy||rows.length>=10||value.angle==null} onPress={()=>save(false)}>今の向きと差を記録</Action>
     {!!error&&<Text accessibilityRole="alert">{error}</Text>}
-    {rows.map((r,i)=><Text key={i}>{r.name}　端末 {degrees(r.angle)}　地図 {degrees(r.map)}　差 {degrees(r.diff)}　{r.mode}・精度{r.accuracy}</Text>)}
+    {rows.map((r,i)=><Text key={i}>{r.name}　端末 {degrees(r.angle)}　地図 {degrees(r.map)}　差 {Math.round(r.diff*10)/10}°　{r.mode}・精度{r.accuracy}</Text>)}
     <Action disabled={busy} onPress={()=>save(true)}>試験の記録を全件消す</Action>
   </View>;
 }
