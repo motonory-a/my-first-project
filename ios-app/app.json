@@ -14,7 +14,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1B1F4B"
+      "backgroundColor": "#F9D7DA"
     },
     "ios": {
       "bundleIdentifier": "jp.co.ryuride.tamashii",
@@ -35,14 +35,25 @@
           "color": "#1B1F4B",
           "defaultChannel": "daily"
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#F9D7DA",
+          "imageWidth": 160
+        }
       ]
     ],
     "android": {
       "package": "jp.co.ryuride.tamashii",
       "allowBackup": false,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/icon.png",
-        "backgroundColor": "#1B1F4B"
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundImage": "./assets/adaptive-background.png",
+        "backgroundColor": "#F9D7DA",
+        "monochromeImage": "./assets/adaptive-monochrome.png"
       },
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
