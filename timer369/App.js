@@ -321,9 +321,9 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
         <View style={s.chart}>
           {bars.map((b) => (
             <View key={b.day} style={s.col} accessibilityLabel={`${wd[b.weekday]} ${fmtDuration(lang, b.minutes)}`}>
-              <Text style={s.tiny}>{b.minutes > 0 ? b.minutes : ""}</Text>
+              <Text maxFontSizeMultiplier={1.5} style={s.tiny}>{b.minutes > 0 ? b.minutes : ""}</Text>
               <View style={[s.colBar, { height: Math.max(2, Math.round((b.minutes / max) * 120)), backgroundColor: b.isToday ? th.accent : b.future ? th.line : th.sub }]} />
-              <Text style={[s.tiny, b.isToday && { color: th.text }]}>{wd[b.weekday]}</Text>
+              <Text maxFontSizeMultiplier={1.5} style={[s.tiny, b.isToday && { color: th.text }]}>{wd[b.weekday]}</Text>
             </View>
           ))}
         </View>

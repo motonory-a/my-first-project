@@ -55,6 +55,8 @@ for (const lang of ["ja", "en"]) {
   h = await boot({ fresh: true, saved: { v: 1, settings: { ...PRO, lang } } });
   h.S.fontScale = 2;
   await h.press(lang === "ja" ? "記録" : "Records");
+  const cols = views(h, (st) => st.flex === 1 && st.justifyContent === "flex-end");
+  check(`${lang}:棒グラフの数字と曜日は1.5倍で止め、となりとくっつかない`, cols.length === 7 && cols.every((c) => texts(c).length === 2 && texts(c).every((x) => x.props.maxFontSizeMultiplier === 1.5)));
   const cards = views(h, (st) => st.borderRadius === 10);
   check(`${lang}:札は、横幅が枠までで止まり、中の文字は折り返す`, cards.length > 5 && cards.every((c) => flat(c.props.style).maxWidth === "100%" && texts(c).every((x) => flat(x.props.style).flexShrink === 1)));
   if (lang === "en") check("en:文字2倍では、上の2つのカードを縦に並べる(「sessions」の途中で折れない)", views(h, (st, n) => st.flexDirection === "column" && texts(n).length === 4).length === 1);
