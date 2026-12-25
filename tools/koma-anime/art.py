@@ -108,3 +108,33 @@ def front(c):
         dot(c,x,y,r,ink)
     for x,y in [(34,1460),(140,1730),(927,1635)]:
         poly(c,'68AC9C',(x,y),(x+103,y+45),(x+126,y+150),(x+27,y+100))
+
+@lru_cache(2)
+def strip_image(path):
+    with Image.open(path) as im:
+        return im.convert('RGB')
+
+def edges(height,n,values):
+    result=values or tuple(round(height*i/n) for i in range(n+1))
+    if len(result)!=n+1 or result[0]!=0 or result[-1]!=height or any(a>=b for a,b in zip(result,result[1:])):
+        raise ValueError('panelEdges は上端0から下端まで昇順で指定')
+    return result
+
+@lru_cache(12)
+def panel(path,j,n,values):
+    im=strip_image(path)
+    e=edges(im.height,n,values)
+    crop=im.crop((0,e[j-1],im.width,e[j]))
+    crop.thumbnail((1222,1560),Image.Resampling.LANCZOS)
+    return ca.ImageSurface.create_for_data(bytearray(crop.tobytes('raw','BGRX')),ca.FORMAT_RGB24,*crop.size)
+
+@lru_cache(24)
+def layer(path,w,h):
+    """Pre-size large transparent layers once, retaining zoom headroom."""
+    with Image.open(path) as src:
+        if max(src.size)>10000:raise ValueError(path)
+        if src.width<=w and src.height<=h:return image(path)
+        rgba=src.convert('RGBA')
+    rgba.thumbnail((w,h),Image.Resampling.LANCZOS)
+    buf=bytearray(rgba.convert('RGBa').tobytes('raw','BGRa'))
+    return ca.ImageSurface.create_for_data(buf,ca.FORMAT_ARGB32,*rgba.size)

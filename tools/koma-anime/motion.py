@@ -6,9 +6,13 @@ names='ゆっくり寄り ゆっくり引き 横すべり 縦すべり 急な寄
 def unit(x):
     return min(1,max(0,x))
 
+def ease(t):
+    t=unit(t)
+    return t*t*(3-2*t)
+
 def keys(t,*pairs):
     for (u,x),(v,y) in zip(pairs,pairs[1:]):
-        if t<=v:return x+(y-x)*unit((t-u)/(v-u))
+        if t<=v:return x+(y-x)*ease((t-u)/(v-u))
     return pairs[-1][1]
 
 def glide(t,n,start,end):
@@ -32,8 +36,8 @@ def camera(q,f):
     t=f/n
     x=y=0
     z=1+q.get('drift',0)*t
-    if 1 in m:z+=q.get('zoom',.08*n/120)*t
-    if 2 in m:z+=q.get('pull',.25)*(1-glide(f,max(1,n-q.get('hold',15)),0,10))
+    if 1 in m:z+=q.get('zoom',.08*n/119)*(ease(t) if q.get('ease') else t)
+    if 2 in m:z+=q.get('pull',.25)*(1-glide(f,max(1,n-q.get('hold',15)),8 if q.get("ease") else 0,10))
     if 3 in m:x=W*q.get('travel',.35)*(glide(f,n,6,10)-.5)
     if 4 in m:y=H*.4*(glide(f,max(1,n-12),0,8)-.5)
     if 5 in m:z*=keys(f,(0,1),(3,.97),(9,1.25),(11,1.28),(14,1.25))
@@ -63,12 +67,13 @@ def background(c,q,i):
     if 'bg' not in q:
         scenery(c,i)
         return
-    im=image(q['bg'])
+
     if 'panel' in q:
         # A deliberately framed comic panel, without cropping its lettering.
         j,n=q['panel']
         if not 1<=j<=n:raise ValueError('コマ番号')
-        ph=im.get_height()/n
+        im=panel(q["bg"],j,n,tuple(q.get("panelEdges",[])))
+        ph=im.get_height()
         s=min(940/im.get_width(),1200/ph)
         w,h=s*im.get_width(),s*ph
         color(c,q.get('paper','FAECD2'))
@@ -76,9 +81,10 @@ def background(c,q,i):
         c.save()
         c.rectangle((W-w)/2,(H-h)/2,w,h)
         c.clip()
-        paint(c,im,(W-w)/2,(H-h)/2-h*(j-1),w,h*n)
+        paint(c,im,(W-w)/2,(H-h)/2,w,h)
         c.restore()
         return
+    im=image(q['bg'])
     if im.get_format()==ca.FORMAT_ARGB32:
         raise ValueError('背景の透明部分をなくしてください')
     scale=max(W/im.get_width(),H/im.get_height())*q.get('bleed',1.06)
@@ -93,7 +99,7 @@ def background(c,q,i):
 
 def piece(c,q,key,rect=(0,0,W,H)):
     if key not in q:return False
-    paint(c,image(q[key]),*rect)
+    paint(c,layer(q[key],*q['_sizes'][key]) if key in q.get('_sizes',{}) else image(q[key]),*rect)
     return True
 
 def stones(c,q,f):
@@ -121,11 +127,11 @@ def stones(c,q,f):
 
 def actor(c,q,f,i,protected):
     m=q['types']
-    t=f/q['frames']
+    t=f/(q['frames']-1)
     j=f-q.get('cue',0)
     c.save()
-    if 11 in m:transform(c,z=1+.06*t)
-    if 14 in m:transform(c,y=keys(j,(0,1200),(2,1238),(8,-96),(12,0)))
+    if 11 in m:transform(c,z=1+.06*glide(f,q["frames"]-1,6,10))
+    if 14 in m:transform(c,y=keys(j,(0,810),(2,848),(8,-96),(12,0)))
     if 22 in m:
         transform(c,y=keys(j,(0,0),(3,38),(5,0)),z=keys(j,(4,1),(5,1.03),(9,1)))
     if 23 in m:
@@ -140,7 +146,11 @@ def actor(c,q,f,i,protected):
     rect=q.get('rect',[0,0,W,H])
     for r in q.get('protect',[]):protected.append(bounds(c,r))
     x,y,w,h=rect
+    if 'eyes' in q:
+        iw,ih=q['_original'][key]
+        q['_eyes']=[c.user_to_device(x+u*w/iw,y+v*h/ih) for u,v in q['eyes']]
     mid=x+w/2
+    if 16 in m and q.get("reaction"):transform(c,y=18*math.sin(math.pi*unit((f%45-15)/14))**2)
     if 16 in m:mid+=160 if key=='second' else -160
     cy=y+h*.55
     radius=min(255,w*.32)
@@ -187,7 +197,7 @@ def effects(c,q,f,protected):
                 dot(c,x,y,r,cream,.52+j%4*.1)
     if 26 in m:
         c.save()
-        transform(c,deg=2*f/q['frames'])
+        transform(c,deg=2*f/(q['frames']-1))
         poly(c,'FFFADB',(680,-60),(842,-60),(430,1940),(-220,1940),a=.4*unit(f/20))
         c.restore()
         for j in range(3):
@@ -213,6 +223,7 @@ def effects(c,q,f,protected):
 def draw(c,q,f,clip=None):
     m=q['types']
     t=f/(q['frames']-1)
+    if any(k in m for k in (11,12,13)):t=glide(f,q['frames']-1,6,10)
     i=q.get('tone',0)
     protected=[bounds(c,r) for r in q.get('screenProtect',[])]
     c.save()
@@ -256,7 +267,7 @@ def draw(c,q,f,clip=None):
             c.restore()
     if 30 in m:
         if clip is not None:paint(c,clip,0,0,W,H)
-        else:gem(c,540,1050-450*math.sin(math.pi*t),222,i)
+        else:gem(c,540,1050-450*math.sin(math.pi*t)**2,222,i)
     elif 17 in m:
         if 'actor' in q:raise ValueError('分割の最初の絵はbgに指定')
         if 'bg' not in q:gem(c,540,508,166,i)

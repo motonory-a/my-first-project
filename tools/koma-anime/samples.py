@@ -3,21 +3,27 @@ from koma import *
 import sys
 
 def sample(k):
-    q=dict(types=[k],demo=True,tone=k,frames=60,cue=14,drift=.012)
-    if k in [1,2,3,4,9,10,11,12,13,25,26,30]:q.pop('drift')
+    q=dict(types=[k],demo=True,tone=k,frames=60,cue=14)
+
     if k in [2,3,4,11,12,13]:q['frames']=90
+    q["frames"]={1:120,2:106,5:45,7:30,9:76,11:120,14:30,15:55,17:48,18:42,22:48,28:45}.get(k,q["frames"])
+    if k==14:q.update(cue=3)
     if k in [5,7,14,22,23,24,27,28]:
-        q['audio']=[dict(at=14 if k in [14,22,23,24] else 0,hz=185)]
+        q['audio']=[dict(at={14:5,22:14,23:20,24:5}.get(k,0),hz=185)]
     if k==6:
         q.update(frames=40,drift=0,audio=[dict(at=j,hz=260,length=7) for j in [0,10,20]])
     if k==8:q.update(frames=30,drift=0)
     if k==15:q.update(at=13,caption='ここだ！',audio=[dict(at=16,hz=380)])
     if k in (16,29):q.update(switch=30,audio=[dict(at=22,hz=580)])
+    if k==16:q.update(frames=90,switch=45,reaction=True,audio=[dict(at=37,hz=580)])
     if k==20:q.update(talk=[5,50],closures=[17,29],audio=[dict(at=j,hz=350,length=9) for j in (5,17,29,41)])
     if k==21:q.update(cue=22)
     if k==19:q.update(blinks=[22])
     if k==24:q.update(cue=5)
-    if k==30:q.update(frames=60)
+    if k==30:
+        q.update(frames=90)
+        return [dict(demo=True,types=[1],tone=2,frames=30,ease=True),q,
+                dict(demo=True,types=[8],tone=3,frames=30)]
     q['title']=f'{k:02}   /   {names[k-1]}'
     post={6:20,8:30}.get(k)
     return [q]+([dict(demo=True,types=[1],frames=post,tone=k+1,title=q['title'])] if post else [])
@@ -35,10 +41,9 @@ def board(q):
             x=24+i%5*208
             y=225+i//5*264
             t=f*sum(v['frames'] for v in cuts)//120
-            a=cuts[0]
-            if t>=a['frames']:
+            for a in cuts:
+                if t<a['frames']:break
                 t-=a['frames']
-                a=cuts[1]
             c.save()
             box(c,x,y,198,249,15,'254358')
             c.rectangle(x,y,198,191)

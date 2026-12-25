@@ -31,7 +31,7 @@
      "audio":[{"at":35,"hz":305,"length":9}]},
     {"set":"room","frames":90,"types":[20,19,25,15],"tone":0,"actor":"S5.png","mouth0":"S5-0.png","mouth1":"S5-1.png","mouth2":"S5-2.png",
      "half":"S5-half.png","closed":"S5-shut.png","blinks":[40],"drop":true,"talk":[10,80],"closures":[48],"drift":0.008,
-     "protect":[[240,690,475,420],[740,655,189,265]],"caption":"小声のつもりだった…","at":7,
+     "protect":[[240,690,475,420],[740,655,189,265]],"caption":"小声のつもりだった…","at":6,
      "voice":{"at":10,"length":70,"file":"06.wav"}},
     {"set":"room","frames":105,"types":[18,1,15],"tone":2,"actor":"K4.png","zoom":0.06,"gloom":true,
      "protect":[[370,685,465,432]],"caption":"…並べ直しです","at":12,"end":"毎朝7:30更新",
