@@ -50,14 +50,15 @@ export function Home({home,commit}){
   const [value,edit]=useState(''),[matches,show]=useState([]);
   const [point,setPoint]=useState(home),[note,tell]=useState('');
   const [busy,save]=useState(false),[waiting,wait]=useState(false);
+  const [confirming,askDelete]=useState(false);
   const seq=useRef(0);
   useEffect(()=>()=>{seq.current++},[]);
   function choose(p,message=''){
-    seq.current++;wait(false);setPoint(p);show([]);edit('');tell(message);
+    askDelete(false);seq.current++;wait(false);setPoint(p);show([]);edit('');tell(message);
   }
   async function current(){
     const request=++seq.current;
-    wait(true);tell('現在地を確認中です。住所でも選べます。');
+    askDelete(false);wait(true);tell('現在地を確認中です。住所でも選べます。');
     const timer=setTimeout(()=>{
       if(request===seq.current){seq.current++;wait(false);tell('現在地を確認できません。住所か地図で選べます。')}
     },15000);
@@ -70,7 +71,7 @@ export function Home({home,commit}){
   }
   async function apply(p){
     if(busy)return;
-    save(true);
+    askDelete(false);save(true);
     try{
       await commit(p);
       choose(p,p?'自宅をこの端末に登録しました。':'自宅の登録を消しました。');
@@ -81,10 +82,11 @@ export function Home({home,commit}){
     <Text accessibilityRole="header">自宅を選ぶ</Text>
     <Text>登録は任意です。市区町村と町名、または緯度,経度で検索できます。番地や建物名は不要です。</Text>
     <Field label="住所または座標" value={value} maxLength={100} placeholder="例 千代田区丸の内一丁目"
-      onChangeText={v=>{seq.current++;wait(false);edit(v);show([]);tell('')}}/>
+      onChangeText={v=>{askDelete(false);seq.current++;wait(false);edit(v);show([]);tell('')}}/>
     <Action disabled={!value.trim()} onPress={()=>{
       const hits=lookup(value);show(hits);setPoint(null);tell(hits.length?'町を選んでください。':'町が見つかりません。市区町村から入力してください。');
     }}>住所を検索</Action>
+    <Text>現在地を選ぶと、候補の表示に一度だけ位置を使います。登録を押すまで保存しません。許可しない場合は町名で探せます。</Text>
     <Action disabled={busy||waiting} onPress={current}>現在地から選ぶ（任意）</Action>
     {!point&&<Action onPress={()=>choose(home||lookup('千代田区丸の内一丁目')[0])}>
       {home?'登録した地点の地図を開く':'東京駅付近から地図を開く'}</Action>}
@@ -95,7 +97,11 @@ export function Home({home,commit}){
       <Action disabled={busy||waiting} onPress={()=>apply(point)}>この地点を自宅に登録</Action>
       <LocalMap point={point} choose={choose}/>
     </>}
-    <Action disabled={busy} onPress={()=>apply(null)}>自宅の登録を消す</Action>
+    {confirming ? <View style={gap}>
+      <Text accessibilityRole="alert">端末に保存した自宅の登録を削除しますか？削除すると元に戻せません。</Text>
+      <Action onPress={()=>askDelete(false)}>キャンセル</Action>
+      <Action disabled={busy} onPress={()=>apply(null)}>登録を削除する</Action>
+    </View> : <Action disabled={busy||waiting} onPress={()=>askDelete(true)}>自宅の登録を消す</Action>}
     <Text>登録した地点は端末の保護領域に保存します。地図は町名と座標の目安で、道路や建物の表示はありません。</Text>
     <Text>町丁目の位置　Geolonia 住所データ（CC BY 4.0）を開運の町から抽出して加工。https://creativecommons.org/licenses/by/4.0/</Text>
   </View>;

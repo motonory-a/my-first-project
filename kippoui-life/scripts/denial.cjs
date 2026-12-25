@@ -8,7 +8,10 @@ async function bundle(){
   return (await build({stdin:{contents:`
     import {createRoot} from 'react-dom/client';
     import App from './App';
-    createRoot(document.getElementById('root')).render(<App/>);`,resolveDir:root,loader:'jsx'},
+    const app=createRoot(document.getElementById('root'));
+    let version=0;
+    window.restart=()=>app.render(<App key={++version}/>);
+    window.restart();`,resolveDir:root,loader:'jsx'},
     loader:{'.js':'jsx'},jsx:'automatic',bundle:true,write:false,platform:'browser',
     define:{__DEV__:'false','process.env.NODE_ENV':'"production"','process.env.EXPO_PUBLIC_COMPASS_TRIAL':'"1"',global:'globalThis'},
     resolveExtensions:['.web.js','.js','.json'],plugins:[{name:'fixtures',setup(b){
@@ -23,8 +26,8 @@ async function bundle(){
           export const SafeAreaProvider=({children})=><View style={{flex:1}}>{children}</View>;
           export const SafeAreaView=({children,style})=><View style={[style,{paddingTop:24,paddingBottom:24}]}>{children}</View>;`,
         'expo-location':`export const Accuracy={Balanced:3},requestForegroundPermissionsAsync=async()=>({granted:!!window.allow}),hasServicesEnabledAsync=async()=>{if(!window.allow)window.unexpected++;return true};
-          export const getCurrentPositionAsync=async()=>{window.unexpected++},watchHeadingAsync=async cb=>{window.heading=cb;return {remove(){delete window.heading}}};`,
-        'expo-secure-store':`const data=new Map();export const getItemAsync=async k=>data.get(k),setItemAsync=async(k,v)=>data.set(k,v),deleteItemAsync=async k=>data.delete(k),WHEN_UNLOCKED_THIS_DEVICE_ONLY=1;`
+          export const getCurrentPositionAsync=async()=>{window.unexpected++},watchHeadingAsync=async (cb,fail)=>{if(window.noSensor){fail();return {remove(){}}}window.heading=cb;return {remove(){delete window.heading}}};`,
+        'expo-secure-store':`const data=window.db=new Map();export const getItemAsync=async k=>data.get(k),setItemAsync=async(k,v)=>data.set(k,v),deleteItemAsync=async k=>{window.deletes++;if(window.failDelete)throw Error("test");data.delete(k)},WHEN_UNLOCKED_THIS_DEVICE_ONLY=1;`
       }[a.path]}));
     }}]})).outputFiles[0].text;
 }
@@ -47,6 +50,10 @@ async function bundle(){
         await p.getByPlaceholder('例 19900415').fill('19900415');
         await tap('今日の方位を見る');await p.getByText(/^日盤の吉方位/).waitFor();
         const before=await p.locator('body').innerText();
+        await tap('利用規約・個人情報 / English');
+        await p.getByText('Privacy (draft)',{exact:true}).waitFor();
+        await tap('今日の方位へ戻る');
+        assert.equal(await p.locator('body').innerText(),before);
         await tap('方位磁石');await tap('磁石で測る');
         await p.getByText(/許可されていません/).waitFor();
         assert.equal(await p.getByText(/°\s+真北|°\s+磁北/).count(),0);
@@ -55,7 +62,47 @@ async function bundle(){
         assert.equal(await p.getByPlaceholder('例 19900415').inputValue(),'19900415');
         assert.equal(await p.locator('body').innerText(),before);
         assert.equal(await p.evaluate(()=>window.unexpected),0);assert.deepEqual(errors,[]);
-        await p.evaluate(()=>{window.allow=true});
+        await p.evaluate(()=>{window.allow=true;window.noSensor=true});
+        await tap('方位磁石');
+        await p.getByText(/方位センサーがない端末/).waitFor();
+        await tap('磁石で測る');
+        await p.getByText('方位センサーを利用できません。',{exact:true}).waitFor();
+        assert.equal(await p.getByText(/°\s+真北|°\s+磁北/).count(),0);
+        await tap('地図・文字で見る');
+        assert.equal(await p.locator('body').innerText(),before);
+        await tap('町名地図を開く');
+        await p.getByText(/候補の表示に一度/).waitFor();
+        assert.equal(await p.evaluate(()=>window.unexpected),0);
+        await p.evaluate(()=>{window.deletes=0});
+        await tap('東京駅付近から地図を開く');
+        await tap('この地点を自宅に登録');
+        await p.getByText('自宅をこの端末に登録しました。').waitFor();
+        const saved=await p.evaluate(()=>[...window.db]);
+        assert.equal(saved.length,1);
+        const reopen=async()=>{
+          await p.evaluate(()=>window.restart());
+          await p.getByPlaceholder('例 19900415').waitFor();
+          await tap('自宅・地図');
+          await p.getByText('自宅を選ぶ',{exact:true}).waitFor();
+        };
+        await tap('自宅の登録を消す');
+        assert.equal(await p.evaluate(()=>window.deletes),0,'確認前に削除された');
+        await tap('キャンセル');
+        await reopen();
+        await action('この地点を自宅に登録').waitFor();
+        assert.deepEqual(await p.evaluate(()=>[...window.db]),saved);
+        await p.evaluate(()=>{window.failDelete=true});
+        await tap('自宅の登録を消す');await tap('登録を削除する');
+        await p.getByText('端末の保存領域を確認してください。').waitFor();
+        assert.deepEqual(await p.evaluate(()=>[...window.db]),saved);
+        await reopen();
+        await action('この地点を自宅に登録').waitFor();
+        await p.evaluate(()=>{window.failDelete=false});
+        await tap('自宅の登録を消す');await tap('登録を削除する');
+        await p.getByText('自宅の登録を消しました。').waitFor();
+        await reopen();await action('東京駅付近から地図を開く').waitFor();
+        assert.deepEqual(await p.evaluate(()=>[window.deletes,window.db.size]),[2,0]);
+        await p.evaluate(()=>{window.noSensor=false});
         await tap('方位磁石');await tap('磁石で測る');
         await p.waitForFunction(()=>typeof window.heading==="function");
         for(const [angle,expected] of [[14.99,'北　14.9°'],[15,'北東　15°'],[344.99,'北西　344.9°'],[345,'北　345°'],[359.99,'北　359.9°'],[0,'北　0°']]){

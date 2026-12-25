@@ -17,7 +17,7 @@
         "CFBundleLocalizations": [
           "ja"
         ],
-        "NSLocationWhenInUseUsageDescription": "方位磁石の真北補正と、希望した時の現在地の取得に使います。住所や位置は送信しません。"
+        "NSLocationWhenInUseUsageDescription": "方位磁石で真北を補正する時と、現在地から自宅候補を選ぶ時に使います。位置は送信しません。許可せずに方位や町名地図を見られます。"
       }
     },
     "android": {
@@ -46,7 +46,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "方位磁石の真北補正と、希望した時の現在地の取得に使います。住所や位置は送信しません。",
+          "locationWhenInUsePermission": "方位磁石で真北を補正する時と、現在地から自宅候補を選ぶ時に使います。位置は送信しません。許可せずに方位や町名地図を見られます。",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "motionUsagePermission": false,
