@@ -47,3 +47,15 @@ test('計測なしのタイムアウトと遅れて届く購読の解除',async(
   a.match(result.reason,/感知/);a.equal(result.angle,undefined);
   stop();finish({remove:()=>removed++});await wait();a.equal(removed,1);
 });
+test('拒否時は利用可能なセンサー・位置・サービスの呼び出しもゼロ',async()=>{
+  const calls=[],results=[];
+  const stop=watch({...device,Accuracy:{Balanced:3},
+    requestForegroundPermissionsAsync:async()=>({granted:false}),
+    hasServicesEnabledAsync:async()=>{calls.push('services');return true},
+    watchHeadingAsync:async receive=>{calls.push('heading');await receive({...good,trueHeading:90});return {remove(){}}},
+    getCurrentPositionAsync:async()=>{calls.push('position');return {coords:{latitude:35,longitude:139}}}
+  },r=>results.push(r));
+  await wait();stop();
+  a.deepEqual(calls,[]);
+  a.deepEqual(results,[{reason:'位置情報が許可されていません。'}]);
+});

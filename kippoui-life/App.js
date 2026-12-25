@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {ScrollView, Text} from 'react-native';
+import {ScrollView, Text, View} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {Today} from './src/Today';
 import {Compass} from './src/Compass';
@@ -11,7 +11,8 @@ export default function App(){
       <Text accessibilityRole="header" style={{fontSize:22}}>開運！吉方位ライフ</Text>
       <Action onPress={()=>select("today")}>今日の方位</Action>
       <Action onPress={()=>select("compass")}>方位磁石</Action>
-      {tab==="today" ? <Today/> : <Compass onFallback={()=>select("today")}/>}
+      <View style={{display:tab==='today'?'flex':'none'}}><Today/></View>
+      {tab==='compass'&&<Compass onFallback={()=>select("today")}/>}
     </ScrollView>
   </SafeAreaView></SafeAreaProvider>;
 }
