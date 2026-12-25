@@ -1,0 +1,8 @@
+{
+ "cuts":[
+  {"bg":"strip.png","panel":[1,4],"frames":75,"types":[10,1],"zoom":0.04},
+  {"bg":"strip.png","panel":[2,4],"frames":69,"types":[10,1],"zoom":0.04},
+  {"bg":"strip.png","panel":[3,4],"frames":72,"types":[7,1],"zoom":0.04},
+  {"bg":"strip.png","panel":[4,4],"frames":99,"types":[1],"zoom":0.06}
+ ]
+}

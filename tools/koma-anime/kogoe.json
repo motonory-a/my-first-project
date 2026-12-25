@@ -1,0 +1,40 @@
+{
+  "title":"224   /   こごえ",
+  "placeholder":true,
+  "sets":{
+    "room":{"bg":"B1.png","floor":"B2.png","bleed":1.10},
+    "case":{"bg":"B3.png","stone1":"stone1.png","stone2":"stone2.png","stone3":"stone3.png","stone4":"stone4.png","stone5":"stone5.png","stone6":"stone6.png","base":"base.png","tag":"tag.png"}
+  },
+  "cuts":[
+    {"set":"room","frames":75,"types":[14,20,24,15],"tone":0,"actor":"S1.png",
+     "mouth0":"S1-0.png","mouth1":"S1-1.png","mouth2":"S1-2.png","charm":"S1-tip.png","pin":[410,790],
+     "protect":[[280,690,460,450],[70,620,175,300]],"caption":"宣伝するね！","at":12,"talk":[15,57],"drift":0.01,
+     "audio":[{"at":3,"hz":560,"length":9}],"voice":{"at":15,"length":42,"file":"01.wav"}},
+    {"set":"case","frames":75,"types":[3,26,15],"travel":0.30,"noActor":true,"stones":"row","delay":6,
+     "front":"K2-hand.png","protect":[[865,810,210,230]],"caption":"完璧な並びです","at":4,
+     "audio":[{"at":12,"hz":1380,"gain":0.10},{"at":18,"hz":1380,"gain":0.10},{"at":24,"hz":1380,"gain":0.10}],"voice":{"at":7,"length":65,"file":"02.wav"}},
+    {"set":"room","frames":90,"types":[1,19,15],"zoom":0.03,"tone":2,"actor":"K2.png","half":"K2-half.png","halfOnly":true,"blinks":[36],
+     "protect":[[385,705,455,420],[570,1090,178,235]],"caption":"…静かにね","soft":true,"at":9,
+     "voice":{"at":12,"length":60,"file":"03.wav"}},
+    {"set":"room","frames":75,"types":[9,21,15],"tone":0,"actor":"S2.png","side":"S2-side.png","straight":"S2-front.png","cue":18,
+     "protect":[[240,680,470,465],[600,1110,218,210]],"caption":"（小声でいこう）","soft":true,"at":7,
+     "voice":{"at":10,"length":58,"file":"04.wav"}},
+    {"set":"room","frames":30,"types":[8],"inhale":0.02,"tone":0,"actor":"S3.png",
+     "protect":[[240,680,470,465]],"audio":[{"hz":185,"length":8,"gain":0.08}],"mute":[[9,30]]},
+    {"set":"room","frames":75,"types":[27,5,7,28,15],"shakeAt":14,"tone":0,"actor":"S4.png","drift":0.013,
+     "protect":[[200,690,456,395],[620,954,205,200]],"caption":"展示はこちらー!!","pop":1.15,
+     "audio":[{"at":0,"hz":85,"gain":0.54}],"voice":{"at":3,"length":68,"file":"05.wav"}},
+    {"set":"case","frames":75,"types":[22,15],"stones":"jump","tone":2,"actor":"K2.png","middle":"K3-shut.png","second":"K3.png",
+     "rect":[520,485,590,1049],"protect":[[653,802,281,246],[850,1040,146,89]],"caption":"…!?","at":6,"drift":0.01,
+     "audio":[{"at":0,"hz":880},{"at":3,"hz":780},{"at":6,"hz":860},{"at":9,"hz":720},{"at":12,"hz":870},{"at":15,"hz":790}]},
+    {"set":"case","frames":45,"types":[2,8],"pull":0.18,"hold":20,"stones":"after","noActor":true,
+     "audio":[{"at":35,"hz":305,"length":9}]},
+    {"set":"room","frames":90,"types":[20,19,25,15],"tone":0,"actor":"S5.png","mouth0":"S5-0.png","mouth1":"S5-1.png","mouth2":"S5-2.png",
+     "half":"S5-half.png","closed":"S5-shut.png","blinks":[40],"drop":true,"talk":[10,80],"closures":[48],"drift":0.008,
+     "protect":[[240,690,475,420],[740,655,189,265]],"caption":"小声のつもりだった…","at":7,
+     "voice":{"at":10,"length":70,"file":"06.wav"}},
+    {"set":"room","frames":105,"types":[18,1,15],"tone":2,"actor":"K4.png","zoom":0.06,"gloom":true,
+     "protect":[[370,685,465,432]],"caption":"…並べ直しです","at":12,"end":"毎朝7:30更新",
+     "audio":[{"at":0,"hz":120,"gain":0.32},{"at":96,"hz":485,"length":9}],"voice":{"at":15,"length":60,"file":"07.wav"}}
+  ]
+}
