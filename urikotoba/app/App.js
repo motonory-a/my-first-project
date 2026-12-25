@@ -2,12 +2,12 @@
 // 商品名・特徴・値段・お店の雰囲気を入れる → AIが販促の文を4種類つくる(Instagram・POP・LINE・ネットショップ)。
 // AIは本当でないことを書くことがある。だから、機械が何か見つけたかどうかに関係なく、文を写す前にいつも確認を見せる(src/gate.js)。
 // 入力をAIに送るのは、同意の画面で「同意してはじめる」を押した後だけ(Apple の決まり 5.1.2)。
-import React, { useEffect, useState, useCallback, useMemo } from "react";
+import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { SafeAreaView, ScrollView, View, Text, TextInput, Pressable, StyleSheet, ActivityIndicator, Linking, Alert, Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { T, ERROR_TEXT, FORM, TONES, CATEGORIES, KIND_LABEL, FIELD_LABEL, INPUT_LIMITS, fmt } from "./src/texts.js";
 import { FIELDS, KINDS, checkResult, findIssues, replaceWord, fieldValue } from "./src/checker.js";
-import { PRIVACY_URL, TERMS_URL, TOKUSHOHO_URL, CONTACT_MAIL, MANAGE_URL, FREE_PER_DAY, PAID_PER_DAY } from "./src/config.js";
+import { PRIVACY_URL, TERMS_URL, TOKUSHOHO_URL, CONTACT_MAIL, MANAGE_URL, FREE_PER_DAY, PAID_PER_DAY, ASK_EACH, TAP_LOCK_MS } from "./src/config.js";
 import { findPersonal } from "./src/personal.js";
 import { getDeviceId, loadConsent, saveConsent } from "./src/device.js";
 import { generate, fetchStatus } from "./src/api.js";
@@ -19,10 +19,10 @@ import { usePurchases } from "./src/purchases.js";
 const C = { main: "#E8762B", ink: "#2B2622", sub: "#6E6259", bg: "#FFF8F1", line: "#F0DCCB", ng: "#C0392B", caution: "#B7791F" };
 const EMPTY_FORM = { name: "", features: "", price: "", mood: "", season: "", category: "other", note: "" };
 
-function Btn({ label, onPress, kind = "main", disabled }) {
+function Btn({ label, onPress, kind = "main", disabled, dim }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled}
-      style={[s.btn, kind === "main" ? s.btnMain : s.btnSub, disabled && { opacity: 0.4 }]}>
+      style={[s.btn, kind === "main" ? s.btnMain : s.btnSub, (disabled || dim) && { opacity: 0.4 }]}>
       <Text style={kind === "main" ? s.btnMainText : s.btnSubText}>{label}</Text>
     </Pressable>
   );
@@ -88,7 +88,7 @@ function Consent({ onAgree, onLater }) {
 }
 
 // 写す前の確認。いつも出る(何も見つからなくても出る)
-function Gate({ how, seen, note, onDrop, onKeep, onGo, onBack }) {
+function Gate({ how, seen, note, resting, onDrop, onKeep, onTrue, onGo, onBack }) {
   const others = seen.list.filter((x) => x.label === "other");
   return (
     <View style={[s.notice, { gap: 8 }]}>
@@ -104,17 +104,19 @@ function Gate({ how, seen, note, onDrop, onKeep, onGo, onBack }) {
         </View>
       ))}
       <Text style={s.h3}>{seen.list.length ? T.gateList : T.gateListNone}</Text>
+      {seen.each.length > 0 && <Text style={[s.h3, { color: C.caution }]}>{T.gateEach}</Text>}
       {seen.list.filter((x) => x.label !== "other").map((x, i) => (
         <View key={i} style={[s.issue, { borderColor: C.caution }]}>
           <Text style={s.note}>{T[`fact_${x.label}`]}</Text>
           <Text style={s.body}>{x.text}</Text>
+          {ASK_EACH.includes(x.label) && (seen.each.includes(x) ? <Btn kind="sub" label={T.sayTrue} onPress={() => onTrue(x)} /> : <Text style={s.note}>{T.saidTrue}</Text>)}
         </View>
       ))}
       {others.length > 0 && <Text style={s.note}>{T.fact_other}</Text>}
       {others.map((x, i) => <Text key={i} style={s.note}>{x.text}</Text>)}
       <Text style={s.h3}>{note.trim() ? T.gateNote : T.gateNoNote}</Text>
       {!!note.trim() && <Text style={s.body}>{note}</Text>}
-      <Btn label={how === "share" ? T.gateShare : T.gateCopy} onPress={onGo} disabled={seen.red.length > 0 || !seen.text} />
+      <Btn label={how === "share" ? T.gateShare : T.gateCopy} onPress={onGo} dim={resting} disabled={seen.red.length > 0 || seen.each.length > 0 || !seen.text} />
       <Btn kind="sub" label={T.gateBack} onPress={onBack} />
     </View>
   );
@@ -128,11 +130,18 @@ function Result({ result, setResult, inputText, name, onSave, saved, onBack }) {
   const [msg, setMsg] = useState("");
   const [ask, setAsk] = useState(null); // 確認を出しているところ { kind, how }
   const [keep, setKeep] = useState({}); // 赤い文のうち「残す」と決めた物(種類ごと)
+  const [yes, setYes] = useState([]); // 「本当」を押した文(同じ文は、ほかの種類では聞かない)
   const [editing, setEditing] = useState(null); // 書きかえている種類
   const edit = (r) => { setAsk(null); setResult(r); }; // 書きかえたら、確認はやり直し
   const start = (kind) => { setAsk(null); setEditing(kind); };
-  const openGate = (kind, how) => { setMsg(""); setEditing(null); setAsk({ kind, how }); };
-  const seen = ask && lookOver(result, ask.kind, { input: inputText, name, keep: keep[ask.kind] });
+  // 二度押し止め:確認の中のボタンを1つ押したら、TAP_LOCK_MS のあいだ手が止まるまで、次を受け付けない(押すとボタンの場所がずれ、続けて押すと別のボタンに当たるため)
+  const until = useRef(0), timer = useRef(null);
+  const [resting, setResting] = useState(false);
+  const rest = () => { until.current = Date.now() + TAP_LOCK_MS; clearTimeout(timer.current); setResting(TAP_LOCK_MS > 0); timer.current = setTimeout(() => setResting(false), TAP_LOCK_MS); };
+  const once = (fn) => (...a) => { const early = Date.now() < until.current; rest(); if (!early) fn(...a); };
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const openGate = (kind, how) => { rest(); setMsg(""); setEditing(null); setAsk({ kind, how }); };
+  const seen = ask && lookOver(result, ask.kind, { input: inputText, name, keep: keep[ask.kind], yes });
   // 文がアプリの外へ出るのは、ここだけ
   const send = async () => {
     const text = passText(result, seen);
@@ -168,8 +177,8 @@ function Result({ result, setResult, inputText, name, onSave, saved, onBack }) {
           <Issues issues={issues[kind]} onReplace={replace(kind)} />
           <Text style={[s.note, { color: C.caution }]}>{T.always}</Text>
           {ask?.kind === kind ? (
-            <Gate how={ask.how} seen={seen} note={result.note || ""} onGo={send} onBack={() => setAsk(null)}
-              onDrop={(x) => setResult(dropSentence(result, kind, x))} onKeep={(x) => setKeep({ ...keep, [kind]: [...(keep[kind] || []), x.text] })} />
+            <Gate how={ask.how} seen={seen} note={result.note || ""} resting={resting} onGo={once(send)} onTrue={once((x) => setYes([...yes, x.text]))} onBack={() => setAsk(null)}
+              onDrop={once((x) => setResult(dropSentence(result, kind, x)))} onKeep={once((x) => setKeep({ ...keep, [kind]: [...(keep[kind] || []), x.text] }))} />
           ) : (
             <View style={s.row}>
               <View style={{ flex: 1 }}><Btn kind="sub" label={T.copy} onPress={() => openGate(kind, "copy")} /></View>

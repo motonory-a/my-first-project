@@ -36,8 +36,7 @@ PAID_PER_DAY = "50"
 FREE_TRIES_PER_DAY = "6"
 PAID_TRIES_PER_DAY = "80"
 # 全体の安全弁(世界標準時の1日あたり)
-#   無料の人全体でAIを呼べるのは1日1,000回まで
-FREE_GLOBAL_PER_DAY = "1000"
+#   無料の人全体の1日の回数(100回)は src/cost.js の FREE_GLOBAL_PER_DAY の1か所に書く(ここには書かない)
 #   全員合わせてAIを呼べるのは1日3,000回まで
 AI_GLOBAL_PER_DAY = "3000"
 #   1日の費用の上限(ドル)。1回の費用の上限(約0.00182ドル)で割った回数と、AI_GLOBAL_PER_DAY の小さいほうで止まる

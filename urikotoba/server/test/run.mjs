@@ -60,7 +60,7 @@ const logs = []; for (const k of ["log", "info", "warn", "error", "debug"]) { co
 
 const SECRET_WORD = "ヒミツノショウヒンメイ";
 const INPUT = { name: "朝摘みいちごのタルト" + SECRET_WORD.slice(0, 5), features: "朝摘みのいちごを使用。" + SECRET_WORD, price: "480円", mood: "木のぬくもりのある小さなカフェ", category: "sweets" };
-const baseEnv = () => ({ ANTHROPIC_API_KEY: "test-key", REVENUECAT_SECRET: "rc-test", LIMITER: makeNS(), RATE_PER_MIN: "1000", STATUS_PER_MIN: "1000" });
+const baseEnv = () => ({ ANTHROPIC_API_KEY: "test-key", REVENUECAT_SECRET: "rc-test", LIMITER: makeNS(), RATE_PER_MIN: "1000", STATUS_PER_MIN: "1000", FREE_GLOBAL_PER_DAY: "1000" });
 const call = async (env, path, body, method = "POST", ip = "203.0.113.5") => {
   const r = await worker.fetch(new Request("https://x" + path, { method, headers: { "content-type": "application/json", "cf-connecting-ip": ip }, body: body ? JSON.stringify(body) : undefined }), env);
   return [r.status, await r.json()];
@@ -291,6 +291,9 @@ const envA = baseEnv();
   check("wrangler.toml の値:無料1日3回・会員1日50回・全体3,000回・1日6ドル", L.FREE_PER_DAY === 3 && L.PAID_PER_DAY === 50 && L.AI_GLOBAL_EFFECTIVE === 3000 && L.DAILY_BUDGET_USD === 6);
   const monthYen = L.MONTH_CALLS * COST_PER_CALL_MAX_USD * YEN_PER_USD;
   check("はじめの値:1か月およそ2,000円(こえない)", MONTH_BUDGET_YEN === 2000 && monthYen <= 2000 && monthYen > 1990, `(${monthYen})`);
+  check("はじめの値:無料の人全体で1日100回(1か月に最大3,100回で、月の上限の半分以下)", L.FREE_GLOBAL_PER_DAY === 100 && 3100 * 2 <= L.MONTH_CALLS, `(${L.FREE_GLOBAL_PER_DAY})`);
+  check("無料の人全体の数字は cost.js の1か所だけに書いてある", !/^\s*FREE_GLOBAL_PER_DAY\s*=/m.test(toml) && !/FREE_GLOBAL_PER_DAY\s*[:=]\s*\d/.test(fs.readFileSync(new URL("../src/index.js", import.meta.url), "utf8")) && /export const FREE_GLOBAL_PER_DAY = 100;/.test(fs.readFileSync(new URL("../src/cost.js", import.meta.url), "utf8")));
+  { const e = baseEnv(); delete e.FREE_GLOBAL_PER_DAY; const n = aiCalls; let z; for (let i = 0; i < 101; i++) z = await call(e, "/generate", gen(dev(300 + i))); check("何も設定しなくても、無料は全体で100回で止まる(101回目は断る)", aiCalls - n === 100 && z[1].error === "free_paused", `(${aiCalls - n})`); }
   check("1か月の金額は cost.js の1か所だけに書いてある", !/^\s*MONTH_BUDGET_YEN\s*=/m.test(toml) && !/MONTH_BUDGET_YEN\s*[:=]\s*\d/.test(fs.readFileSync(new URL("../src/index.js", import.meta.url), "utf8")));
   const dep = fs.readFileSync(new URL("../DEPLOY.md", import.meta.url), "utf8");
   const perCall = COST_PER_CALL_MAX_USD.toFixed(5); const perDay = (L.AI_GLOBAL_EFFECTIVE * COST_PER_CALL_MAX_USD).toFixed(2);
@@ -330,7 +333,7 @@ const envA = baseEnv();
   check("wrangler.toml:回数の記録係(Durable Object・SQLite 方式)がある", /name = "LIMITER"/.test(toml) && /class_name = "Limiter"/.test(toml) && /new_sqlite_classes = \["Limiter"\]/.test(toml));
   check("wrangler.toml:KV を使っていない", !/kv_namespaces/.test(toml));
   check("wrangler.toml:ログ(Workers Logs)を切っている", /\[observability\]\s*\nenabled = false/.test(toml));
-  check("wrangler.toml:回数・費用の上限の数字が全部入っている", ["FREE_PER_DAY", "PAID_PER_DAY", "FREE_TRIES_PER_DAY", "PAID_TRIES_PER_DAY", "FREE_GLOBAL_PER_DAY", "AI_GLOBAL_PER_DAY", "DAILY_BUDGET_USD"].every((k) => new RegExp(`^${k} = "[\\d.]+"`, "m").test(toml)));
+  check("wrangler.toml:回数・費用の上限の数字が全部入っている", ["FREE_PER_DAY", "PAID_PER_DAY", "FREE_TRIES_PER_DAY", "PAID_TRIES_PER_DAY", "AI_GLOBAL_PER_DAY", "DAILY_BUDGET_USD"].every((k) => new RegExp(`^${k} = "[\\d.]+"`, "m").test(toml)));
   const w = fs.readFileSync(new URL("../src/worker.js", import.meta.url), "utf8");
   check("入口(worker.js)が回数の記録係(Limiter)を外に出している", /Limiter/.test(w));
   check("cleanResult は壊れた返事でも落ちない", cleanResult(null).instagram.hashtags.length === 0 && cleanResult({ instagram: { hashtags: "x" } }).instagram.hashtags.length === 0);

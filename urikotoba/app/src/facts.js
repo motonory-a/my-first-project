@@ -1,9 +1,9 @@
 // できた文を、お店が渡した事実(入力欄と注意書き)と照らし、事実に無いことが書かれた文を並べる。スマホの中だけで調べる。
 //
 // 考え方(2026-12-25 作り直し)
-// ・「危ない言葉」を探すのではなく、「渡した事実と、無害なあいさつの言葉だけでできている文」を探す。それ以外は、全部並べる。
+// ・「危ない言葉」を探すのではなく、「入力の同じ1つの区切りの事実と、無害なあいさつの言葉だけでできている文」を探す。それ以外は、全部並べる。
 //   知らない言い方・判断できない文は、必ず「並べる」側に落ちる。言葉の表に無いことが、見のがしにならない。
-// ・LABELS(数字・食べ物・効き目など)は、並べる文に付ける名前と順番にだけ使う。並べるかどうかは決めない(1つの事実だけに基づくかの確認を除く)。
+// ・LABELS(数字・食べ物・効き目など)は、並べる文に付ける名前と順番にだけ使う。並べるかどうかは決めない。
 // ・PLAIN_WORDS を増やすと、見のがしが増える。体・効き目・変化・数・時・比べる言葉は、ここに足さないこと。
 import { findIssues, pieces } from "./checker.js";
 
@@ -18,7 +18,7 @@ const PLAIN_WORDS = ["は", "が", "を", "に", "の", "で", "と", "も", "�
 const NEG = /ない|なく|なし|ません|無|不|非|未|ゼロ|フリー|抜き|以外|除|控え|ずに|ぬ/; // 打ち消し。入力と文で、打ち消しの有無が違えば同じ事実とみなさない
 const NUM = "(?:\\d|[一二三四五六七八九十百千万億半数](?=[日週月年か個人円割名回倍時分本枚点店度代]))";
 const LABELS = [
-  ["food", /アレル|小麦|卵|たまご|乳|大豆|そば|落花生|ピーナ|ナッツ|くるみ|えび|かに|無添加|不使用|使って(?:い)?(?:ない|ません)|保存料|着色料|添加物|グルテン|原材料|成分|配合|カロリー|糖質|砂糖/],
+  ["food", /アレル|小麦|卵|たまご|乳|大豆|そば|落花生|ピーナ|ナッツ|くるみ|えび|(?<![一-龥ぁ-ん])かに|カニ|無添加|不使用|使って(?:い)?(?:ない|ません)|保存料|着色料|添加物|グルテン|原材料|成分|配合|カロリー|糖質|砂糖/],
   ["keep", /賞味|消費期限|日持ち|保存|常温|冷蔵|冷凍|(?:日|月|年|週間)(?:は|も)?も(?:ち|つ)/],
   ["origin", /[一-龥ァ-ヶー](?:県|府|都|道)?産|国産|農家|農園|直送|有機|無農薬|輸入|本場|契約/],
   ["award", /賞(?!味)|認定|監修|推薦|優勝|表彰|セレクション/],
@@ -35,57 +35,75 @@ const clauses = (t) => even(t).split(GAP).filter(Boolean);
 const kind = (c) => (/\d/.test(c) ? "d" : /[ぁ-ん]/.test(c) ? "h" : /[ァ-ヶー]/.test(c) ? "k" : /[一-龥々]/.test(c) ? "j" : /[a-z]/.test(c) ? "a" : "s");
 const PART = /[のはがをにでとも]/;
 
-// 入力の1区切りから、文と見くらべる「事実のかけら」を取り出す。文字の種類が変わる所でだけ切り、数字は単位と前後の言葉から切り離さない
-function facts(clause, neg, out) {
-  const n = clause.length, k = [...Array(n)].map((_, i) => kind(clause[i]));
-  const edge = (i) => i === 0 || i === n || k[i - 1] !== k[i] || PART.test(clause[i]) && k[i + 1] !== "h" && k[i] === "h";
-  const start = (i) => i === 0 || edge(i) && k[i - 1] !== "d" && k[i - 1] !== "s" && k[i] !== "s" && !(k[i] === "d" && k[i - 1] !== "h");
-  for (let i = 0; i < n; i++) if (start(i)) for (let j = i + 1; j <= n; j++) {
-    const w = clause.slice(i, j);
-    if (j < n && (!edge(j) || k[j - 1] === "d" || k[j - 1] === "s" || k[j] === "s" || /\d/.test(w) && !PART.test(clause[j]))) continue;
-    if (w.length > 1 || k[i] === "j") out[neg ? "neg" : "pos"].add(w);
-  }
-}
-const read = (text) => { const out = { pos: new Set(), neg: new Set() }; for (const c of clauses(text)) facts(c, NEG.test(c), out); return out; };
+// 入力を「区切り」に分ける(句点・読点・改行まで)。「クッキーは、小麦を使用」は、主語だけが離れないよう1つにつなぐ
+const sections = (text) => even(text).replace(/は[、,]\s*/g, "は").split(/[。、,\n!?;]/).map((x) => x.trim()).filter(Boolean);
 
-// 文の1区切りを、事実のかけらと無害な言葉だけで組み立てられるか。使った事実のかけらの数(少ないほど確か)を返す。組み立てられなければ Infinity
-function build(clause, known, name) {
-  const cost = Array(clause.length + 1).fill(Infinity); cost[0] = 0;
-  for (let i = 0; i < clause.length; i++) {
-    if (cost[i] === Infinity) continue;
-    for (let j = i + 1; j <= clause.length; j++) {
-      const w = clause.slice(i, j);
-      const c = PLAIN_WORDS.includes(w) || name.has(w) ? 0 : known.has(w) ? 1 : Infinity;
-      cost[j] = Math.min(cost[j], cost[i] + c);
+// 1つの区切りから「事実のかけら」を、場所つきで取り出す [{ w, from, to }]。文字の種類が変わる所でだけ切り、数字は単位と前後の言葉から切り離さない
+function facts(section) {
+  const out = [];
+  for (const m of section.matchAll(new RegExp(`(?:(?!${GAP.source}).)+`, "gsu"))) {
+    const c = m[0], n = c.length, k = [...Array(n)].map((_, i) => kind(c[i]));
+    const edge = (i) => i === 0 || i === n || k[i - 1] !== k[i] || PART.test(c[i]) && k[i + 1] !== "h" && k[i] === "h";
+    const start = (i) => i === 0 || edge(i) && k[i - 1] !== "d" && k[i - 1] !== "s" && k[i] !== "s" && !(k[i] === "d" && k[i - 1] !== "h");
+    for (let i = 0; i < n; i++) if (start(i)) for (let j = i + 1; j <= n; j++) {
+      const w = c.slice(i, j);
+      if (j < n && (!edge(j) || k[j - 1] === "d" || k[j - 1] === "s" || k[j] === "s" || /\d/.test(w) && !PART.test(c[j]))) continue;
+      if (w.length > 1 || k[i] === "j") out.push({ w, from: m.index + i, to: m.index + j });
     }
   }
-  return cost[clause.length];
+  return out;
 }
 
-// ---- 並べる数を減らす決まり(2026-12-25)。多すぎると、読まずに押す習慣が付くため。どちらも「はっきり安全と言える形」だけを並べない ----
-// ① 数字の文:数と単位が全部入力とぴったり同じで、値引き・送料・日持ちなどの言葉が無く、ほかに入力に無い言葉も無い
-const DEAL = /引|オフ|限定|残|送料|返金|保証|無料|冷|常温|保存|賞味|消費|から|まで|以|約|最/;
-const numbers = (t) => even(t).match(/\d+(?:\.\d+)?\s*(?:円|kg|g|ml|l|cm|mm|m|切れ|分|時|個|束|種類|つ|本|枚|人|名|回|か月|週間|年|月|日|%|割)?/g) || [];
-const sameNumbers = (t, input) => { const has = numbers(input); return numbers(t).length > 0 && numbers(t).every((n) => has.includes(n)); };
-// ② 問いかけ:「?」で終わる短い文。問いかけの形をした言い切り(〜できるって知ってますか? など)は並べる
+// 文(区切った言葉の並び)を、無害な言葉と、入力の「同じ1つの区切り」のかけらだけで組み立てられるか。
+// かけらは、区切りの中の順番どおりで、間を飛ばさないこと(飛ばしてよいのは、助詞と空白・かっこだけ)。
+//   「大人は有料、子どもは無料」から「大人は無料」を作らせない(2026-12-25。値段・アレルギーの取りちがえを防ぐ)
+const SKIP = new RegExp(`^(?:[のはがをにでともや]|${GAP.source})*$`, "u");
+const UNITS = /\d+(?:\.\d+)?\s*(円|kg|g|ml|切れ|分|時|個|本|枚|人|名|回|か月|週間|年|月|日|%|割)/g;
+function fits(cs, section, free) {
+  const list = section ? facts(section) : [];
+  const units = [...(section || "").matchAll(UNITS)].map((m) => m[1]); const twice = new Set(units).size < units.length; // 「大人 800円 子ども 400円」のように、同じ単位が2つある
+  let at = new Set([-1]); // 区切りのどこまで使ったか(-1=まだ使っていない)
+  for (const c of cs) {
+    const memo = Array.from({ length: c.length + 1 }, () => new Set()); memo[0] = at;
+    for (let i = 0; i < c.length; i++) {
+      if (!memo[i].size) continue;
+      for (const w of free) if (c.startsWith(w, i)) memo[i].forEach((s) => memo[i + w.length].add(s));
+      for (const f of list) if (c.startsWith(f.w, i)) for (const s of memo[i]) {
+        // はじめのかけらの前に「〜は」「〜が」などがあれば、だれ・何の話かが落ちている
+        const ok = s < 0 ? !/.[はがもに]/.test(section.slice(0, f.from + (/^[はがもに]/.test(f.w) ? 1 : 0))) : !twice && f.from >= s && SKIP.test(section.slice(s, f.from));
+        if (ok) memo[i + f.w.length].add(f.to);
+      }
+    }
+    at = memo[c.length];
+    if (!at.size) return false;
+  }
+  return true;
+}
+
+// ---- 並べる数を減らす決まり。多すぎると、読まずに押す習慣が付くため ----
+// 問いかけ:「?」で終わる短い文。問いかけの形をした言い切り(〜できるって知ってますか? など)は並べる
 const CLAIM_IN_ASK = /な[るりれっ]|でき|だけ|れば|たら|たい|たく|ほし|欲し|知って|ご存|って(?!い|み)|本当|なぜ|石|薬|お金|[うくすつぬむるえけせてねめれげべ]る(?:の|と|$)|[^か]の(?:は|を)|さよなら|別れ|守|\d/;
 const plainAsk = (t) => /\?$/.test(t) && t.length <= 30 && !CLAIM_IN_ASK.test(t);
 
 // 確かめてほしい文の並び [{ text, label }]。text は、できた文の中の1文(ハッシュタグは1つずつ)
 export function unproven(text, { input = "", name = "" } = {}) {
-  const known = read(`${input}\n${name}`), own = read(name);
-  const ownAll = new Set([...own.pos, ...own.neg]);
+  const own = clauses(name), all = sections(input);
+  const whole = even(name).trim();
+  // 商品名は、どの事実とも組み合わせてよい。ただし、特徴の中にも商品名が出てくる店(品物を2つ書いている)では、同じ区切りの事実とだけ
+  const twoItems = !!whole && all.some((x) => x !== whole && x.includes(whole));
+  const secs = [...new Set([...all, ...sections(name)])];
+  // 入力に出てくる言葉(朝・午後・店内など)は、その店では「無害なあいさつ」ではなく事実として扱う
+  const words = PLAIN_WORDS.filter((w) => w.length === 1 && /[ぁ-ん]/.test(w) || !/[一-龥]/.test(w) || !secs.some((x) => x.includes(w)));
+  const free = twoItems ? words : [...words, ...own];
   const out = [];
   for (const { text: raw } of pieces(text)) {
     const t = raw.trim(), cs = clauses(t);
     if (!t) continue;
     const e = even(t), claim = findIssues(t, { inputText: input }).length > 0;
     const label = claim ? "effect" : (LABELS.find(([, re]) => re.test(e)) || ["other"])[0];
-    const used = cs.reduce((n, c) => n + build(c, NEG.test(e) ? known.neg : known.pos, ownAll), 0);
-    // 数字・食べ物などの大事な文は、1つの事実だけでできていること(「冷蔵で3日、常温で1日」から「常温で3日」を作らせない)
-    if (!claim && cs.length && used <= (label === "other" ? 99 : 1)) continue;
     if (!claim && !cs.length) continue; // 記号や飾りだけ
-    if (!claim && (label === "number" || label === "trade") && used < Infinity && !DEAL.test(e) && sameNumbers(t, input)) continue;
+    const neg = NEG.test(whole ? e.replace(whole, "") : e);
+    if (!claim && (fits(cs, "", free) || secs.some((x) => NEG.test(whole && !twoItems ? x.replace(whole, "") : x) === neg && fits(cs, x, free)))) continue;
     if (!claim && label === "other" && plainAsk(e)) continue;
     out.push({ text: t, label });
   }

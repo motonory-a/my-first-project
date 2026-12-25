@@ -5,9 +5,10 @@
 import { FIELDS, findIssues, fieldValue, pieces } from "./checker.js";
 import { kindText, setField } from "./compose.js";
 import { unproven } from "./facts.js";
+import { ASK_EACH } from "./config.js";
 
-// 確認で見せる中身。keep:「残す」と決めた赤い文
-export function lookOver(result, kind, { input = "", name = "", keep = [] } = {}) {
+// 確認で見せる中身。keep:「残す」と決めた赤い文 / yes:「本当」を押した文 / each:まだ「本当」を押していない、体に関わる文
+export function lookOver(result, kind, { input = "", name = "", keep = [], yes = [], askEach = ASK_EACH } = {}) {
   const facts = { input: `${input}\n${result?.note ?? ""}`, name };
   const fields = FIELDS[kind].map((field) => ({ field, value: fieldValue(result, kind, field), tags: field === "hashtags" }));
   const red = fields.flatMap(({ field, value, tags }) => {
@@ -19,11 +20,12 @@ export function lookOver(result, kind, { input = "", name = "", keep = [] } = {}
   // ハッシュタグは1行にまとめる(名前は、いちばん大事な物を付ける)
   const line = (xs) => (xs.length ? [{ text: xs.map((x) => x.text).join(" "), label: (xs.find((x) => x.label !== "other") || xs[0]).label }] : []);
   const list = fields.flatMap(({ value, tags }) => (tags ? line(other(pieces(value, true).flatMap((p) => unproven(p.text, facts)))) : other(unproven(value, facts))));
-  return { kind, text: kindText(result, kind), red, list };
+  const each = list.filter((x) => askEach.includes(x.label) && !yes.includes(x.text) && !keep.includes(x.text));
+  return { kind, text: kindText(result, kind), red, list, each };
 }
 
-// 外へ出してよい文。確認(seen)を見せていない・そのあと文が変わった・赤い文が決まっていない、のどれかなら空
-export const passText = (result, seen) => (seen && !seen.red.length && seen.text === kindText(result, seen.kind) ? seen.text : "");
+// 外へ出してよい文。確認(seen)を見せていない・そのあと文が変わった・赤い文が決まっていない・体に関わる文の「本当」が残っている、のどれかなら空
+export const passText = (result, seen) => (seen && !seen.red.length && !seen.each.length && seen.text === kindText(result, seen.kind) ? seen.text : "");
 
 // 赤い文を1つだけ外す(本人が押したときだけ使う)
 export function dropSentence(result, kind, { field, start, end }) {
