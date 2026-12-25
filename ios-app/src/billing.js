@@ -16,6 +16,23 @@ export const initialBilling = {
 export function createBilling(sdk, os, storage, publish) {
   let state = initialBilling;
   let revision = 0, catalogRevision = 0;
+  let readingMarker = false, markerKnown = false;
+  async function readMarker(id) {
+    readingMarker = true;
+    try {
+      const pending = await storage.getItem(pendingKey);
+      if (id !== revision) return;
+      if (pending && !["pass","deep"].includes(pending)) throw Error();
+      markerKnown = true;
+      update({pending, msg: pending ? checking : ""});
+    } catch {
+      // Still ask the store for access. No new purchase while local status is unknown.
+      if (id === revision) markerKnown = false;
+    } finally {
+      if (id === revision) readingMarker = false;
+    }
+  }
+
   function update(change) {
     state = { ...state, ...change };
     publish(state);
@@ -44,6 +61,10 @@ export function createBilling(sdk, os, storage, publish) {
       return;
     }
     const own = { pass: !!active[ENTITLEMENTS.pass], deep: !!active[ENTITLEMENTS.deep] };
+    if (!markerKnown) {
+      update({own, verified: false, msg: "端末の確認記録を読み込めません。購入は停止中です。再確認してください。"});
+      return;
+    }
     const pending = state.pending;
     if (pending && !own[pending]) {
       update({own, verified: true, msg: checking});
@@ -75,15 +96,8 @@ export function createBilling(sdk, os, storage, publish) {
     if (state.busy) return;
     const id = ++revision;
     update({verified: false});
-    try {
-      const pending = await storage.getItem(pendingKey);
-      if (id !== revision) return;
-      if (pending && !["pass","deep"].includes(pending)) throw Error();
-      update({pending, msg: pending ? checking : ""});
-    } catch {
-      if (id === revision) update({msg: unavailable});
-      return;
-    }
+    await readMarker(id);
+    if (id !== revision) return;
     await query(true);
   }
   async function start() {
@@ -124,9 +138,8 @@ export function createBilling(sdk, os, storage, publish) {
     update({busy: true, msg: ""});
     try {
       // A failed local read must not prevent a native restore.
+      await readMarker(id);
       const result = await sdk.restorePurchases();
-      const pending = await storage.getItem(pendingKey);
-      update({pending});
       await accept(result, id, true);
     } catch {
       update({verified: false, msg: state.pending ? checking : "復元できませんでした。時間をおいてもう一度お試しください。"});
@@ -134,7 +147,7 @@ export function createBilling(sdk, os, storage, publish) {
   }
   async function receive(info) {
     // Do not race a purchase callback or the initial read of the pending marker.
-    if (state.busy || !state.verified) return;
+    if (state.busy || readingMarker) return;
     await accept(info, ++revision);
   }
   return { get state(){return state}, start, available, buy, restore, refresh, catalog, receive };
