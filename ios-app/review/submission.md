@@ -41,5 +41,5 @@ Basic readings, this month’s calendar and one saved compatibility profile are 
 
 No sign-in is required. Use a fictional birth date to try 鑑定 (Reading), 今日 (Today) and 相性 (Compatibility). One saved profile is free. Deleting a profile requires confirmation. Bracelet designs are examples only. The optional monthly or annual pass includes the in-depth reading while active. The reading is also available as a one-time purchase. 設定 (Settings) offers purchase restoration and local data deletion. Notifications are optional.
 
-## 絵担当への注文
-12月22日納品のiPhone用3案を再利用。代表が採用を確定してから、1024角RGB透過なしの原画、Android用512角と前景・背景別のアダプティブ素材を書き出す。角丸や文字を焼き込まず、48pxで石の輪郭を確認。背景色と余白は採用案に合わせ、通知用の単色絵と起動画像も確認。既存アイコンは本番検査で仮扱い。ファイル名だけの差し替えで検査を回避しない。
+## 代表決定のアイコンB（金の輪）
+DOT-KANTEI-ICON-02 の7用途を反映。Google Play用は review/google-play-512.png。iPhone・Android前景／背景／単色・通知・起動は assets 内。納品時のSHAと全指定先を npm test で照合。実機でアイコンのマスク、テーマ、通知、両OSの起動時の余白を確認する。実際の画面写真と本番設定の確認は別に残る。
