@@ -11,10 +11,19 @@ import {Btn,s} from './src/ui';
 import {catalog,submit,simulate} from './src/domain.mjs';
 import {photo} from './src/photo.mjs';
 import {trial,report} from './src/local';
+import {deal} from './src/quiz.mjs';
 import {discard} from './src/discard';
 
 export default function App(){
  const [lang,setLang]=useState(()=>getLocales()[0]?.languageCode==='ja'?'ja':'en');
+ const [rounds,setRounds]=useState([]);
+ const [picks,setPicks]=useState([]);
+ const [step,setStep]=useState(0);
+ const q=rounds[step];
+ const chosen=picks[step];
+ const score=picks.filter((id,i)=>rounds[i].id===id).length;
+ const nameOf=id=>stone(catalog.find(x=>x.id===id));
+ const startQuiz=()=>{setRounds(deal());setPicks([]);setStep(0);navigate('quiz')};
  const operation=useRef(null);
  const t=lang==='ja'?ja:en;
  const [page,setPage]=useState('intro'),[message,setMessage]=useState('');
@@ -80,10 +89,34 @@ export default function App(){
   </View>;
  }
  return <SafeAreaProvider><SafeAreaView style={s.root}>
-  <ScrollView key={page} contentContainerStyle={s.page}>
+  <ScrollView key={page==='quiz' ? 'quiz'+step+':'+picks.length : page} contentContainerStyle={s.page}>
    <Text style={s.title}>{APP_NAME}</Text>
-   <Text style={s.note}>{t.demo}</Text>
+   {page==='intro'&&<>
+    <Text style={s.h1}>{t.play}</Text>
+    <Text style={s.body}>{t.offline}</Text>
+    {button(t.start,startQuiz,true)}
+   </>}
+   {!['quiz','finish'].includes(page)&&<Text style={s.note}>{t.demo}</Text>}
    <Text style={s.h1} accessibilityRole="header">{t[page]}</Text>
+   {page==='quiz'&&<>
+    <Text style={s.h3}>{step+1} / {rounds.length}</Text>
+    <Text style={s.body}>{q[lang]}</Text>
+    {chosen==null ? q.choices.map(id=><Btn key={id} kind="sub" label={nameOf(id)}
+      onPress={()=>setPicks(prev=>prev.length===step?[...prev,id]:prev)}/>) : <>
+      <Text accessibilityLiveRegion="polite" style={s.h2}>{chosen===q.id?t.correct:t.answer} {nameOf(q.id)}</Text>
+      {chosen!==q.id&&<Text style={s.body}>{t.yours} {nameOf(chosen)}</Text>}
+      {button(step===2?t.results:t.next,()=>step===2?navigate('finish'):setStep(step+1),true)}
+    </>}
+   </>}
+   {page==='finish'&&<>
+    <Text style={s.h2}>{score} / {rounds.length} {t.points}</Text>
+    {button(t.replay,startQuiz,true)}
+    {rounds.map((r,i)=><View style={s.card} key={r.id}>
+      <Text style={s.h3}>{i+1}. {nameOf(r.id)}</Text>
+      <Text style={s.body}>{r[lang]}</Text>
+    </View>)}
+   </>}
+   {['quiz','finish'].includes(page)&&button(t.exit,home)}
    {page==='intro'&&<>
     <Text style={s.body}>{t.purpose}</Text>
     {button(t.agree,()=>{consent.current=true;navigate('choose')},true)}
@@ -114,9 +147,9 @@ export default function App(){
    </>}
    {busy&&<Text accessibilityLiveRegion="polite" style={s.body}>{t.wait}</Text>}
    {!!message&&<Text accessibilityLiveRegion="polite" style={s.body}>{t[message]}</Text>}
-   {!['choose','intro'].includes(page)&&page!=='confirm'&&button(t.home,home)}
-   {page!=='guideTitle'&&button(t.guide,()=>navigate('guideTitle'))}
-   {page!=='settings'&&button(t.settings,()=>navigate('settings'))}
+   {!['choose','intro','quiz','finish'].includes(page)&&page!=='confirm'&&button(t.home,home)}
+   {!['guideTitle','quiz'].includes(page)&&button(t.guide,()=>navigate('guideTitle'))}
+   {!['settings','quiz'].includes(page)&&button(t.settings,()=>navigate('settings'))}
    {button(t.language,()=>setLang(lang==='ja'?'en':'ja'))}
    {page==='guideTitle'&&catalog.map(x=>card(x))}
   </ScrollView>
