@@ -513,8 +513,7 @@ function Stone({ st, setSt }) {
   const list = saved(st.bracelets);
   const names = d => d.ids.map(id => STONES[id].name).join("・");
   const store = fn => {
-    setSt(prev => ({ ...prev, bracelets: fn(saved(prev.bracelets)) }));
-    setRemove(null);
+    setSt(prev => ({ ...prev, bracelets: fn(saved(prev.bracelets)) }), () => setRemove(null));
   };
   const preview = d => {
     setDesign(d);

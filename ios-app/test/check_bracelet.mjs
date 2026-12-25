@@ -50,6 +50,8 @@ test("再生成忘れなし、外部通信のない描画、店ボタンは末�
   execFileSync(process.execPath,["scripts/build_bracelet.mjs","--check"],{cwd:new URL("../",import.meta.url)});
   assert.doesNotMatch(read("assets/bracelet.json"),/\b(fetch|XMLHttpRequest|localStorage|navigator|document)\b/);
   const screen=read("App.js").split("function Stone(")[1].split("\n}")[0];
+  assert.match(screen,/石の一覧は仮のデータです。店の在庫や注文内容とは連動していません。/);
+  assert.doesNotMatch(screen,/販売中|在庫あり|注文できます/);
   assert.equal(screen.match(/open\(/g)?.length,1);
   assert.match(screen,/open\(SHOP_URL\)[\s\S]*<\/Btn>\s*<\/Card>\s*<\/ScrollView>/);
 });
