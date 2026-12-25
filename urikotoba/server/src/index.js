@@ -10,7 +10,7 @@
 
 import { checkResult, findIssues, KINDS } from "./checker.js";
 import { Reports, REPORT_REASONS, REPORT_MAX, validateReport } from "./reports.js";
-import { PRICE, inputTokensMax, costUsd, callsForBudget, MONTH_BUDGET_YEN, YEN_PER_USD } from "./cost.js";
+import { PRICE, inputTokensMax, costUsd, callsForBudget, MONTH_BUDGET_YEN, FREE_GLOBAL_PER_DAY, YEN_PER_USD } from "./cost.js";
 
 export const MODEL_DEFAULT = PRICE.model; // claude-haiku-5-5
 export const MAX_TOKENS = 2400; // 返事の長さの上限(4種類ぶん)
@@ -82,7 +82,7 @@ export const COST_PER_CALL_MAX_USD = costUsd(INPUT_TOKENS_MAX, MAX_TOKENS);
 // 〜_PER_DAY は「ちゃんと作れた回数」。〜_TRIES と AI_GLOBAL_PER_DAY は「AIを呼んだ回数」(失敗も数える=費用の上限)。
 const DEF = {
   FREE_PER_DAY: 3, FREE_TRIES_PER_DAY: 6, PAID_PER_DAY: 50, PAID_TRIES_PER_DAY: 55,
-  FREE_GLOBAL_PER_DAY: 1000, AI_GLOBAL_PER_DAY: 3000, DAILY_BUDGET_USD: 6, MONTH_BUDGET_YEN,
+  FREE_GLOBAL_PER_DAY, AI_GLOBAL_PER_DAY: 3000, DAILY_BUDGET_USD: 6, MONTH_BUDGET_YEN,
   RATE_PER_MIN: 6, STATUS_PER_MIN: 30, AI_TIMEOUT_MS: 30000,
 };
 const num = (env, k) => { const v = Number(env?.[k]); return env?.[k] !== undefined && env[k] !== "" && Number.isFinite(v) && v >= 0 ? v : DEF[k]; };
