@@ -31,7 +31,7 @@ const STUBS = {
     const S = globalThis.__stub, N = S.notif;
     export const AndroidImportance = { DEFAULT: 5, HIGH: 6 };
     export const setNotificationHandler = () => {};
-    export const { getPermissionsAsync, requestPermissionsAsync, setNotificationChannelAsync, scheduleNotificationAsync, cancelScheduledNotificationAsync, getPresentedNotificationsAsync } = N;`,
+    export const { getExactAlarmPermissionsAsync, requestExactAlarmPermissionsAsync, getPermissionsAsync, requestPermissionsAsync, setNotificationChannelAsync, scheduleNotificationAsync, cancelScheduledNotificationAsync, getPresentedNotificationsAsync } = N;`,
   "react-native-purchases": `throw new Error("鍵が空なのに、購入の部品を読み込んだ");`,
   "expo-file-system": `export const { File, Paths } = globalThis.__stub.fs;`,
   "expo-sharing": `export const { isAvailableAsync, shareAsync } = globalThis.__stub.sharing;`,
@@ -92,6 +92,8 @@ S.storage = {
 // ---- 偽物のお知らせ(queue は、アプリを閉じても残る)。delay = Android の省電力で遅れるミリ秒 ----
 const N = S.notif = {
   queue: new Map(), presented: [], rang: [], log: [], granted: true, canAskAgain: true, answer: true, delay: 0,
+  getExactAlarmPermissionsAsync: async () => ({ granted: N.exact }),
+  requestExactAlarmPermissionsAsync: async () => { N.log.push("exact"); N.exact = N.exactAnswer; return { granted: N.exact }; },
   getPermissionsAsync: async () => { const g = N.permGate; N.permGate = null; await g; return N.perm(); },
   perm: () => ({ granted: N.granted, canAskAgain: N.canAskAgain }),
   requestPermissionsAsync: async () => { N.log.push("ask"); await N.askGate; N.granted = N.answer; return { granted: N.granted }; },
@@ -99,7 +101,7 @@ const N = S.notif = {
   cancelScheduledNotificationAsync: async (id) => { await null; N.queue.delete(id); },
   scheduleNotificationAsync: async ({ identifier: id, content, trigger }) => {
     await null; await null;
-    if (trigger?.type === "date") N.queue.set(id, { at: trigger.date.getTime(), content, channelId: trigger.channelId });
+    if (trigger?.type === "date") N.queue.set(id, { at: trigger.date.getTime(), delivery: trigger.delivery, content, channelId: trigger.channelId });
     else ring(id, content, trigger?.channelId, "now");
     return id;
   },
@@ -117,7 +119,7 @@ const flat = (n) => (n == null || typeof n === "boolean" ? "" : typeof n === "st
 // 起動する。saved を渡すと保存を入れ替え、fresh で全部まっさらにする
 export async function boot({ saved, fresh = false, wait = true, os: osName = "android", granted } = {}) {
   const { App, TR, act, React } = await load();
-  if (fresh) { S.disk.clear(); N.queue.clear(); N.presented = []; N.rang = []; N.log = []; N.granted = true; N.canAskAgain = true; N.answer = true; N.delay = 0; N.askGate = N.permGate = null; clock.wall = T0; S.fail = { get: 0, set: 0 }; S.fontScale = 1; S.width = 360; S.openFails = false; S.gate = null; S.sendFails = false; S.files.clear(); }
+  if (fresh) { S.disk.clear(); N.queue.clear(); N.exact = N.exactAnswer = true; N.presented = []; N.rang = []; N.log = []; N.granted = true; N.canAskAgain = true; N.answer = true; N.delay = 0; N.askGate = N.permGate = null; clock.wall = T0; S.fail = { get: 0, set: 0 }; S.fontScale = 1; S.width = 360; S.openFails = false; S.gate = null; S.sendFails = false; S.files.clear(); }
   S.os = osName;
   if (granted !== undefined) N.granted = granted;
   if (saved !== undefined) S.disk.set("timer369:v1", typeof saved === "string" ? saved : JSON.stringify({ sessions: [], ...saved }));

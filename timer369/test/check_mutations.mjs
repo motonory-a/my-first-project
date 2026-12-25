@@ -43,7 +43,7 @@ const MUTANTS = [
   ["開いているときの終わりを、その場で鳴らさない", "src/notify_core.js", "if (!rung) try", "if (false) try", "check_app_time.mjs"],
   ["鳴ったかを確かめずに、いつも二重に鳴らす", "src/notify_core.js", "let rung = true;", "let rung = false; ring = ring && { ...ring, at: Infinity };", "check_app_time.mjs"],
   ["許可を聞く前に Android の入れ物を作らない", "src/notify.js", "  await ensureChannel(lang);\n  const cur", "  const cur", "check_app_time.mjs"],
-  ["設定で許可して戻っても、予約を入れ直さない", "App.js", "if (loaded) { resync(ref.current); refreshDenied(); }", "", "check_app_time.mjs"],
+  ["設定で許可して戻っても、予約を入れ直さない", "App.js", "if (loaded) { resync(ref.current, sleepingEvents.current); refreshDenied(); }", "", "check_app_time.mjs"],
   ["読み終わる前でも保存してしまう(空の記録で上書き)", "src/store.js", "if (!ready) return Promise.resolve(true);", "", "check_app_records.mjs"],
   ["読めなかったのに、まっさらで始めてしまう", "src/store.js", "try { main = await storage.getItem(STORAGE_KEY); } catch { return { ok: false }; }", "try { main = await storage.getItem(STORAGE_KEY); } catch {}", "check_app_records.mjs"],
   ["控えを作らない", "src/store.js", "await storage.setItem(BAK_KEY, text);", "", "check_app_records.mjs"],

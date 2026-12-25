@@ -72,7 +72,7 @@ await h.close();
 
 // --- お知らせ ---
 h = await boot({ fresh: true, saved: { v: 1, settings: SETTINGS } });
-await h.press("開始"); await h.press("一時停止");
+await h.press("開始"); await h.run(500); await h.press("一時停止");
 check("一時停止すると、予約は0件", h.N.queue.size === 0);
 // 再開 → すぐ一時停止。前の入れ直し(許可の確認で待たされている)が、あとから予約を入れてしまわない
 let go; h.N.permGate = new Promise((r) => (go = r));

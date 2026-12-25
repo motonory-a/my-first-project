@@ -36,7 +36,7 @@ export function ringFor(events, r, now, lang) {
 // enabled が false、または許可がないときは、取り消しだけ行う。
 // ring があるときは、予約どおり鳴ったかを少し待って確かめ、鳴っていなければその場で鳴らす(同じ名前なので二重に並ばない)。
 // channelId は Android の入れ物の名前(iPhone では渡さない)。
-export async function syncNotifications(api, plan, { enabled, granted, ring = null, channelId, wait } = {}) {
+export async function syncNotifications(api, plan, { enabled, granted, ring = null, channelId, exact = false, wait } = {}) {
   let rung = true;
   if (ring && enabled && granted) {
     if (wait) await wait(1500);
@@ -51,10 +51,16 @@ export async function syncNotifications(api, plan, { enabled, granted, ring = nu
   const done = [];
   for (const p of plan) {
     if (ring && p.id === ring.id) continue; // いま鳴らした名前は、ここでは使わない
-    try {
-      await api.scheduleNotificationAsync({ identifier: p.id, content: content(p), trigger: { type: "date", date: new Date(p.at), ...(channelId ? { channelId } : {}) } });
-      done.push(p.id);
-    } catch {} // 1つ失敗しても、もう1つは入れる
+    const trigger = { type: "date", date: new Date(p.at), ...(channelId ? { channelId } : {}) };
+    // 許可が照会直後に変わった場合も、同じIDで通常の予約を試す。
+    const modes = exact && channelId ? [{ ...trigger, delivery: "alarmClock" }, trigger] : [trigger];
+    for (const mode of modes) {
+      try {
+        await api.scheduleNotificationAsync({ identifier: p.id, content: content(p), trigger: mode });
+        done.push(p.id);
+        break;
+      } catch { /* 次の予約を妨げない */ }
+    }
   }
   return done;
 }
