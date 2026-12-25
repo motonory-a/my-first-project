@@ -7,7 +7,7 @@ import { ScrollView, View, Text, TextInput, Pressable, StyleSheet, ActivityIndic
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as Clipboard from "expo-clipboard";
-import { T, ERROR_TEXT, FORM, TONES, CATEGORIES, REPORT_REASONS, REPORT_MAX, REPORT_ERROR, KIND_LABEL, FIELD_LABEL, INPUT_LIMITS, NOTE_MAX, fmt } from "./src/texts.js";
+import { T, ERROR_TEXT, FORM, TONES, CATEGORIES, REPORT_REASONS, REPORT_MAX, REPORT_ERROR, KIND_LABEL, FIELD_LABEL, INPUT_LIMITS, fmt } from "./src/texts.js";
 import { FIELDS, KINDS, checkResult, findIssues, replaceWord, fieldValue } from "./src/checker.js";
 import { PRIVACY_URL, TERMS_URL, TOKUSHOHO_URL, CONTACT_MAIL, FREE_PER_DAY, PAID_PER_DAY } from "./src/config.js";
 import { findPersonal } from "./src/personal.js";
@@ -157,7 +157,7 @@ function Result({ saveError, result, setResult, inputText, name, onSave, saved, 
       {!!msg && <View accessibilityLiveRegion="polite" style={s.notice}><Text style={s.body}>{msg}</Text></View>}
       <View style={s.card}>
         <Text style={s.label}>{T.noteLabel}</Text>
-        <TextInput style={s.input} multiline accessibilityLabel={T.noteLabel} value={result.note || ""} placeholder={T.notePh} maxLength={NOTE_MAX} onChangeText={(v) => edit({ ...result, note: v })} />
+        <TextInput style={s.input} multiline accessibilityLabel={T.noteLabel} value={result.note || ""} placeholder={T.notePh} onChangeText={(v) => edit({ ...result, note: v })} />
         <Text style={s.note}>{T.noteHint}</Text>
       </View>
       {KINDS.map((kind) => (
@@ -384,8 +384,8 @@ function Main() {
             </View>
           ))}
           <View>
-            <Text style={s.label}>{T.noteLabel}({form.note.length}/{NOTE_MAX})</Text>
-            <TextInput style={s.input} accessibilityLabel={T.noteLabel} value={form.note} placeholder={T.notePh} multiline maxLength={NOTE_MAX} onChangeText={(v) => setForm({ ...form, note: v })} />
+            <Text style={s.label}>{T.noteLabel}</Text>
+            <TextInput style={s.input} accessibilityLabel={T.noteLabel} value={form.note} placeholder={T.notePh} multiline onChangeText={(v) => setForm({ ...form, note: v })} />
             <Text style={s.note}>{T.noteHint}</Text>
           </View>
           <Text style={s.note}>{T.personalNote}</Text>
