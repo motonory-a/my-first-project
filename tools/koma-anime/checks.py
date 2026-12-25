@@ -1,4 +1,5 @@
 """Production holds, not a medical flash-safety certification."""
+import math
 import numpy as np
 
 def faint_motion(a,b):
@@ -10,13 +11,34 @@ def faint_motion(a,b):
     blocks=delta.mean(axis=(1,3))
     return (blocks>=.95).sum()>=3 and (blocks<=-.95).sum()>=3
 
+def jumps(x,z,y,delay):
+    # Both the departure and arrival patches must reverse. Their centroids
+    # must be far apart for a small object, unlike a blink or a moving edge.
+    returned=(abs(x-y)<12)&(abs(y-z)>55)
+    plus=returned&(x-z>55)
+    minus=returned&(z-x>55)
+    count=min(plus.sum(),minus.sum())
+    if count<7 or returned.sum()<=.50*(abs(x-z)>55).sum():return False
+    if delay==1 and count>.006*x.size:return True
+    for mask in (plus,minus):
+        span=np.ptp(np.argwhere(mask),axis=0)+1
+        if min(span)<3 or mask.sum()<.40*np.prod(span):return False
+    return np.linalg.norm(np.argwhere(plus).mean(0)-np.argwhere(minus).mean(0))>min(x.shape)*.30
+
+def tiny_only(delta):
+    # The area of a 5x5 dot at 180x320, plus interpolation fringes.
+    # Compare to the held frame so even slow motion eventually accumulates.
+    return (delta>32).sum()<=108 and (delta>4).sum()<=140
+
 class Check:
     def __init__(self):
         self.first=self.ref=None
         self.longest=self.still=self.index=0
         self.recent=[]
+        self.motion=[]
+        self.subject=None
 
-    def accept(self,a,cut=False):
+    def accept(self,a,cut=False,subject=None):
         f=self.index
         self.index+=1
         a=a.astype('i2',copy=False)
@@ -42,18 +64,33 @@ class Check:
                     raise ValueError(f'f{f} 明滅・同じ領域で反転')
                 self.pos[up]=f
                 self.neg[down]=f
-        if cut:self.recent=self.recent[-1:]
-        if len(self.recent)>=2:
-            x,z=self.recent[-2][0],self.recent[-1][0]
-            returned=(abs(x-y)<12)&(abs(y-z)>55)
-            if min((returned&(x-z>55)).mean(),(returned&(z-x>55)).mean())>.006 and returned.sum()>.5*(abs(x-z)>55).sum():
-                raise ValueError(f'f{f-1} 位置飛び・要確認')
+        if cut:self.motion=[]
+        for delay in range(1,min(3,len(self.motion)-1)+1):
+            if jumps(self.motion[-delay-1],self.motion[-delay],y,delay):
+                raise ValueError(f'f{f-delay} 位置飛び・要確認')
+        self.motion=(self.motion+[y])[-4:]
         self.recent=(self.recent+[fields])[-3:]
         h,w=a.shape[:2]
         region=a[h//20:h-h//20,w//20:w-w//20]
+        if subject:
+            x0,y0,rw,rh=subject
+            if min(x0,y0)<0 or min(rw,rh)<10 or x0+rw>1080 or y0+rh>1920:raise ValueError('主役範囲が不正')
+            region=a[int(y0/5):math.ceil((y0+rh)/5),int(x0/5):math.ceil((x0+rw)/5)]
+        if self.subject!=subject:
+            self.ref=None
+            self.subject=subject
         if self.ref is not None:
             change=abs(region-self.ref).max(axis=2)
-        if self.ref is None or (change>4).sum()>=16 or (change>=2).sum()>=120 or faint_motion(region,self.ref):
+        moved=self.ref is None
+        if not moved:
+            moved=(change>4).sum()>=16 or (change>=2).sum()>=120 or faint_motion(region,self.ref)
+            if moved and not subject and tiny_only(change):
+                # Ignore isolated specks only if a larger contrasting subject
+                # stays in place. Keep a lone tiny pendulum eligible.
+                channel=region[:,:,1]
+                dominant=abs(channel-int(np.median(channel)))>32
+                moved=dominant.sum()<600 or (dominant&(change>18)).sum()>70
+        if moved:
             self.ref=region.copy()
             self.still=1
         else:self.still+=1

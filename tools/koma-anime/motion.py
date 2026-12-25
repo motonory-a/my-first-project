@@ -146,11 +146,16 @@ def actor(c,q,f,i,protected):
     rect=q.get('rect',[0,0,W,H])
     for r in q.get('protect',[]):protected.append(bounds(c,r))
     x,y,w,h=rect
-    if 'eyes' in q:
-        iw,ih=q['_original'][key]
-        q['_eyes']=[c.user_to_device(x+u*w/iw,y+v*h/ih) for u,v in q['eyes']]
     mid=x+w/2
     if 16 in m and q.get("reaction"):transform(c,y=18*math.sin(math.pi*unit((f%45-15)/14))**2)
+    if 'eyes' in q:
+        iw,ih=q['_original'][key]
+        def mapped(points):
+            return [c.user_to_device(x+u*w/iw,y+v*h/ih) for u,v in points]
+        marks=q.get('marks',{}).get(str(f),{})
+        q['_eyes']=mapped(marks.get('eyes',q['eyes']))
+        points=marks.get('points',q.get('points'))
+        q['_points']=mapped(points) if points else None
     if 16 in m:mid+=160 if key=='second' else -160
     cy=y+h*.55
     radius=min(255,w*.32)

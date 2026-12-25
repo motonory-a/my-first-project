@@ -50,14 +50,14 @@ def mix(cuts,path):
 
 from checks import Check
 
-def verify(path,count,mutes=(),cuts=()):
+def verify(path,count,mutes=(),cuts=(),subjects=None,shape=(1080,1920)):
     info=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(path)]))
     def stream(kind,name):
         matches=[t for t in info['streams'] if t['codec_type']==kind]
         if len(matches)!=1:raise ValueError(name+'トラックは1本必要')
         return matches[0]
     v,a=stream('video','映像'),stream('audio','音声')
-    if (v['width'],v['height'],v['r_frame_rate'],v['codec_name'],v['pix_fmt'])!=(1080,1920,'30/1','h264','yuv420p'):
+    if (v['width'],v['height'],v['r_frame_rate'],v['codec_name'],v['pix_fmt'])!=(*shape,'30/1','h264','yuv420p'):
         raise ValueError('映像形式')
     if (a['codec_name'],a['sample_rate'],a['channels'])!=('aac','48000',1):
         raise ValueError('音声はAAC 48kHz モノラル')
@@ -74,13 +74,14 @@ def verify(path,count,mutes=(),cuts=()):
     for lo,hi in mutes:
         margin=min(STEP,(hi-lo)*STEP//4)
         if abs(audio[lo*STEP+margin:hi*STEP-margin]).max()>.01:raise ValueError(f'無音違反 f{lo}〜{hi}')
-    size=216*384*3
-    with sp.Popen(FF+['-i',str(path),'-an','-vf','scale=216:384:flags=area,format=rgb24','-f','rawvideo','-'],stdout=sp.PIPE) as p:
+    height=shape[1]//5
+    size=216*height*3
+    with sp.Popen(FF+['-i',str(path),'-an','-vf',f'scale=216:{height}:flags=area,format=rgb24','-f','rawvideo','-'],stdout=sp.PIPE) as p:
         try:
             for i in range(count):
                 buf=p.stdout.read(size)
                 if len(buf)!=size:raise ValueError('映像不足')
-                check.accept(np.frombuffer(buf,np.uint8).reshape(384,216,3),i in cuts)
+                check.accept(np.frombuffer(buf,np.uint8).reshape(height,216,3),i in cuts,(subjects or {}).get(i))
             if p.stdout.read(1) or p.wait():raise ValueError('映像尺')
         finally:
             if p.poll() is None:p.kill()
@@ -140,6 +141,7 @@ def build(doc,out,renderer=scene):
                 '-c:v','libx264','-threads','3','-preset','veryfast','-crf','19','-pix_fmt','yuv420p',
                 '-movflags','+faststart','-c:a','aac','-b:a','128k',str(tmp)]
         boundaries=set()
+        subjects={}
         check=Check()
         with sp.Popen(cmd,stdin=sp.PIPE) as p:
             try:
@@ -159,16 +161,17 @@ def build(doc,out,renderer=scene):
                         buf=s.get_data()
                         data=np.frombuffer(buf,np.uint8).reshape(H,W,4)[::5,::5,:3].astype('i2')
                         if not f or (6 in q.get("types",[]) and f in (10,20)):boundaries.add(check.index)
-                        check.accept(data[:,:,::-1],check.index in boundaries)
+                        if q.get('subject'):subjects[check.index]=q['subject']
+                        check.accept(data[:,:,::-1],check.index in boundaries,q.get('subject'))
                         p.stdin.write(buf)
             except Exception as e:
                 p.kill()
                 raise ValueError(f'C{i} / {f+1}f付近 {e}') from e
             finally:p.stdin.close()
             if p.wait():raise ValueError('ffmpeg')
-        result=verify(tmp,count,masks,boundaries)
+        result=verify(tmp,count,masks,boundaries,subjects)
         result['sourceStill']=check.longest
-        if proof:proof.sheet.save(out.with_suffix(".compare.png"))
+        if proof:proof.save(out)
         tmp.replace(out)
         print(out.name,result,flush=True)
 

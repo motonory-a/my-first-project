@@ -80,7 +80,7 @@ def previews(doc,out):
         if 'panel' in q:
             targets.append(out.with_suffix(f'.C{i}.panels.jpg'))
             panels.append((targets[-1],q))
-    if total:targets.append(out.with_suffix('.compare.png'))
+    if total:targets.extend([out.with_suffix('.compare.png'),out.with_suffix('.measure.csv')])
     if any(p.resolve()==Path(v).resolve() or (p.exists() and Path(v).exists() and p.samefile(v)) for p in targets for v in inputs):
         raise ValueError('原本への上書き禁止')
     for path,q in panels:
@@ -95,29 +95,47 @@ def previews(doc,out):
         if 'panelEdges' not in q:print(f'注意 等分の仮境界を確認 {path}。異なる場合panelEdgesを指定',file=sys.stderr)
     if total:return Proof(total,refs)
 
+def axes(eyes):
+    (x,y),(u,v)=eyes
+    if not u>x:raise ValueError('瞳は画面左から指定')
+    return (x+u)/2,(y+v)/2,(u-x)/100,(v-y)/100
+
+def distances(eyes,points):
+    """Manual marks, projected perpendicular to the pupil line."""
+    x,y,a,b=axes(eyes)
+    nose,mouth,chin=[((j-y)*a-(i-x)*b)/(a*a+b*b) for i,j in points]
+    if not 0<nose<mouth<chin:raise ValueError('鼻・口・あごの順で再指定')
+    return (mouth-nose,chin-mouth,chin)
+
 class Proof:
     def __init__(self,total,refs):
         self.refs=refs
+        self.rows=[]
         self.index=0
         self.cols=math.ceil(math.sqrt(total*.55))
         if total>1200:raise ValueError('比較表は1200枚以内に分割してください')
-        self.sheet=Image.new('RGB',(self.cols*404,math.ceil(total/self.cols)*226),'#192c40')
+        self.sheet=Image.new('RGB',(self.cols*404,math.ceil(total/self.cols)*306),'#192c40')
 
     def tile(self,im,eyes):
         if not eyes:
             im.thumbnail((198,198))
             return im
-        (x,y),(u,v)=eyes
-        if u<=x:raise ValueError('瞳の位置は画像の左から指定')
-        scale=(u-x)/100
-        return im.transform((198,198),Image.Transform.AFFINE,
-            (scale,0,(x+u)/2-99*scale,0,scale,(y+v)/2-72*scale),Image.Resampling.BICUBIC)
+        x,y,a,b=axes(eyes)
+        # Inverse similarity: left/right pupil at (49,80)/(149,80).
+        return im.transform((198,256),Image.Transform.AFFINE,
+            (a,-b,x-99*a+80*b,b,a,y-99*b-80*a),Image.Resampling.BICUBIC)
+
+    def save(self,out):
+        import csv
+        self.sheet.save(out.with_suffix('.compare.png'))
+        with out.with_suffix('.measure.csv').open('w',encoding='utf-8-sig',newline='') as file:
+            csv.writer(file).writerows([['人物','カット','f','鼻口差','口顎差','目顎差','確認'],*self.rows])
 
     def add(self,q,i,f,s):
         number=str(q['person'])
         ref=self.refs[number]
         x=self.index%self.cols*404
-        y=self.index//self.cols*226
+        y=self.index//self.cols*306
         self.index+=1
         frame=Image.frombytes('RGB',(W,H),bytes(s.get_data()),'raw','BGRX')
         eyes=q.get('_eyes',q.get('screenEyes'))
@@ -125,6 +143,20 @@ class Proof:
         with Image.open(ref['image']) as original:
             for j,im in enumerate((original.convert('RGB'),frame)):
                 tile=self.tile(im,(eyes if j else ref['eyes']) if aligned else None)
-                self.sheet.paste(tile,(x+100+201*j-tile.width//2,y+100-tile.height//2))
+                self.sheet.paste(tile,(x+100+201*j-tile.width//2,y+128-tile.height//2))
         note='瞳間100px' if aligned else '未校正'
-        ImageDraw.Draw(self.sheet).text((x+6,y+199),f'原本 {number}    {note}       C{i}   f{f:04}',font=font(15),fill='white')
+        ImageDraw.Draw(self.sheet).text((x+6,y+256),f'原本 {number}    {note}       C{i}   f{f:04}',font=font(15),fill='white')
+
+        points=q.get('_points',q.get('screenPoints'))
+        values=['']*3
+        status='3点未入力' if aligned else '未校正'
+        if aligned and points and ref.get('points'):
+            actual=distances(eyes,points)
+            original=distances(ref['eyes'],ref['points'])
+            diff=[u-v for u,v in zip(actual,original)]
+            values=[f'{0 if abs(v)<.005 else v:+.2f}' for v in diff]
+            status='要再確認' if max(map(abs,diff))>2+1e-8 else '目視確認'
+            if max(actual[2],original[2])>166:status='あご余白を確認'
+        self.rows.append([number,i,f,*values,status])
+        msg='  '.join([status,*[n+v for n,v in zip(('鼻口','口顎','目顎'),values) if v]])
+        ImageDraw.Draw(self.sheet).text((x+6,y+279),msg,font=font(14),fill='#ffe48d')

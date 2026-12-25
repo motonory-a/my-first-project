@@ -39,7 +39,7 @@ class Inputs(unittest.TestCase):
         data=src.read_bytes()
         build(prepare(doc),self.out)
         with Image.open(self.out.with_suffix('.compare.png')) as im:
-            self.assertEqual(im.size,(808,678))
+            self.assertEqual(im.size,(808,918))
         self.assertEqual(src.read_bytes(),data)
         doc['references']['000']['image']=str(self.out.with_suffix('.compare.png'))
         with self.assertRaisesRegex(ValueError,'原本'):build(doc,self.out)
