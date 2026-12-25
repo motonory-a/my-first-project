@@ -29,11 +29,14 @@ export const canUseTheme = (own, id) => {
   return !!th && (th.free || isPro(own));
 };
 
+// 「記録を全部消す」の赤(どのテーマでも同じ)。明るい地では、読めるように濃くする
+export const DANGER = Object.freeze({ dark: "#D98080", light: "#A84343" });
+
 // 実際に使うテーマ:使えないもの(プロでない・存在しない)は「夜の藍」に戻す
 export function effectiveTheme(own, id, mode) {
   const th = canUseTheme(own, id) ? THEMES.find((x) => x.id === id) : THEMES[0];
   const pal = mode === "light" ? th.light : th.dark;
-  return { id: th.id, accent: th.accent, mode: mode === "light" ? "light" : "dark", ...pal };
+  return { id: th.id, accent: th.accent, mode: mode === "light" ? "light" : "dark", ...pal, danger: mode === "light" ? DANGER.light : DANGER.dark };
 }
 
 // 画面の明るさ:"auto" ならスマホの設定に合わせる。分からないときは暗い画面(受験生の夜の勉強向け)

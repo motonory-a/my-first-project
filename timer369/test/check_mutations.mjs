@@ -60,6 +60,12 @@ const MUTANTS = [
   ["今日の回数を1秒ごとに全部数え直す", "App.js", "[data.sessions, today]", "[data.sessions, now]", "check_app_records.mjs"],
   ["記録の画面の集計を1秒ごとにやり直す", "App.js", "[sessions, today, lang]", "[sessions, now, lang]", "check_app_records.mjs"],
   ["長い記録を文章のまま渡す", "src/exporter.js", "if (text.length > MAX_TEXT) return false;", "", "check_app_records.mjs"],
+  ["押す所の大きさを 40 にする", "src/layout.js", "TARGET = 48;", "TARGET = 40;", "check_app_touch.mjs"],
+  ["文字を大きくすると時計がはみ出す", "src/layout.js", "return Math.min(CLOCK * fontScale, (width - SIDE) / em);", "return CLOCK * fontScale;", "check_app_touch.mjs"],
+  ["札の幅の上限を外す(文字2倍で画面の右に切れる)", "App.js", "flexWrap: \"wrap\", maxWidth: \"100%\" }", "flexWrap: \"wrap\" }", "check_app_touch.mjs"],
+  ["文字を大きくしても、設定の行を1段のままにする", "src/layout.js", "BIG_TEXT = 1.4", "BIG_TEXT = 9", "check_app_touch.mjs"],
+  ["明るい画面の赤を、うすい色に戻す", "src/access.js", "light: \"#A84343\"", "light: \"#D98080\"", "check_design.mjs"],
+  ["Android で戻るとアプリが閉じる", "App.js", "setTab(\"timer\"); return true;", "return false;", "check_app_touch.mjs"],
   ["記録を全部消しても消えない(前の記録で上書きされる)", "App.js", "const base = next.sessions ?? prev.sessions;", "const base = prev.sessions;", "check_access.mjs"],
   ["日付の境目を24時間で計算する(夏時間の国でずれる)", "src/stats.js", "const next = addDays(startOfDay(a), 1);", "const next = startOfDay(a) + 864e5;", "check_stats.mjs", "America/Los_Angeles"],
   ["今日まだやっていないと連続日数が0になる", "src/stats.js", "if (!has(d)) d = addDays(d, -1);", "", "check_stats.mjs"],
@@ -91,7 +97,7 @@ const MUTANTS = [
   ["本番前の点検が、止めずに注意だけで終わる", "scripts/check_release.mjs", "process.exit(1);", "", "check_release.mjs"],
   ["問い合わせの件名を前の仮の名前に戻す", "src/links.js", "Miroku%20Study%20Room", "369%20Focus" + "%20Timer", "check_names.mjs"],
   ["bundleId を変える", "app.json", "\"bundleIdentifier\": \"jp.co.ryuride.timer369\"", "\"bundleIdentifier\": \"jp.co.ryuride.timer\"", "check_app_json.mjs"],
-  ["DESIGN.md に無い色を画面に足す", "App.js", "danger: { color: \"#D98080\",", "danger: { color: \"#D98081\",", "check_design.mjs"],
+  ["DESIGN.md に無い色を画面に足す", "App.js", "danger: { color: th.danger,", "danger: { color: \"#D98081\",", "check_design.mjs"],
   ["書き方の誤り(閉じかっこを消す)", "App.js", "const open = (u) => Linking.openURL(u).catch(() => {});", "const open = (u) => Linking.openURL(u).catch(() => {};", "check_syntax.mjs"],
 ];
 
