@@ -86,3 +86,29 @@ test("復帰時の東京→LAと日付変更。重複なし、現地の7:30",asy
     now=new Date(now.getTime()+86400000);await foreground("active");assert.equal(count,3);
   }finally{stop();if(initial)process.env.TZ=initial;else delete process.env.TZ}
 });
+test("商品一覧が応答しなくても復元可、遅れた初回照会が復元を上書きしない",async()=>{
+  const {createBilling}=await import("../src/billing.js");
+  let finish;
+  const sdk={getOfferings:()=>new Promise(()=>{}),
+    getCustomerInfo:()=>new Promise(resolve=>{finish=resolve}),
+    restorePurchases:async()=>info("pass")};
+  const bill=createBilling(sdk,"ios",database(),()=>{});
+  const started=bill.start();
+  await new Promise(r=>setImmediate(r));
+  await bill.restore();assert(bill.state.own.pass);
+  finish(info());await started;assert(bill.state.own.pass);
+});
+test("失敗した権利照会の後も購入済みの更新を受け取り、再購入は止める",async()=>{
+  const {bill,sdk}=await setup("android");
+  sdk.getCustomerInfo=offline;
+  await bill.buy("deep");
+  await bill.receive(info("deep"));
+  assert(bill.state.own.deep);assert(!bill.available("deep"));
+  assert.equal(bill.state.pending,null);
+});
+test("端末記録の読込失敗でも権利を利用・復元でき、購入だけを止める",async()=>{
+  const db=database();db.getItem=offline;
+  const {bill}=await setup("ios",{getCustomerInfo:async()=>info("pass")},db);
+  assert(bill.state.own.pass);assert(!bill.available("deep"));
+  await bill.restore();assert(bill.state.own.deep);assert(!bill.available("yearly"));
+});
