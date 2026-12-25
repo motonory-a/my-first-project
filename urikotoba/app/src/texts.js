@@ -19,9 +19,8 @@ export const FORM = [
   { key: "season", label: "季節・数のかぎりなど(本当のことだけ)", ph: "例:12月だけ / 1日20個まで", lines: 1 },
 ];
 
-// 注意書きの長さの上限。注意書きはAIへ送らず、できた文の下にアプリがそのまま付ける(FORM・INPUT_LIMITS には入れない)
-export const NOTE_MAX = 300;
-
+// 注意書きはAIへ送らず、できた文の下にアプリがそのまま付ける(FORM・INPUT_LIMITS には入れない)。
+// 長さの上限は付けない(長い文をはり付けたとき、アレルギーなどが黙って切れるため)
 export const T = {
   appName: "ウレコトバ",
   tagline: "商品のことを書くだけで、販促の文ができあがります。",
