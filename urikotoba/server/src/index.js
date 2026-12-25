@@ -4,12 +4,12 @@
 // 大事な決まり
 // ・鍵(ANTHROPIC_API_KEY など)はコードに書かない。Cloudflare の「秘密の設定」から読むだけ。
 // ・入力は保存しない。回数の記録係(Durable Object)に入れるのは回数(数字)だけ。入力も返事もログに出さない(console を使わない)。
-// ・危ない言い切り(景品表示法・薬機法)は二重で防ぐ:①AIへの指示(SYSTEM)で禁じる ②返事を checker.js で機械チェックし、
-//   使えない言い切り(ng)の文は外してから返す。残った「確かめてほしい言葉」は、言い換え候補と一緒にアプリに返す。
+// ・AIへの指示(SYSTEM)で、効き目の話と、渡していない事実を書かせない。返事は checker.js で調べ、見つけた言葉を知らせる。
+//   サーバーは文を消さない(注意書きまで消えるため)。見のがしは必ずあるので、アプリが、写す前にいつも確認を見せる(app/src/gate.js)。
 // ・鍵が無い・AIが失敗した・返事の形がおかしい、のどれでも、その人の回数は減らさない(AIを呼んだ回数=費用の上限は数える)。
 
-import { checkResult, findIssues, stopOverclaims, KINDS } from "./checker.js";
-import { PRICE, inputTokensMax, costUsd, callsForBudget } from "./cost.js";
+import { checkResult, findIssues, KINDS } from "./checker.js";
+import { PRICE, inputTokensMax, costUsd, callsForBudget, MONTH_BUDGET_YEN, YEN_PER_USD } from "./cost.js";
 
 export const MODEL_DEFAULT = PRICE.model; // claude-haiku-5-5
 export const MAX_TOKENS = 2400; // 返事の長さの上限(4種類ぶん)
@@ -36,14 +36,14 @@ export const SYSTEM = `あなたは、小さなお店・個人事業・マルシ
 読まれる文にするための型:
 - 最初の一文で興味を引く(問いかけ・意外さ・情景のどれか)
 - お客様にとっての得(どんな時に・どううれしいか)を中心に書く
-- 数字・季節・限定は、<shop_input> に書いてあるときだけ使う。書いていない数字・割引・期間・数量・順位・お客様の声・受賞歴は作らない
+- 数字・季節・限定は、<shop_input> に書いてあるときだけ使う。書いていない数字・割引・通常価格・期間・数量・順位・お客様の声・受賞歴は作らない
+- 原材料・成分・アレルギー・産地・日持ち・保存・作り方・店の歴史・送料・返金・評判も、<shop_input> に無ければ書かない。分からなければ省く
+- 注意書きは書かない。お店が書いた物をアプリが付ける
 
 法律を守るための決まり(景品表示法・薬機法・健康増進法):
-- 体や肌への効き目、病気が治る・防げる、痩せる、若返る、シミが消える、などの言い切りは書かない
-- 「必ず」「絶対」「確実に」「日本一」「No.1」「世界一」「最安」「どこよりも安い」「最高級」「完全」「100%」「副作用なし」「医師も推薦」などの、根拠のない言い切り・一番の表現は書かない(<shop_input> に根拠のある事実として書いてある場合を除く)
-- 「疲労回復」「代謝アップ」「血行促進」「美白」「満足度1位」、何kg減ったなどの体の変化も書かない
-- 上の言葉を使った文は機械が外す。使わなくても読める文にする
-- 「通常価格」「○%オフ」「今だけ」「期間限定」「数量限定」は、<shop_input> に書いてあるときだけ使う
+- 食品・飲み物・化粧品・サロン・雑貨のどれでも、体・肌・髪・心・眠り・健康・運への効き目や変化は書かない(治る・防げる・痩せる・若返る・シミが消える・疲労回復・血行促進・美白など)
+- 効き目の話は、<shop_input> に書いてあっても使わない。「〜するまでお使いください」「薬の代わりに」のような、すすめる形でも書かない
+- 「必ず」「絶対」「確実に」「日本一」「No.1」「最安」「どこよりも安い」「最高級」「100%」「副作用なし」「医師も推薦」などの、根拠のない言い切り・一番の表現は書かない(<shop_input> に根拠のある事実として書いてある場合を除く)
 - 実際より良く見せたり、ほかのお店をおとしめたりしない
 
 安全のための決まり:
@@ -57,7 +57,7 @@ export const SYSTEM = `あなたは、小さなお店・個人事業・マルシ
 {"instagram": {"text": "Instagram の投稿文(改行あり・150〜300字・絵文字は少しだけ)", "hashtags": ["#から始まるハッシュタグを5〜10個"]},
  "pop": {"headline": "POP・チラシの見出し(20字以内)", "body": "見出しの下の短い説明(60字以内)"},
  "line": {"text": "LINE公式アカウントの配信文(100〜250字・最後に来店や注文をうながす一言)"},
- "shop": {"title": "ネットショップの商品名(40字以内)", "body": "ネットショップの商品説明(200〜400字・特徴・使い方や楽しみ方・お届けの前に確かめてほしいこと)"}}`;
+ "shop": {"title": "ネットショップの商品名(40字以内)", "body": "ネットショップの商品説明(200〜400字・特徴・使い方や楽しみ方)"}}`;
 
 // AIに渡す文。入力の < > は全角にして、<shop_input> の枠を壊せないようにする
 const clean = (s, n) => String(s ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/</g, "＜").replace(/>/g, "＞").trim().slice(0, n);
@@ -81,7 +81,7 @@ export const COST_PER_CALL_MAX_USD = costUsd(INPUT_TOKENS_MAX, MAX_TOKENS);
 // 〜_PER_DAY は「ちゃんと作れた回数」。〜_TRIES と AI_GLOBAL_PER_DAY は「AIを呼んだ回数」(失敗も数える=費用の上限)。
 const DEF = {
   FREE_PER_DAY: 3, FREE_TRIES_PER_DAY: 6, PAID_PER_DAY: 50, PAID_TRIES_PER_DAY: 55,
-  FREE_GLOBAL_PER_DAY: 1000, AI_GLOBAL_PER_DAY: 3000, DAILY_BUDGET_USD: 6,
+  FREE_GLOBAL_PER_DAY: 1000, AI_GLOBAL_PER_DAY: 3000, DAILY_BUDGET_USD: 6, MONTH_BUDGET_YEN,
   RATE_PER_MIN: 6, STATUS_PER_MIN: 30, AI_TIMEOUT_MS: 30000,
 };
 const num = (env, k) => { const v = Number(env?.[k]); return env?.[k] !== undefined && env[k] !== "" && Number.isFinite(v) && v >= 0 ? v : DEF[k]; };
@@ -90,6 +90,8 @@ export function limits(env) {
   // 1日の費用の上限から決まる回数と、AI_GLOBAL_PER_DAY の小さいほうを使う(どちらを変えても上限を超えない)
   L.BUDGET_CALLS = callsForBudget(L.DAILY_BUDGET_USD, COST_PER_CALL_MAX_USD);
   L.AI_GLOBAL_EFFECTIVE = Math.min(L.AI_GLOBAL_PER_DAY, L.BUDGET_CALLS);
+  // 1か月の費用の上限(円)から決まる回数。金額は cost.js の1か所だけに書く(env の MONTH_BUDGET_YEN は、急いで変えるときとテスト用)
+  L.MONTH_CALLS = callsForBudget(L.MONTH_BUDGET_YEN / YEN_PER_USD, COST_PER_CALL_MAX_USD);
   return L;
 }
 
@@ -110,7 +112,7 @@ async function sha16(s) {
 // ---------------------------------------------------------------------------
 // 回数の記録係(Durable Object「Limiter」)。全体で1つだけ動かし、回数の確認と加算を一度にまとめて行う。
 // ・入れるのは回数(数字)だけ。入力も返事も入れない。送り元の番号(IP)は短い要約にしてからメモリで数え、保存しない。
-// ・回数はすべて日付つき。日付が変わったら前の日の分は消す(無料は「1日3回」なので合計は持たない)。
+// ・回数は日付つき。日付が変わったら前の日の分は消す。例外は、全員でAIを呼んだ1か月の合計(数字1つだけ。月が変わったら消す)。
 // ---------------------------------------------------------------------------
 const K = {
   ok: (d, paid, id) => `d:${d}:${paid ? "p" : "f"}:${id}`, // その日にちゃんと作れた回数
@@ -118,6 +120,7 @@ const K = {
   req: (d, paid, id, q) => `d:${d}:q:${paid ? "p" : "f"}:${id}:${q}`, // もう数えた依頼(送り直しを二重に数えない)
   globalFree: (d) => `d:${d}:gf`, // 無料の人全体でその日にAIを呼んだ回数
   globalAll: (d) => `d:${d}:ga`, // 全員でその日にAIを呼んだ回数(費用の上限)
+  month: (d) => `m:${d.slice(0, 7)}`, // 全員でその月にAIを呼んだ回数(1か月の使いすぎ止め)
 };
 
 export class Limiter {
@@ -148,8 +151,8 @@ export class Limiter {
 
   async sweep(day) {
     if (this.swept === day) return;
-    for (;;) {
-      const old = [...(await this.storage.list({ prefix: "d:", end: `d:${day}`, limit: 1000 })).keys()];
+    for (const [prefix, end] of [["d:", `d:${day}`], ["m:", K.month(day)]]) for (;;) {
+      const old = [...(await this.storage.list({ prefix, end, limit: 1000 })).keys()];
       for (let i = 0; i < old.length; i += 128) await this.storage.delete(old.slice(i, i + 128));
       if (old.length < 1000) break;
     }
@@ -157,10 +160,10 @@ export class Limiter {
   }
 
   async counts(id, paid, day) {
-    const keys = [K.ok(day, paid, id), K.tries(day, paid, id), K.globalFree(day), K.globalAll(day)];
+    const keys = [K.ok(day, paid, id), K.tries(day, paid, id), K.globalFree(day), K.globalAll(day), K.month(day)];
     const got = await this.storage.get(keys);
-    const [ok, tries, gFree, gAll] = keys.map((k) => Number(got.get(k) || 0));
-    return { keys, ok, tries, gFree, gAll };
+    const [ok, tries, gFree, gAll, month] = keys.map((k) => Number(got.get(k) || 0));
+    return { keys, ok, tries, gFree, gAll, month };
   }
 
   view(c, paid, L) {
@@ -197,11 +200,12 @@ export class Limiter {
     const again = !!kReq && !!(await this.storage.get(kReq));
     if (!again && st.left <= 0) return { error: paid ? "day_limit" : "free_used_up", status: st };
     if (c.tries >= (paid ? L.PAID_TRIES_PER_DAY : L.FREE_TRIES_PER_DAY)) return { error: "too_many_tries", status: st };
+    if (c.month >= L.MONTH_CALLS) return { error: "month_paused", status: st };
     if (c.gAll >= L.AI_GLOBAL_EFFECTIVE) return { error: "ai_paused", status: st };
     if (!paid && c.gFree >= L.FREE_GLOBAL_PER_DAY) return { error: "free_paused", status: st };
-    const [kOk, kTry, kGFree, kGAll] = c.keys;
+    const [kOk, kTry, kGFree, kGAll, kMonth] = c.keys;
     const ok = c.ok + (again ? 0 : 1);
-    const put = { [kOk]: String(ok), [kTry]: String(c.tries + 1), [kGAll]: String(c.gAll + 1) };
+    const put = { [kOk]: String(ok), [kTry]: String(c.tries + 1), [kGAll]: String(c.gAll + 1), [kMonth]: String(c.month + 1) };
     if (!paid) put[kGFree] = String(c.gFree + 1);
     if (kReq) put[kReq] = "1";
     await this.storage.put(put);
@@ -365,17 +369,14 @@ async function generate(request, env) {
 async function write(env, { input, tone, g, undo, finish }) {
   const ai = await askAI(env, buildUserMessage(input, tone));
   if (ai.error) return json({ error: ai.error, status: await undo() }, 502);
-  const cleaned = cleanResult(ai.result);
-  if (isEmptyResult(cleaned)) return json({ ok: false, error: "not_suitable", status: await undo() });
+  const result = cleanResult(ai.result);
+  if (isEmptyResult(result)) return json({ ok: false, error: "not_suitable", status: await undo() });
 
-  // 出力後の機械チェック(二重の守りの2つ目)。使えない言い切りの文を外し、主な文が残らなければ出さない(回数は戻す)
-  const { result, removed, removedList, blocked } = stopOverclaims(cleaned, input);
-  if (blocked) return json({ ok: false, error: "unsafe_answer", status: await undo() });
   const inText = inputText(input);
   const issues = checkResult(result, inText);
   const inputIssues = findIssues(inText);
   await finish();
-  return json({ ok: true, result, removed, removedList, issues, inputIssues, status: g.status });
+  return json({ ok: true, result, issues, inputIssues, status: g.status });
 }
 
 export default {
