@@ -11,7 +11,9 @@ let ok = true;
 const check = (name, cond, extra = "") => { console.log((cond ? "OK  " : "NG  ") + name + (cond ? "" : extra)); ok &&= !!cond; };
 
 // ---- 偽物の回数の記録係(Durable Object と、その保存場所) ----
-let NOW_SHIFT = 0; const realNow = Date.now; Date.now = () => realNow() + NOW_SHIFT;
+// 時計は、いつ走らせても「今日の昼12時(世界標準時)」から始める。0時の前後に走らせても、日付の変わり目で結果が変わらないようにするため
+const clock = Date.now, startedAt = clock(), noon = (Math.floor(startedAt / 86400000) + 0.5) * 86400000;
+let NOW_SHIFT = 0; const realNow = () => noon + (clock() - startedAt); Date.now = () => realNow() + NOW_SHIFT;
 const makeStorage = () => {
   const m = new Map();
   return {
