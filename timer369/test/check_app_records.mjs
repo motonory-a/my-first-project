@@ -172,4 +172,17 @@ check("問い合わせはメールを開く", h.S.opened[0]?.startsWith("mailto:
 h.S.openFails = true; await h.press("Contact");
 check("メールのアプリが無いスマホでは、宛先を画面に出す", h.S.alerts.some((a) => String(a.body).includes("info@ryuride.co.jp")));
 await h.close();
+for (const os of ["ios","android"]) {
+  const saved={v:1, settings:{...SETTINGS, proCache:true, rhythm:{...SETTINGS.rhythm, focusMin:25}}};
+  const behind=async ms=>{await h.state("background");await h.sleep(ms);await h.state("active")};
+  h=await boot({fresh:true, os, saved});await h.press("開始");await behind(12*MIN);
+  await h.press("設定");await h.press("記録を全部消す");
+  const dialog=h.S.alerts.at(-1);
+  check(os+" 消去前にタイマー停止を説明", dialog.body.includes("タイマー"));
+  await h.do(()=>dialog.buttons.find(b=>b.text==="消す").onPress());
+  check(os+" 途中の区間と予約を破棄", h.saved().timer.phase==="ready" && !h.saved().timer.segStart && !h.N.queue.size);
+  await h.close();h=await boot({os});await behind(14*MIN);
+  check(os+" 再起動後も削除前の12分が復活せず設定は残る", !h.saved().sessions.length && h.saved().settings.rhythm.focusMin===25);
+  await h.close();
+}
 done();

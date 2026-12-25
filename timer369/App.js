@@ -196,11 +196,20 @@ function Main() {
 
   // 「記録を全部消す」:保存した分まで全部消せたときだけ true。保存に失敗したら、画面の記録もそのまま残す
   const eraseAll = async () => {
-    const before = ref.current.sessions;
+    const before = ref.current;
     const files = removeExport();
-    const r = await store.erase(count({ ...ref.current, sessions: [] }));
-    if (!r.ok) { store.save(ref.current); return false; } // 途中まで書けていたときのために、いまの記録を書き直す
-    commit({ sessions: ref.current.sessions.slice(before.length) }, []); // 消している間に終えた分だけ残す
+    // 保存待ちの間に裏へ移っても、古い開始時刻を再保存しない。
+    const empty = count({ ...before, timer: T.initialState(), sessions: [] });
+    ref.current = empty;
+    const r = await store.erase(empty);
+    if (!r.ok) {
+      // 保存失敗は巻き戻し。既存の札を新規獲得扱いにしない。
+      ref.current = { ...ref.current, timer: before.timer, sessions: before.sessions };
+      commit({}, []);
+      return false;
+    }
+    sleepingEvents.current = [];
+    commit({ timer: empty.timer, sessions: [] }, [], { save: false });
     return r.rest && files;
   };
 

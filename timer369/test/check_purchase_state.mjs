@@ -1,0 +1,56 @@
+// Run the hook with a local in-memory store double. No SDK import, setup or connection.
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const src = fs.readFileSync(new URL('../src/purchases.js',import.meta.url),'utf8');
+const hook = src.slice(src.indexOf('const entitled =')).replace('export function','function')
+  .replace(/const can = .*?;/,'const can = true;').replace(/P\.configure\(.*\);/,'');
+const active = {entitlements:{active:{pro:{isActive:true}}}};
+const free = {entitlements:{active:{}}};
+for (const os of ['ios','android']) {
+  for (const scenario of ['noInfo','inactive','expired','missingCatalog','double','unknown','cancel']) {
+    let i=0, first=true, orders=0, checks=0;
+    const state=[];
+    const sdk = {
+      async getOfferings(){
+        if (scenario==='missingCatalog') throw Error();
+        return {current:{availablePackages:[{product:{identifier:'item'}}]}};
+      },
+      async getCustomerInfo(){
+        checks++;
+        if (scenario==='unknown') return null;
+        return scenario==='missingCatalog'?active:free;
+      },
+      async purchasePackage(){
+        orders++;
+        if (scenario==='cancel') throw {userCancelled:true};
+        if (scenario==='noInfo') return {};
+        if (scenario==='expired') return {customerInfo:{entitlements:{active:{pro:{isActive:false}}}}};
+        return {customerInfo:scenario==='double'?active:free};
+      },
+      async restorePurchases(){return active;}
+    };
+    const render=vm.runInNewContext(hook+';usePurchases',{
+      Platform:{OS:os}, load:()=>sdk, ENTITLEMENT:'pro', PRODUCT:{id:'item'},
+      useState(initial){const n=i++;return [state[n]??=initial,v=>{state[n]=v}];},
+      useEffect(fn){if(first){first=false;fn();}}, useCallback:fn=>fn
+    });
+    const draw=()=>{i=0;return render()};
+    draw();await new Promise(resolve=>setImmediate(resolve));
+    const start=draw();
+    await Promise.all([start.buy(),start.buy()]);
+    const end=draw();
+    assert.equal(checks,1);
+    assert.equal(orders,['missingCatalog','unknown'].includes(scenario)?0:1);
+    assert.equal(end.own.pro,['double','missingCatalog'].includes(scenario));
+    assert.equal(end.msg==='proThanks',scenario==='double');
+    if (['noInfo','inactive','expired','unknown'].includes(scenario)){
+      assert.equal(end.ready,false);
+      assert.equal(end.msg,'proPending');
+      await end.buy();assert.ok(orders<=1);
+    }
+    if (scenario==='cancel') assert.ok(end.ready&&!end.msg);
+    await end.restore();assert.ok(draw().own.pro&&draw().msg==='proRestored');
+    console.log('OK  '+os+' '+scenario);
+  }
+}
