@@ -2,6 +2,13 @@
 import { boot, reporter, textOf, MIN, T0, SETTINGS } from "./app_harness.mjs";
 import { clockSize, wordsFit, halfRoom } from "../src/layout.js";
 const { check, done } = reporter();
+for(const os of ["ios","android"]){
+  const app=await boot({fresh:true,os,granted:false,saved:{v:1,settings:SETTINGS}});
+  await app.press("設定");
+  check(os+" 準備中は購入を約束しない",app.text().includes("購入の準備中です") &&
+    !/480円|一度買えば|購入する|購入を復元/.test(app.text()));
+  await app.close();
+}
 const flat = (x) => Object.assign({}, ...[x].flat(9).filter(Boolean));
 const small = (h) => h.root.root.findAll((n) => n.type === "Pressable").filter((n) => { const s = flat(n.props.style); return !(s.minHeight >= 48 && (s.minWidth >= 48 || s.flex === 1)); }).map((n) => n.props.accessibilityLabel || textOf(n));
 const noRole = (h) => h.root.root.findAll((n) => n.type === "Pressable" && !n.props.accessibilityRole).map((n) => textOf(n));
@@ -13,6 +20,7 @@ for (const [name, settings] of [["無料", SETTINGS], ["プロ", PRO]]) {
   const look = (k) => { const x = small(h); if (x.length) bad[k] = x; roles.push(...noRole(h)); };
   look("待っている"); await h.press("開始"); await h.run(500); look("集中"); await h.press("とばす"); look("休憩"); await h.press("一時停止"); look("一時停止");
   await h.press("記録"); look("記録"); await h.press("設定"); look("設定");
+  check(name+" 商品未取得時に固定価格を表示しない", !/480円|一度買えば/.test(h.text()));
   check(`${name}:押す所が、どの画面でも縦横 48 以上`, !Object.keys(bad).length, "\n    " + JSON.stringify(bad));
   check(`${name}:押す所に、全部役目(ボタン・リンクなど)が付いている(読み上げのため)`, !roles.length, [...new Set(roles)].join());
   await h.close();

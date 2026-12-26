@@ -39,8 +39,10 @@ if (need("android")) {
   art("Android のアイコンの単色版", app.android?.adaptiveIcon?.monochromeImage);
   art("お知らせのアイコン", plug("expo-notifications").icon);
 }
+const mode = pur.match(/^export const OFFER_MODE = "(free|oneTime)";[ \t]*$/m)?.[1];
+if (!mode) problems.push("販売方式が未確定です。代表の決定後に無料または買い切りを選択してください");
 for (const [os, prefix, label] of [["ios", "appl", "iPhone"], ["android", "goog", "Android"]]) {
-  if (!need(os)) continue;
+  if (!need(os) || mode === "free") continue;
   const key = (pur.match(new RegExp(`RC_KEYS = \\{[^}]*\\b${os}: "([^"]*)"`)) || [])[1] ?? "";
   if (!new RegExp(`^${prefix}_[A-Za-z0-9]+$`).test(key)) problems.push(`${label} の購入の公開キー(${prefix}_…)が src/purchases.js の RC_KEYS.${os} に${key ? "正しい形で" : ""}入っていない`);
 }

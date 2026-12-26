@@ -12,7 +12,7 @@ const FREE = { pro: false }, PRO = { pro: true };
 
 // --- 商品(RevenueCat の形。鍵は入れない) ---
 check("商品IDは jp.co.ryuride.timer369.pro(買い切り)", PRODUCT.id === "jp.co.ryuride.timer369.pro" && ENTITLEMENT === "pro");
-check("値段の表示は 480円(海外 $3.99)", PRODUCT.priceJa === "480円" && PRODUCT.priceUs === "$3.99");
+check("参照用候補値は 480円(海外 $3.99)。画面は取得価格のみ", PRODUCT.priceJa === "480円" && PRODUCT.priceUs === "$3.99");
 const pur = read("src/purchases.js");
 check("RevenueCat の鍵は空のまま", /RC_KEYS = \{ ios: "", android: "" \}/.test(pur));
 const allSrc = ["App.js", "src/purchases.js", "src/access.js", "src/notify.js", "src/notify_core.js", "src/i18n.js", "src/timer.js", "src/stats.js", "src/rewards.js", "src/persist.js", "src/store.js", "src/exporter.js", "src/links.js", "app.json", "eas.json"].map(read).join("\n");

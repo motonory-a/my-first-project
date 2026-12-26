@@ -448,9 +448,10 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, n
       {denied && st.notif && <Denied s={s} L={L} />}
       {!denied && needsExact && st.notif && <ExactOption {...{ s, L, openExact }} />}
 
-      {OFFER_MODE !== "free" && <View style={s.card}>
+      {OFFER_MODE === "pending" && !pro && <Text style={s.small}>{L("proNotReady")}</Text>}
+      {OFFER_MODE === "oneTime" && <View style={s.card}>
         <Text style={s.h2}>{L("proTitle")}</Text>
-        <Text style={s.body}>{L("proPrice", { price: pur.price(lang) })}</Text>
+        {!!pur.price() && <Text style={s.body}>{L("proPrice", { price: pur.price() })}</Text>}
         {["proFeature1", "proFeature2", "proFeature3"].map((k) => <Text key={k} style={s.body}>・{L(k)}</Text>)}
         {pro ? <Text style={s.body}>{L("proOwned")}</Text> : pur.ready ? <Btn s={s} primary label={L("proBuy")} onPress={pur.buy} disabled={pur.busy} /> : <Text style={s.small}>{L("proNotReady")}</Text>}
         {pur.can && <LinkBtn s={s} label={L("proRestore")} onPress={pur.restore} button />}
