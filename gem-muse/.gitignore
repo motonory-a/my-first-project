@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+.wrangler/
+*.local
+*.jpg
+*.jpeg
+*.heic
+.env*
+accuracy/private/
+app/dist-final/
