@@ -37,8 +37,9 @@ check("「楽しみとしての内容です」の文がある", DISCLAIMER.inclu
 check("はじめの画面・設定・結果画面に楽しみとしての表示がある", (app.match(/\{DISCLAIMER\}/g) || []).length >= 2 && /<Note \/>/.test(app));
 check("プライバシーポリシーのページがある(ios-app/privacy.html)", PRIVACY_URL.endsWith("/my-first-project/ios-app/privacy.html") && fs.existsSync(new URL("privacy.html", ROOT)));
 check("はじめの画面・設定・購入画面からプライバシーポリシーを開ける", (app.match(/open\(PRIVACY_URL\)/g) || []).length >= 3);
-check("入力を全部消せる", /removeItem\(KEY\)/.test(app) && /入力を全部消す/.test(app));
-check("外へ送る通信が無い(fetch・XMLHttpRequest を使っていない)", !/\bfetch\(|XMLHttpRequest/.test(app + pur + notify + read("src/daily.js")));
+check("入力を全部消せる", /createJournal\(AsyncStorage, KEY/.test(app) && /journal\.current\.reset\(/.test(app)
+  && /await db\.removeItem\(key\)/.test(read("src/journal.js")) && /入力を全部消す/.test(app));
+check("外へ送る通信が無い(fetch・XMLHttpRequest を使っていない)", !/\bfetch\(|XMLHttpRequest/.test(app + pur + notify + read("src/daily.js") + read("src/billing.js") + read("src/journal.js")));
 
 // --- 有料の入口(RevenueCat は形だけ。鍵は入れない) ---
 check("商品IDが jp.co.ryuride.tamashii. で始まる", Object.values(PRODUCTS).every((p) => p.id.startsWith("jp.co.ryuride.tamashii.")));

@@ -4,10 +4,13 @@ import { spawnSync } from "child_process";
 const dir = new URL("./", import.meta.url).pathname;
 const TZS = ["Asia/Tokyo", "UTC", "America/Los_Angeles", "Asia/Kolkata", "Pacific/Kiritimati", "Pacific/Pago_Pago"];
 const runs = [
+  ["check_recovery.mjs", "Asia/Tokyo"],
+  ["check_mobile.mjs", "Asia/Tokyo"],
   ...TZS.map((tz) => ["check_site_match.mjs", tz]),
   ["check_wording.mjs", "Asia/Tokyo"],
   ["check_app_json.mjs", "Asia/Tokyo"],
   ["check_syntax.mjs", "Asia/Tokyo"],
+  ["check_bracelet.mjs", "Asia/Tokyo"],
   ["check_design.mjs", "Asia/Tokyo"],
   ...TZS.map((tz) => ["check_features.mjs", tz]),
 ];
