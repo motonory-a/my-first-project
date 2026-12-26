@@ -19,7 +19,7 @@ export function applyEvents(sessions, events) {
   let out = sessions;
   for (const ev of events) {
     if (ev.type !== "focus") continue;
-    if (!(Number.isFinite(ev.s) && Number.isFinite(ev.e)) || (!ev.done && ev.e - ev.s < MIN_RECORD_MS)) continue;
+    if (!(Number.isFinite(ev.s) && Number.isFinite(ev.e)) || (!ev.done && !ev.completedPart && ev.e - ev.s < MIN_RECORD_MS)) continue;
     if (out === sessions) out = sessions.slice();
     out.push({ s: ev.s, e: ev.e, done: !!ev.done });
   }

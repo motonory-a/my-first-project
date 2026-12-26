@@ -22,6 +22,8 @@ const run = (dir, test, tz = "Asia/Tokyo") => spawnSync(process.execPath, ["--no
 
 // [説明, ファイル, 元の文字列, 壊した文字列, 見張るテスト, 時間帯]
 const MUTANTS = [
+  ["一時停止の5秒ちょうどを記録に直送", "src/timer.js", "wall - st.segStart <= MIN_RECORD_MS", "wall - st.segStart < MIN_RECORD_MS", "check_pause.mjs"],
+  ["完走時に仮置きの時間を落とす", "src/timer.js", "for (const part of s.pending ?? [])", "for (const part of [])", "check_timer.mjs"],
   ["集中の長さを25分に変える", "src/timer.js", "focusMin: 30,", "focusMin: 25,", "check_timer.mjs"],
   ["時計が戻ったときの直しを消す", "src/timer.js", "if (!shift && dw < -JUMP_TOL) shift = dw;", "", "check_timer.mjs"],
   ["経過時間(mono)を、スリープ明けでも信じてしまう", "src/timer.js", "dm >= 0 && dm <= MONO_MAX_GAP &&", "dm >= 0 &&", "check_timer.mjs"],
@@ -32,7 +34,7 @@ const MUTANTS = [
   ["長い休憩の予約時刻をまちがえる", "src/notify_core.js", "out.push({ id: IDS.breakEnd, at: st.endsAt + breakLenMs(r, round)", "out.push({ id: IDS.breakEnd, at: st.endsAt + breakLenMs(r, st.round)", "check_notify.mjs"],
   ["お知らせがオフでも予約してしまう", "src/notify_core.js", "if (!enabled || !granted) return [];", "", "check_notify.mjs"],
   ["状態が変わってもお知らせを入れ直さない", "App.js", "if (notify) resync(d, events);", "", "check_notify.mjs"],
-  ["完走しても、最後の区切りが5秒未満なら捨てる", "src/stats.js", "(!ev.done && ev.e - ev.s < MIN_RECORD_MS)", "ev.e - ev.s < MIN_RECORD_MS", "check_app_time.mjs"],
+  ["完走しても、最後の区切りが5秒未満なら捨てる", "src/stats.js", "(!ev.done && !ev.completedPart && ev.e - ev.s < MIN_RECORD_MS)", "ev.e - ev.s < MIN_RECORD_MS", "check_app_time.mjs"],
   ["短い記録の決まりを5秒から60秒に変える", "src/stats.js", "MIN_RECORD_MS = 5000", "MIN_RECORD_MS = 60000", "check_stats.mjs"],
   ["お知らせの回数を、前の日の続きから数える", "App.js", "const count = (d) => ({ ...d, timer: withRounds(d.timer, d.sessions, Date.now()) });", "const count = (d) => d;", "check_app_time.mjs"],
   ["「やり直す」のあとも、長い休憩までの回数を続きから数える", "src/timer.js", "cycleFrom: wall }", "cycleFrom: null }", "check_app_time.mjs"],
