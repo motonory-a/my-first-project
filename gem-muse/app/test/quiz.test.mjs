@@ -18,3 +18,14 @@ test('100 rounds without duplicate questions or missing answers',()=>{
   }
  }
 });
+test('a replay offers three unseen clues and a fixed button never wins all three',()=>{
+ let previous=[];
+ for(let i=0;i<500;i++){
+  const set=deal(previous);
+  assert.equal(new Set([...previous,...set].map(q=>q.id)).size,previous.length+3);
+  const positions=set.map(q=>q.choices.indexOf(q.id));
+  assert(!positions.includes(-1));
+  assert(new Set(positions).size>=2);
+  previous=set;
+ }
+});

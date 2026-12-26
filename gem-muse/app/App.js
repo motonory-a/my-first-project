@@ -23,7 +23,7 @@ export default function App(){
  const chosen=picks[step];
  const score=picks.filter((id,i)=>rounds[i].id===id).length;
  const nameOf=id=>stone(catalog.find(x=>x.id===id));
- const startQuiz=()=>{setRounds(deal());setPicks([]);setStep(0);navigate('quiz')};
+ const startQuiz=()=>{setRounds(deal(rounds));setPicks([]);setStep(0);navigate('quiz')};
  const operation=useRef(null);
  const t=lang==='ja'?ja:en;
  const [page,setPage]=useState('intro'),[message,setMessage]=useState('');
@@ -114,6 +114,7 @@ export default function App(){
     {rounds.map((r,i)=><View style={s.card} key={r.id}>
       <Text style={s.h3}>{i+1}. {nameOf(r.id)}</Text>
       <Text style={s.body}>{r[lang]}</Text>
+      <Text style={s.note}>{picks[i]===r.id?t.correct:t.yours+' '+nameOf(picks[i])}</Text>
     </View>)}
    </>}
    {['quiz','finish'].includes(page)&&button(t.exit,home)}

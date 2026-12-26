@@ -21,6 +21,8 @@ try{
   await p.goto('https://test.invalid/');
   await p.getByText(t.start,{exact:true}).waitFor();
   await p.addStyleTag({content:'[dir=auto]{font-size:'+Math.round(16*scale)+'px!important;line-height:1.35!important}'});
+  await p.context().setOffline(true);
+  const answered=new Set();
   const start=Date.now();
   let steps=0;
   const tap=async label=>{
@@ -36,6 +38,7 @@ try{
    await p.getByText((i+1)+' / 3',{exact:true}).waitFor();
    const body=await p.locator('body').innerText();
    const clue=clues.find(row=>body.includes(row[lang==='ja'?3:4]));
+   answered.add(clue[0]);
    const id=clue[i<target?0:1];
    const stone=catalog.find(x=>x.id===id);
    await tap(lang==='ja'?stone.stone:stone.en);
@@ -45,6 +48,20 @@ try{
   const elapsed=Date.now()-start;
   assert(elapsed<60000&&steps===7);
   await tap(t.replay);await p.getByText('1 / 3',{exact:true}).waitFor();
+  for(let i=0;i<3;i++){
+   await p.getByText((i+1)+' / 3',{exact:true}).waitFor();
+   const body=await p.locator('body').innerText();
+   const clue=clues.find(row=>body.includes(row[lang==='ja'?3:4]));
+   assert(!answered.has(clue[0]));
+   answered.add(clue[0]);
+   const stone=catalog.find(x=>x.id===clue[0]);
+   await tap(lang==='ja'?stone.stone:stone.en);
+   await tap(i<2?t.next:t.results);
+  }
+  await p.getByText('3 / 3 '+t.points,{exact:true}).waitFor();
+  assert.equal(answered.size,6);
+  assert.equal(steps,14);
+  await tap(t.replay);
   await tap(t.exit);await p.getByText(t.start,{exact:true}).waitFor();
   assert.deepEqual(bad,[]);
   console.log('PASS',lang,width,scale,target,elapsed);
