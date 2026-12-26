@@ -26,7 +26,7 @@ export function usePurchases() {
   const [known, setKnown] = useState(false); // RevenueCat から購入の状態を受け取ったか
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
-  const [lock] = useState({ busy: false });
+  const [lock] = useState({ busy: false, revision: 0 });
   const can = !!RC_KEY && Platform.OS !== "web";
 
   useEffect(() => {
@@ -42,14 +42,17 @@ export function usePurchases() {
           setPkg(all.find((p) => p.product?.identifier === PRODUCT.id && typeof p.product.priceString === "string" && p.product.priceString.trim()) || null);
         };
         catalog().catch(() => {});
+        const revision = lock.revision;
         const info = await P.getCustomerInfo();
+        // A completed restore takes precedence over the startup snapshot.
+        if (revision !== lock.revision) return;
         if (!info?.entitlements?.active) { setMsg("proPending"); return; }
         setOwn(entitled(info));
         setKnown(true);
         setReady(true);
       } catch {}
     })();
-  }, [can]);
+  }, [can, lock]);
 
   // 結果は文言の鍵(proThanks など)で返す。画面側で日本語・英語にする
   const buy = useCallback(async () => {
@@ -68,19 +71,22 @@ export function usePurchases() {
   }, [pkg, ready, own.pro, lock]);
 
   const restore = useCallback(async () => {
-    const P = load(); if (!P || lock.busy) return;
+    if (!can || lock.busy) return;
+    const P = load();
+    if (!P) { setMsg("proRestoreFailed"); return; }
     lock.busy = true;
     setBusy(true); setMsg("");
     try {
       const info = await P.restorePurchases();
       if (!info?.entitlements?.active) throw new Error();
+      lock.revision++;
       const next = entitled(info);
       setOwn(next); setKnown(true); setReady(true);
       setMsg(next.pro ? "proRestored" : "proNothing");
     }
     catch { setMsg("proRestoreFailed"); }
     lock.busy = false; setBusy(false);
-  }, [lock]);
+  }, [can, lock]);
 
   const price = () => pkg?.product?.priceString || "";
   return { can, ready: ready && !!pkg, own, known, busy, msg, buy, restore, price };
