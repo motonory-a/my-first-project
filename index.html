@@ -849,6 +849,49 @@ body:has(#app > *):not(:has(#app .cover)) #faq{display:none}
 #faq .faq-links{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin-top:1rem}
 #faq a{color:inherit;text-decoration:underline;text-underline-offset:.2em;padding:.35em 0}
 </style>
+<style>
+/* DOT-GROWTH-UI-01 — comparison only */
+body:has(.roots){background:#fbf7f8}
+body:has(.roots)::before{display:none}
+.wrap:has(.roots){padding:0 16px 40px}
+.roots{padding-top:0;color:#382632;line-height:1.45;font-family:system-ui,sans-serif;letter-spacing:0}
+.roots .roots-title{padding:12px 4px 9px;min-height:121px}
+.roots .roots-serif{font:21px/28px Georgia,serif;color:#a36561}
+.roots h1{margin:2px 0 3px;font:700 30px/39px system-ui,sans-serif;color:inherit;letter-spacing:0}
+.roots .roots-sub{color:#a36561;font-weight:bold;font-size:15px}
+.roots .roots-img{width:100%;height:301px;display:block;object-fit:cover;border-radius:16px}
+.roots .roots-box{border-radius:17px;background:#fffcfd;border:1px solid #e5d7df;padding:13px 15px 6px;min-height:208px}
+.roots .roots-label{font-size:19px;font-weight:bold;line-height:26px}
+.roots #quick{display:grid;grid-template-columns:1.24fr 1fr 1fr;gap:9px;margin:13px 0 12px}
+.roots select{display:block;min-width:0;width:100%;height:54px;background:#fffcfd;color:#6d535e;font:bold 17px system-ui,sans-serif;padding:0 7px;border:1px solid #ba9fad;border-radius:9px;appearance:auto}
+.roots #quickGo{display:block;background:#c74e79;color:white;border:0;border-radius:27px;width:100%;min-height:54px;font:bold 19px system-ui,sans-serif;cursor:pointer}
+.roots .roots-small{font-size:14px;color:#6d535e;margin-top:7px}
+.roots .roots-eg,.roots .roots-note{display:flex;align-items:center;gap:16px}
+.roots .roots-eg{min-height:303px;padding:12px 13px 15px;display:block}
+.roots .roots-eg img{width:55%;height:237px}
+.roots .roots-eg>div{margin-top:12px;display:flex;gap:16px;align-items:center}
+.roots .roots-note{background:#faf3e7;border:1px solid #ebc997;border-radius:17px;padding:12px 13px;min-height:143px}
+.roots .roots-note img{width:91px;height:115px}
+.roots .roots-big{font-size:26px;font-weight:bold}
+.roots-A .roots-main>.roots-img{margin-bottom:1px}
+.roots .roots-main{display:grid;gap:14px}
+.roots-B .roots-main{gap:16px}
+.roots-B .roots-img{height:337px}
+.roots-B .roots-note{display:block;text-align:center;min-height:103px;padding:17px}
+.roots-C .roots-main>.roots-img{height:142px}
+.roots .roots-options{margin:48px 0 24px}
+.roots .roots-box #err:empty{display:none}
+@media(max-width:360px){
+ .roots #quick{gap:5px;grid-template-columns:1.45fr 1fr 1fr}
+ .roots select{padding:0 2px}
+ .roots .roots-eg>div,.roots .roots-note{gap:9px}
+ .roots .roots-big{font-size:23px}
+ .roots .roots-serif{font-size:18px}
+}
+.roots-title{position:relative;overflow:hidden}
+.roots-title i{position:absolute;right:15px;top:0;width:43px;height:43px;border-radius:50%;border:1px solid #efdcc7;transform:rotate(calc(var(--i)*60deg)) translateY(21px);pointer-events:none}
+.roots-C .roots-main>.roots-img{object-position:50% 33%}
+</style>
 </head>
 <body>
 
@@ -1733,10 +1776,71 @@ const STONE_KW={crystal:"浄化・万能",rutile:"金運・仕事運",hokuto:"�
 const fmtBirth=b=>{const [y,m,d]=b.split("-").map(Number); return `${y}年${m}月${d}日`};
 
 /* ---------- 画面 ---------- */
+const topChoice=new URLSearchParams(location.search).get("top");
+const topLayout=["A","B","C"].includes(topChoice)?topChoice:"";
+let touched=false;
+function firstTouch(){
+  if(touched)return;
+  touched=true;
+  track("first_touch",{layout:topLayout||"original"});
+}
+function rootsHTML(){
+  const [y,m,d]=(S.birth||"").split("-").map(Number);
+  const max=S.gift?2025:2015;
+  const select=(part,label,selected,from,to)=>`<select aria-label="生まれた${label}" data-bp="${part}" data-max="${max}">
+    <option value="">${label}</option>${Array.from({length:Math.abs(to-from)+1},(_,i)=>{
+      const n=from+(to<from?-i:i);
+      return `<option value="${n}" ${selected===n?"selected":""}>${n}${label}</option>`;
+    }).join("")}</select>`;
+  const form=`<div class="roots-box">
+    <div class="roots-label">${S.gift?"贈る相手の":""}生年月日を選ぶ</div>
+    <div id="quick">${select("y","年",y,max,1920)}${select("m","月",m,1,12)}${select("d","日",d,1,31)}</div>
+    <div class="err" role="alert" id="err"></div>
+    <button type="button" id="quickGo">無料で鑑定する</button>
+    <div class="roots-small center">登録なしで結果が読める</div></div>`;
+  const hero='<img class="roots-img" src="top.webp" alt="天然石のブレスレットを身につけた女性" fetchpriority="high">';
+  const venus='<img class="roots-img" src="soul/b24.webp" alt="鑑定結果の一例、金星人">';
+  const example=`<div class="roots-eg roots-box"><b class="roots-sub">鑑定結果の一例</b><div>${venus}<div>
+    <div class="roots-serif">Your Soul</div><div class="roots-big">金星人</div><b class="roots-label">全94種</b>
+    <div class="roots-small">生年月日で鑑定</div><br><div class="roots-small">結果の一例</div></div></div></div>`;
+  const note=`<div class="roots-note">${topLayout==="A"?venus:""}<div><div class="roots-big">全94種</div>
+    <div class="roots-sub">生年月日で鑑定</div>${topLayout==="A"?'<div class="roots-small">登録なしで結果が読める</div>':""}</div></div>`;
+  return `<div class="roots roots-${topLayout} cover">
+    <div class="roots-title">${[0,1,2,3,4,5].map(i=>'<i aria-hidden="true" style="--i:'+i+'"></i>').join("")}<div class="roots-serif">Soul Roots</div><h1>魂の系統鑑定</h1>
+      <div class="roots-sub">生年月日で鑑定　・　全94種</div></div>
+    <div class="roots-main">${topLayout==="A"?hero+form+note:topLayout==="B"?form+hero+note:example+form+hero}</div>
+    <div class="roots-options stack"><div class="seg two" role="group" aria-label="用途">
+    <button type="button" data-gift="0" aria-pressed="${!S.gift}">自分用</button><button type="button" data-gift="1" aria-pressed="${S.gift}">プレゼント用</button></div>
+    <div>${S.gift?"相手の性別":"性別"}（任意）</div><div class="seg" role="group" aria-label="性別">
+    ${[["f","女性"],["m","男性"],["x","答えない"]].map(([v,label])=>`<button type="button" data-g="${v}" aria-pressed="${S.gender===v}">${label}</button>`).join("")}</div>
+    <div class="roots-small">自分用の生年月日は次回のためこの端末に記憶します。プレゼント用は次回用に記憶しません。</div>
+    <button type="button" class="copyurl" data-copyurl>このサイトのリンクをコピー</button></div></div>`;
+}
+function bindRoots(){
+  const button=$("quickGo");
+  const touch=()=>{
+    if(!touched && S.step===0){track("ks_01_birth");track("kantei_start",{layout:topLayout})}
+    firstTouch();
+  };
+  for(const event of ["focusin","pointerdown","change"]) $("quick").addEventListener(event,touch);
+  $("quick").onchange=()=>{$("err").textContent=""};
+  button.onclick=()=>{
+    if(!button.isConnected)return;
+    touch();
+    const date=bdRead("quick");
+    if(date.err){$("err").textContent=date.err;return}
+    S.birth=date.v;
+    if(!S.gift)saveSaved({birth:S.birth,lineDone:true,gender:S.gender||""});
+    S.result=null;
+    go(2-S.step);
+  };
+}
+
 function render(){
   clearTimeout(advanceTimer);
   const cur=flow()[S.step]; let h="";
-  if(cur.k==="intro") h=introHTML();
+  if(topLayout && S.step<=1) h=rootsHTML();
+  else if(cur.k==="intro") h=introHTML();
   else if(cur.k==="birth") h=qScreen(cur,S.gift?"贈る相手の生年月日を教えてください":"生年月日を教えてください",S.gift?"相手の方の生年月日で鑑定します":"お名前やメールアドレスは必要ありません",
     `<div class="gsel"><b>どなたのブレスレット？</b><div class="seg two" role="group" aria-label="用途"><button type="button" data-gift="0" aria-pressed="${!S.gift}">自分用</button><button type="button" data-gift="1" aria-pressed="${S.gift}">🎁 プレゼント用</button></div></div>
     ${bdHTML("bd",S.birth,S.gift?2025:2015)}
@@ -2258,14 +2362,16 @@ async function makeCard(D){
 /* ---------- 操作 ---------- */
 function bind(cur){
   $("back")&&($("back").onclick=()=>go(-1));
-  if(cur.k==="intro"){ $("start").onclick=()=>go(1); app.querySelectorAll("[data-giftstart]").forEach(b=>b.onclick=()=>{S.gift=true; S.birth=""; S.gender=""; S.result=null; track("gift_mode"); go(1)}); $("again")&&($("again").onclick=()=>{S.result=null; S.step=2; render(); window.scrollTo({top:0})});
+  if(!topLayout && cur.k==="intro"){ $("start").onclick=()=>go(1); app.querySelectorAll("[data-giftstart]").forEach(b=>b.onclick=()=>{S.gift=true; S.birth=""; S.gender=""; S.result=null; track("gift_mode"); go(1)}); $("again")&&($("again").onclick=()=>{S.result=null; S.step=2; render(); window.scrollTo({top:0})});
     const main=$("again")||$("start"), bar=$("ctabar"); $("ctago").onclick=()=>main.click();
     if("IntersectionObserver" in window){ new IntersectionObserver(es=>es.forEach(e=>bar.classList.toggle("hide",e.isIntersecting))).observe(main) } }
-  if(cur.k==="birth"){
+  if(cur.k==="birth" || (topLayout && cur.k==="intro")){
     app.querySelectorAll("[data-gift]").forEach(b=>b.onclick=()=>{const g=b.dataset.gift==="1"; if(g===S.gift) return; S.gift=g; const sv=loadSaved(); S.birth=g?"":(sv.birth||""); S.gender=g?"":(sv.gender||""); S.result=null; if(g) track("gift_mode"); render()});
     app.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{S.gender=b.dataset.g; S.result=null; app.querySelectorAll("[data-g]").forEach(z=>z.setAttribute("aria-pressed",z===b))});
     
     
+    if(topLayout){bindRoots();return}
+    for(const event of ["focusin","pointerdown","change"]) $("bd").addEventListener(event,firstTouch);
     bdBind("bd");
     $("next").onclick=()=>{const R=bdRead("bd"); S.birth=R.v||"";
       const e=R.err||"";
@@ -2376,11 +2482,11 @@ function viewShared(){
   return true;
 }
 /* ---------- LINEから戻ったときに鑑定結果を復元 ---------- */
-function saveSession(){try{const c=Object.assign({},S,{result:null}); sessionStorage.setItem("kstate",JSON.stringify({t:Date.now(),y:window.scrollY||0,s:c}))}catch(e){}}
+function saveSession(){try{const c=Object.assign({},S,{result:null}); sessionStorage.setItem("kstate",JSON.stringify({layout:topLayout,t:Date.now(),y:window.scrollY||0,s:c}))}catch(e){}}
 const _renderOrig=render; render=function(){_renderOrig(); saveSession();};
 window.addEventListener("pagehide",saveSession); document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden") saveSession()});
 let RESTORE_Y=0;
-{try{const o=JSON.parse(sessionStorage.getItem("kstate")||"null"); if(o&&o.s&&o.s.step>0&&Date.now()-o.t<3*3600e3){Object.assign(S,o.s,{result:null}); try{ if(S.birth&&flow()[S.step]&&["result","order"].includes(flow()[S.step].k)) S.result=makeDesigns(); }catch(e){S.result=null} RESTORE_Y=o.y||1;}}catch(e){}}
+{try{const o=JSON.parse(sessionStorage.getItem("kstate")||"null"); if(o&&(o.layout||"")===topLayout&&o.s&&o.s.step>0&&Date.now()-o.t<3*3600e3){Object.assign(S,o.s,{result:null}); try{ if(S.birth&&flow()[S.step]&&["result","order"].includes(flow()[S.step].k)) S.result=makeDesigns(); }catch(e){S.result=null} RESTORE_Y=o.y||1;}}catch(e){}}
 /* パソコンではLINEのページ(QRコードだけの画面)に飛ばさず、このサイトの中でQRコードを出す */
 const LINE_QR="https://qr-official.line.me/gs/M_425vvwoh_GW.png?oat__id=7325745&oat_content=qr";
 function pcLineDialog(kind,text){ let d=$("pcline"); if(!d){d=document.createElement("dialog"); d.id="pcline"; d.className="pcline"; document.body.appendChild(d); d.addEventListener("click",e=>{if(e.target===d) d.close()});}
