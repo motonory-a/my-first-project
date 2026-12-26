@@ -23,7 +23,8 @@
           "ja"
         ],
         "NSLocationWhenInUseUsageDescription": "方位磁石で真北を補正する時と、現在地から自宅候補を選ぶ時に使います。位置は送信しません。許可せずに方位や町名地図を見られます。"
-      }
+      },
+      "buildNumber": "1"
     },
     "android": {
       "package": "jp.co.ryuride.kippouilife",
@@ -51,7 +52,8 @@
         "android.permission.CAMERA",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.FOREGROUND_SERVICE"
-      ]
+      ],
+      "versionCode": 1
     },
     "plugins": [
       [
