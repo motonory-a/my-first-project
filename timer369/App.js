@@ -18,7 +18,7 @@ import { createStore } from "./src/store.js";
 import { exportCsv, removeExport } from "./src/exporter.js";
 import { planNotifications, ringFor } from "./src/notify_core.js";
 import { applyPlan, askPermission, isGranted, exactAllowed, requestExact } from "./src/notify.js";
-import { usePurchases } from "./src/purchases.js";
+import { OFFER_MODE, usePurchases } from "./src/purchases.js";
 import { PRIVACY_URL, TERMS_URL, CONTACT_URL, CONTACT_EMAIL, COMPANY_URL } from "./src/links.js";
 
 const VERSION = "1.0.0";
@@ -323,7 +323,9 @@ function TimerScreen({ s, th, L, data, now, rhythm, onStart, runTimer, afterStar
       <Text style={s.sub}>{L("roundOf", { n: done, goal: rhythm.dailyGoal })}</Text>
       {cheer && <Text style={[s.cheer, { color: cheer.color }]}>{L(cheer.key)}</Text>}
       <Text style={[s.small, { marginTop: 24 }]}>{L("rhythmLine", { focus: rhythm.focusMin, brk: rhythm.breakMin, long: rhythm.longBreakMin, every: rhythm.longEvery })}</Text>
-      {tm.phase !== "ready" || tm.status !== "idle" ? null : <Text style={s.small}>{L("notifHint")}</Text>}
+      {tm.phase === "ready" && tm.status === "idle" && data.settings.notif && !denied &&
+        <Text style={s.small}>{L(data.settings.askedNotif ? "notifHint" : "askFirst")}</Text>}
+      <Text style={s.small}>{L("clockWarning")}</Text>
       {denied && data.settings.notif && <Denied s={s} L={L} />}
       {!denied && needsExact && data.settings.notif && <ExactOption {...{ s, L, openExact }} />}
       {tm.phase !== "ready" && <View style={{ marginTop: 12 }}><LinkBtn s={s} label={L("reset")} onPress={confirmReset} button /></View>}
@@ -370,6 +372,7 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
 
       <View style={s.card}>
         <Text style={s.h2}>{L("totalTitle")}</Text>
+        <Text style={s.small}>{L("totalLimit")}</Text>
         <Text style={s.body}>{L("totalLine", { done: tot.done, time: fmtDuration(lang, tot.minutes) })}</Text>
       </View>
 
@@ -389,7 +392,7 @@ function RecordsScreen({ s, th, L, lang, sessions, now, own }) {
         </View>
       </View>
 
-      {canExport(own) ? <Btn s={s} label={L("exportBtn")} onPress={onExport} /> : <Text style={s.small}>{L("exportBtn")} — {L("proLocked")}</Text>}
+      {canExport(own) ? <Btn s={s} label={L("exportBtn")} onPress={onExport} /> : OFFER_MODE !== "free" && <Text style={s.small}>{L("exportBtn")} — {L("proLocked")}</Text>}
     </ScrollView>
   );
 }
@@ -420,13 +423,13 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, n
             {pro && <Btn s={s} small label="+" say={L("more", { name: L(label) })} onPress={() => step(k, d)} />}
           </View>
         ))}
-        {canCustomizeRhythm(own) ? <LinkBtn s={s} label={L("rhythmDefault")} onPress={() => setSettings({ rhythm: T.DEFAULT_RHYTHM })} button /> : <Text style={s.small}>{L("rhythmLockedNote")}</Text>}
+        {canCustomizeRhythm(own) ? <LinkBtn s={s} label={L("rhythmDefault")} onPress={() => setSettings({ rhythm: T.DEFAULT_RHYTHM })} button /> : OFFER_MODE !== "free" && <Text style={s.small}>{L("rhythmLockedNote")}</Text>}
       </View>
 
       <View style={s.card}>
         <Text style={s.h2}>{L("themeTitle")}</Text>
         <View style={s.wrap}>
-          {THEMES.map((x) => {
+          {THEMES.filter(x => OFFER_MODE !== "free" || canUseTheme(own, x.id)).map((x) => {
             const can = canUseTheme(own, x.id);
             return (
               <Pressable key={x.id} disabled={!can} onPress={() => setSettings({ themeId: x.id })} accessibilityRole="radio" style={[s.chip, s.target, { borderColor: st.themeId === x.id && can ? x.accent : th.line, opacity: can ? 1 : 0.5 }]} accessibilityState={{ disabled: !can, selected: st.themeId === x.id }}>
@@ -436,7 +439,7 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, n
             );
           })}
         </View>
-        {!pro && <Text style={s.small}>{L("themeLockedNote")}</Text>}
+        {!pro && OFFER_MODE !== "free" && <Text style={s.small}>{L("themeLockedNote")}</Text>}
       </View>
 
       <Choice s={s} title={L("appearanceTitle")} value={st.mode} onChange={(v) => setSettings({ mode: v })} options={[["auto", L("appearanceAuto")], ["dark", L("appearanceDark")], ["light", L("appearanceLight")]]} />
@@ -445,14 +448,14 @@ function SettingsScreen({ s, th, L, lang, data, own, pur, setSettings, denied, n
       {denied && st.notif && <Denied s={s} L={L} />}
       {!denied && needsExact && st.notif && <ExactOption {...{ s, L, openExact }} />}
 
-      <View style={s.card}>
+      {OFFER_MODE !== "free" && <View style={s.card}>
         <Text style={s.h2}>{L("proTitle")}</Text>
         <Text style={s.body}>{L("proPrice", { price: pur.price(lang) })}</Text>
         {["proFeature1", "proFeature2", "proFeature3"].map((k) => <Text key={k} style={s.body}>・{L(k)}</Text>)}
         {pro ? <Text style={s.body}>{L("proOwned")}</Text> : pur.ready ? <Btn s={s} primary label={L("proBuy")} onPress={pur.buy} disabled={pur.busy} /> : <Text style={s.small}>{L("proNotReady")}</Text>}
         {pur.can && <LinkBtn s={s} label={L("proRestore")} onPress={pur.restore} button />}
         {!!pur.msg && <Text style={s.small}>{L(pur.msg)}</Text>}
-      </View>
+      </View>}
 
       <View style={s.card}>
         <Text style={s.h2}>{L("aboutTitle")}</Text>

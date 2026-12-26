@@ -11,6 +11,8 @@
 //     (時計を先へ進められた場合は、iPhone のお知らせと同じく時計に合わせる。記録が多めに付くことがある。)
 // 時刻はすべてミリ秒の数。ここでは日付や時間帯(タイムゾーン)を一切使わない。
 
+import { MIN_RECORD_MS } from "./stats.js";
+
 export const MIN = 60 * 1000;
 export const JUMP_TOL = 2000;      // これより大きいずれを「時計が変えられた」とみなす(ミリ秒)
 export const MONO_MAX_GAP = 5000;  // 経過時間(mono)を信じるのは、前の tick から 5 秒以内のときだけ
@@ -73,8 +75,15 @@ export function pause(st, wall, mono) {
   const ev = [];
   if (st.status !== "running") return { state: st, events: ev };
   const rem = Math.max(0, st.endsAt - wall);
-  if (st.phase === "focus") ev.push({ type: "focus", s: st.segStart, e: wall, done: false });
-  return { state: stamp({ ...st, status: "paused", remaining: rem, endsAt: null, segStart: null }, wall, mono), events: ev };
+  // 5秒ちょうどを含む短い区間は、この回を完走したときだけ記録する。
+  // 再開までの待ち時間を含めず、日付をまたぐ場合も元の区間に付ける。
+  let pending = st.pending ?? [];
+  if (st.phase === "focus" && wall > st.segStart) {
+    const part = { s: st.segStart, e: wall };
+    if (wall - st.segStart <= MIN_RECORD_MS) pending = [...pending, part];
+    else ev.push({ type: "focus", ...part, done: false });
+  }
+  return { state: stamp({ ...st, pending, status: "paused", remaining: rem, endsAt: null, segStart: null }, wall, mono), events: ev };
 }
 
 export function resume(st, wall, mono) {
@@ -88,7 +97,7 @@ export function skip(st, r, wall, mono) {
   if (st.phase === "focus") {
     if (st.status === "running") ev.push({ type: "focus", s: st.segStart, e: wall, done: false });
     const len = r.breakMin * MIN; // 集中を終えていないので、回数は増やさず、ふつうの休憩にする
-    return { state: stamp({ ...st, phase: "break", status: "running", endsAt: wall + len, remaining: null, phaseLen: len, segStart: null }, wall, mono), events: ev };
+    return { state: stamp({ ...st, pending: [], phase: "break", status: "running", endsAt: wall + len, remaining: null, phaseLen: len, segStart: null }, wall, mono), events: ev };
   }
   if (st.phase === "break") {
     ev.push({ type: "breakSkipped", at: wall });
@@ -141,6 +150,10 @@ export function tick(st, r, wall, mono) {
   for (let guard = 0; s.status === "running" && s.endsAt <= wall && guard < 10; guard++) {
     const end = s.endsAt;
     if (s.phase === "focus") {
+      for (const part of s.pending ?? []) {
+        ev.push({ type: "focus", s: part.s, e: part.e, done: false, completedPart: true });
+      }
+      s.pending = [];
       ev.push({ type: "focus", s: s.segStart, e: end, done: true });
       const round = s.round + 1;
       const len = breakLenMs(r, round);
@@ -165,6 +178,16 @@ export function sanitizeState(x) {
     phaseLen: num(x.phaseLen), segStart: num(x.segStart), lastWall: num(x.lastWall), lastMono: null, monoOk: false };
   const okRun = status === "running" && phase !== "ready" && s.endsAt != null && s.phaseLen != null && (phase !== "focus" || s.segStart != null);
   const okPause = status === "paused" && phase !== "ready" && s.remaining != null && s.phaseLen != null;
+  if (phase === "focus" && (okRun || okPause) && Array.isArray(x.pending)) {
+    let available = s.phaseLen - (okPause ? s.remaining : s.endsAt - s.segStart);
+    s.pending = [];
+    for (const part of x.pending) {
+      const a = num(part?.s), b = num(part?.e);
+      if (a == null || b == null || a >= b || b - a > MIN_RECORD_MS || b - a > available) continue;
+      s.pending.push({ s: a, e: b });
+      available -= b - a;
+    }
+  }
   const okIdle = status === "idle" && phase === "ready";
   return okRun || okPause || okIdle ? s : { ...base, round: s.round, today: s.today, cycleFrom: s.cycleFrom, lastWall: s.lastWall };
 }

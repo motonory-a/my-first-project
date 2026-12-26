@@ -4,6 +4,20 @@ const { check, done } = reporter();
 const FE = "timer369-focus-end", BE = "timer369-break-end";
 const has = (h, t) => h.text().includes(t);
 
+for (const os of ["android","ios"]) {
+  for (const [notif,askedNotif,granted,expected] of [
+    [true,false,false,"初回の開始時"], [true,true,false,"許可されていません"],
+    [false,true,true,""], [true,true,true,"通知を予約します"]
+  ]) {
+    const app = await boot({fresh:true,os,granted,saved:{v:1,settings:{...SETTINGS,notif,askedNotif}}});
+    check(os+" "+[notif,askedNotif,granted].join("/"),
+      has(app,expected) && !has(app,"届きます") && has(app,"端末の時計") &&
+      (has(app,"通知を予約します") === (notif && granted)));
+    await app.press("記録");
+    check(os+" 累計の上限",has(app,"直近2万件"));
+    await app.close();
+  }
+}
 // --- 基本 ---
 let h = await boot({ fresh: true, granted: false, saved: { v: 1, settings: { ...SETTINGS, askedNotif: false } } });
 check("起動しただけでは、お知らせの許可を聞かない", !h.N.log.includes("ask"));

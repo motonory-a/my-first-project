@@ -5,8 +5,10 @@ import { useEffect, useState, useCallback } from "react";
 import { Platform } from "react-native";
 import { PRODUCT, ENTITLEMENT } from "./access.js";
 
+// 代表の決定後はここで "free" または "oneTime" にする。販売には別途商品設定が必要。
+export const OFFER_MODE = "pending";
 export const RC_KEYS = { ios: "", android: "" };
-const RC_KEY = RC_KEYS[Platform.OS] || "";
+const RC_KEY = OFFER_MODE === "oneTime" ? RC_KEYS[Platform.OS] || "" : "";
 
 let Purchases = null;
 const load = () => {
