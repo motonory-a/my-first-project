@@ -12,6 +12,9 @@ for(const file of [a.icon,a.android.adaptiveIcon.foregroundImage,'review/google-
   assert.ok(fs.statSync(path.resolve(__dirname,'..',file)).size>100);
 const doc=read('review/READY.md');
 for(const text of [a.version,id,'Apple','Google','実機','待ち','submission.md'])assert.ok(doc.includes(text),text);
+const rows=doc.split('\n').filter(x=>/^\|[1-6] /.test(x));
+assert.deepEqual(rows.map(x=>x.split('|')[1].split(' ')[0]),['1','2','3','4','5','6']);
+for (const line of rows) assert.equal(line.split('|').length,6,line);
 const terms=read('src/legal.json');JSON.parse(terms);
 assert.ok(/privacy/i.test(terms)&&/プライバシー/.test(terms));
 console.log(id,a.version,a.ios.buildNumber,a.android.versionCode);
