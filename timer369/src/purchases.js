@@ -39,7 +39,7 @@ export function usePurchases() {
         const catalog = async () => {
           const o = await P.getOfferings();
           const all = o.current?.availablePackages || [];
-          setPkg(all.find((p) => p.product?.identifier === PRODUCT.id) || null);
+          setPkg(all.find((p) => p.product?.identifier === PRODUCT.id && typeof p.product.priceString === "string" && p.product.priceString.trim()) || null);
         };
         catalog().catch(() => {});
         const info = await P.getCustomerInfo();
@@ -82,6 +82,6 @@ export function usePurchases() {
     lock.busy = false; setBusy(false);
   }, [lock]);
 
-  const price = (lang) => pkg?.product?.priceString || (lang === "ja" ? PRODUCT.priceJa : PRODUCT.priceUs);
+  const price = () => pkg?.product?.priceString || "";
   return { can, ready: ready && !!pkg, own, known, busy, msg, buy, restore, price };
 }

@@ -8,13 +8,13 @@ const hook = src.slice(src.indexOf('const entitled =')).replace('export function
 const active = {entitlements:{active:{pro:{isActive:true}}}};
 const free = {entitlements:{active:{}}};
 for (const os of ['ios','android']) {
-  for (const scenario of ['noInfo','inactive','expired','missingCatalog','double','unknown','cancel']) {
+  for (const scenario of ['noInfo','inactive','expired','missingCatalog','double','unknown','cancel','noPrice']) {
     let i=0, first=true, orders=0, checks=0;
     const state=[];
     const sdk = {
       async getOfferings(){
         if (scenario==='missingCatalog') throw Error();
-        return {current:{availablePackages:[{product:{identifier:'item'}}]}};
+        return {current:{availablePackages:[{product:{identifier:'item',priceString:scenario==='noPrice'?'  ':'STORE'}}]}};
       },
       async getCustomerInfo(){
         checks++;
@@ -41,7 +41,10 @@ for (const os of ['ios','android']) {
     await Promise.all([start.buy(),start.buy()]);
     const end=draw();
     assert.equal(checks,1);
-    assert.equal(orders,['missingCatalog','unknown'].includes(scenario)?0:1);
+    assert.equal(end.can,true); // 復元入口はカタログ取得と独立
+    assert.equal(end.price('ja'),['missingCatalog','noPrice'].includes(scenario)?'':'STORE');
+    if (scenario==='noPrice'||scenario==='missingCatalog') assert.equal(end.ready,false);
+    assert.equal(orders,['missingCatalog','unknown','noPrice'].includes(scenario)?0:1);
     assert.equal(end.own.pro,['double','missingCatalog'].includes(scenario));
     assert.equal(end.msg==='proThanks',scenario==='double');
     if (['noInfo','inactive','expired','unknown'].includes(scenario)){

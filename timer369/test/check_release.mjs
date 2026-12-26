@@ -22,7 +22,7 @@ const good = () => {
   app.expo.android.adaptiveIcon = { backgroundColor: "#0E1220", foregroundImage: "./assets/fg.png", monochromeImage: "./assets/mono.png" };
   for (const p of app.expo.plugins) { if (p[0] === "expo-notifications") p[1].icon = "./assets/note.png"; if (p[0] === "expo-splash-screen") p[1].image = "./assets/splash.png"; }
   w("app.json", JSON.stringify(app));
-  w("src/purchases.js", `export const RC_KEYS = { ios: "${fakeKey("appl")}", android: "${fakeKey("goog")}" };\n`);
+  w("src/purchases.js", `export const OFFER_MODE = "oneTime";\nexport const RC_KEYS = { ios: "${fakeKey("appl")}", android: "${fakeKey("goog")}" };\n`);
 };
 const run = (profile, platform = "") => spawnSync(process.execPath, [ROOT + "scripts/check_release.mjs"], { env: { ...process.env, TIMER369_APP_ROOT: dir, EAS_BUILD_PROFILE: profile, EAS_BUILD_PLATFORM: platform }, encoding: "utf8" });
 const edit = (f, fn) => w(f, fn(fs.readFileSync(path.join(dir, f), "utf8")));
@@ -30,7 +30,11 @@ const edit = (f, fn) => w(f, fn(fs.readFileSync(path.join(dir, f), "utf8")));
 good();
 let r = run("production");
 check("全部そろっていれば、本番を止めない", r.status === 0, r.status ? "\n" + r.stdout + r.stderr : "");
+good(); edit("src/purchases.js", () => 'export const OFFER_MODE = "free";\n');
+check("明示的な無料版では購入設定を使わない", run("production").status===0);
 const CASES = [
+  ["販売方式が未確定", () => edit("src/purchases.js", s => s.replace("oneTime","pending")), "android"],
+  ["販売方式なし", () => edit("src/purchases.js", s => s.split("\n").slice(1).join("\n")), "ios"],
   ["iPhone の鍵が空", () => edit("src/purchases.js", (s) => s.replace(/ios: "[^"]*"/, 'ios: ""')), "ios"],
   ["Android の鍵が空", () => edit("src/purchases.js", (s) => s.replace(/android: "[^"]*"/, 'android: ""')), "android"],
   ["Android の欄に iPhone の鍵が入っている", () => edit("src/purchases.js", (s) => s.replace(/android: "[^"]*"/, `android: "${fakeKey("appl")}"`)), "android"],
