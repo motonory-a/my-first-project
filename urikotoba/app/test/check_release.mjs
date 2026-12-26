@@ -43,7 +43,7 @@ try {
   const rel = run("check_release.mjs", [], { EAS_BUILD_PROFILE: "production" });
   check("住所を入れても、ほかが仮のままなら本番は止まる", rel.status === 1 && !/API_URL/.test(rel.stdout) && /RevenueCat/.test(rel.stdout) && /projectId/.test(rel.stdout));
   // 全部そろえる(RevenueCat の公開キー・EAS の番号・本番のアイコン・確定した法務の文書)
-  fs.writeFileSync(path.join(A, "src/purchases.js"), fs.readFileSync(path.join(A, "src/purchases.js"), "utf8").replace('RC_KEYS = { ios: ""', 'RC_KEYS = { ios: "appl_TESTONLY123"'));
+  fs.writeFileSync(path.join(A, "src/purchases.js"), fs.readFileSync(path.join(A, "src/purchases.js"), "utf8").replace('RC_KEYS = { ios: "", android: "" }', 'RC_KEYS = { ios: "appl_TESTONLY123", android: "" }'));
   const aj = JSON.parse(fs.readFileSync(path.join(A, "app.json"), "utf8")); aj.expo.extra = { eas: { projectId: "00000000-0000-0000-0000-000000000000" } };
   fs.writeFileSync(path.join(A, "app.json"), JSON.stringify(aj, null, 2));
   const w = 1024, raw = Buffer.alloc(w * (w * 3 + 1)); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1) + 1 + x * 3; raw[o] = x % 256; raw[o + 1] = y % 256; raw[o + 2] = 90; }
@@ -57,6 +57,12 @@ try {
     const lp = path.join(tmp, "legal", f);
     fs.writeFileSync(lp, fs.readFileSync(lp, "utf8").replace(/<p class="draft">[\s\S]*?<\/p>\n/, "").replace(/【代表が記入】/g, "(確定した内容)"));
   }
+  const plat = (x) => run("check_release.mjs", [], { EAS_BUILD_PROFILE: "production", ...(x ? { EAS_BUILD_PLATFORM: x } : {}) });
+  check("iPhone だけの組み立てなら、Android の鍵が無くても合格", plat("ios").status === 0, plat("ios").stdout);
+  check("Android の組み立ては、Android の鍵とアイコンの前景が無いと止まる", plat("android").status === 1 && /goog_/.test(plat("android").stdout) && /前景/.test(plat("android").stdout));
+  check("どちらか分からないときは、両方を見て止まる", plat("").status === 1 && /goog_/.test(plat("").stdout));
+  fs.writeFileSync(path.join(A, "src/purchases.js"), fs.readFileSync(path.join(A, "src/purchases.js"), "utf8").replace('android: ""', 'android: "goog_TESTONLY123"'));
+  fs.copyFileSync(path.join(A, "assets/icon.png"), path.join(A, "assets/fg.png")); const aj2 = JSON.parse(fs.readFileSync(path.join(A, "app.json"), "utf8")); aj2.expo.android = { ...aj2.expo.android, adaptiveIcon: { ...aj2.expo.android?.adaptiveIcon, foregroundImage: "./assets/fg.png" } }; fs.writeFileSync(path.join(A, "app.json"), JSON.stringify(aj2, null, 2));
   const fin = run("check_release.mjs", [], { EAS_BUILD_PROFILE: "production" });
   check("全部そろえば本番の点検は合格", fin.status === 0, `\n${fin.stdout}`);
   check("--clear で空に戻せる", run("set_api_url.mjs", ["--clear"]).status === 0 && /^export const API_URL = "";$/m.test(cfg()));
