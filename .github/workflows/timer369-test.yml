@@ -1,7 +1,7 @@
-# 369集中タイマー(timer369/)の自動テスト。timer369/ に変更があったときだけ動く。
+# みろく自習室(timer369/)の自動テスト。timer369/ に変更があったときだけ動く。
 # テストを走らせるだけで、何も書き込まない・公開しない(サイトの公開 GitHub Pages には関係しない)。
-# 最後に、iPhone 用のアプリの中身(JavaScript の束)が作れるかも確かめる(作ったものは捨てる。ストアには出さない)。
-name: 369集中タイマーの自動テスト
+# 最後に、iPhone 用と Android 用のアプリの中身(JavaScript の束)が作れるかも確かめる(作ったものは捨てる。ストアには出さない)。
+name: みろく自習室の自動テスト
 on:
   push:
     branches: [main]
@@ -25,10 +25,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: timer369/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - name: iPhone 用の中身が作れるか(作ったものは捨てる)
         run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/timer369-dist"
+      - name: Android 用の中身が作れるか(作ったものは捨てる)
+        run: npx expo export --platform android --output-dir "$RUNNER_TEMP/timer369-dist-android"

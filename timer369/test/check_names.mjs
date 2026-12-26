@@ -26,15 +26,16 @@ const walk = (d) => {
 walk(ROOT);
 check(`調べるファイルが見つかる(${files.length}個)`, files.length >= 20 && files.some((f) => f.endsWith("App.js")) && files.some((f) => f.endsWith("terms.html")));
 const hits = files.flatMap((f) => fs.readFileSync(f, "utf8").split("\n").flatMap((line, i) =>
-  OLD.filter((r) => r.test(line)).map((r) => `\n    ${path.relative(ROOT, f)}:${i + 1}(${r.source})`)));
+  OLD.filter((r) => r.test(line) || r.test(line.replace(/%20/g, " "))).map((r) => `\n    ${path.relative(ROOT, f)}:${i + 1}(${r.source})`)));
 check("前の仮の名前・「仮名」が、画面・文書・テストに残っていない", !hits.length, hits.join(""));
 
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
 const app = JSON.parse(read("app.json")).expo;
 check(`app.json のアプリ名が「${JA}」`, app.name === JA);
-check("bundleId は変えていない(jp.co.ryuride.timer369)", app.ios?.bundleIdentifier === "jp.co.ryuride.timer369" && app.slug === "timer369");
+check("bundleId は変えていない(jp.co.ryuride.timer369)", app.ios?.bundleIdentifier === "jp.co.ryuride.timer369" && app.android?.package === "jp.co.ryuride.timer369" && app.slug === "timer369");
 check(`ホーム画面の表示名が「${JA}」/「${EN}」`, app.ios?.infoPlist?.CFBundleDisplayName === JA
-  && JSON.parse(read("locales/ja.json")).CFBundleDisplayName === JA && JSON.parse(read("locales/en.json")).CFBundleDisplayName === EN);
+  && JSON.parse(read("locales/ja.json")).ios?.CFBundleDisplayName === JA && JSON.parse(read("locales/en.json")).ios?.CFBundleDisplayName === EN
+  && JSON.parse(read("locales/ja.json")).android?.app_name === JA && JSON.parse(read("locales/en.json")).android?.app_name === EN);
 const i18n = read("src/i18n.js");
 check("画面の文言のアプリ名が日英とも新しい名前", i18n.includes(`appName: "${JA}"`) && i18n.includes(`appName: "${EN}"`));
 for (const f of ["legal/privacy.html", "legal/terms.html"]) {

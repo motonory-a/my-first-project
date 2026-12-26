@@ -1,1 +1,8 @@
-{ "CFBundleDisplayName": "みろく自習室" }
+{
+  "ios": {
+    "CFBundleDisplayName": "みろく自習室"
+  },
+  "android": {
+    "app_name": "みろく自習室"
+  }
+}

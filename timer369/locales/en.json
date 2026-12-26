@@ -1,1 +1,8 @@
-{ "CFBundleDisplayName": "Miroku Study Room" }
+{
+  "ios": {
+    "CFBundleDisplayName": "Miroku Study Room"
+  },
+  "android": {
+    "app_name": "Miroku Study Room"
+  }
+}

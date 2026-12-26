@@ -8,13 +8,9 @@
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#0E1220",
     "platforms": [
-      "ios"
+      "ios",
+      "android"
     ],
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0E1220"
-    },
     "ios": {
       "bundleIdentifier": "jp.co.ryuride.timer369",
       "supportsTablet": false,
@@ -29,13 +25,37 @@
         ]
       }
     },
+    "android": {
+      "package": "jp.co.ryuride.timer369",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#0E1220",
+        "foregroundImage": "./assets/placeholder-android-foreground.png",
+        "monochromeImage": "./assets/placeholder-android-monochrome.png"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
     "owner": "ryuride",
     "plugins": [
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
-          "color": "#0E1220"
+          "icon": "./assets/placeholder-android-notification.png",
+          "color": "#8FA8D8"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0E1220"
         }
       ]
     ],
