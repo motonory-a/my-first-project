@@ -23,7 +23,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDisplayName": "魂の系統鑑定"
-      }
+      },
+      "buildNumber": "1"
     },
     "owner": "ryuride",
     "plugins": [
@@ -60,7 +61,8 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.RECORD_AUDIO"
-      ]
+      ],
+      "versionCode": 1
     }
   }
 }
