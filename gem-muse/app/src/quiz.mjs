@@ -15,6 +15,17 @@ function shuffle(input){
  }
  return a;
 }
-export function deal(){
- return shuffle(clues).slice(0,3).map(([id,b,c,ja,en])=>({id,ja,en,choices:shuffle([id,b,c])}));
+// The six local clues cover two rounds. Keep no history beyond the last hand.
+export function deal(previous=[]){
+ const seen=new Set(previous.map(q=>q.id));
+ const pool=clues.filter(([id])=>!seen.has(id));
+ const hand=shuffle(pool).slice(0,3).map(([id,b,c,ja,en])=>({id,ja,en,choices:shuffle([id,b,c])}));
+ // A fixed position should not solve the whole quiz. No retry loop.
+ const pos=hand[0].choices.indexOf(hand[0].id);
+ if(hand.every(q=>q.choices[pos]===q.id)){
+  const {choices}=hand[Math.floor(Math.random()*hand.length)];
+  const swap=(pos+1+Math.floor(Math.random()*2))%3;
+  [choices[pos],choices[swap]]=[choices[swap],choices[pos]];
+ }
+ return hand;
 }
