@@ -8,9 +8,10 @@ const hook = src.slice(src.indexOf('const entitled =')).replace('export function
 const active = {entitlements:{active:{pro:{isActive:true}}}};
 const free = {entitlements:{active:{}}};
 for (const os of ['ios','android']) {
-  for (const scenario of ['noInfo','inactive','expired','missingCatalog','double','unknown','cancel','noPrice']) {
+  for (const scenario of ['noInfo','inactive','expired','missingCatalog','double','unknown','cancel','noPrice','slowLookup']) {
     let i=0, first=true, orders=0, checks=0;
     const state=[];
+    let finishLookup;
     const sdk = {
       async getOfferings(){
         if (scenario==='missingCatalog') throw Error();
@@ -18,6 +19,7 @@ for (const os of ['ios','android']) {
       },
       async getCustomerInfo(){
         checks++;
+        if(scenario==="slowLookup") return new Promise(resolve=>{finishLookup=resolve});
         if (scenario==='unknown') return null;
         return scenario==='missingCatalog'?active:free;
       },
@@ -38,6 +40,17 @@ for (const os of ['ios','android']) {
     const draw=()=>{i=0;return render()};
     draw();await new Promise(resolve=>setImmediate(resolve));
     const start=draw();
+    if(scenario==="slowLookup"){
+      assert.ok(start.can && !start.ready);
+      await start.restore();
+      assert.ok(draw().own.pro);
+      finishLookup(free);
+      await new Promise(resolve=>setImmediate(resolve));
+      assert.ok(draw().own.pro && draw().msg==="proRestored","late lookup overwrote restore");
+      assert.equal(orders,0);
+      console.log("OK  "+os+" "+scenario);
+      continue;
+    }
     await Promise.all([start.buy(),start.buy()]);
     const end=draw();
     assert.equal(checks,1);
