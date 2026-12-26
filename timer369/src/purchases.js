@@ -15,7 +15,7 @@ const load = () => {
   return Purchases;
 };
 
-const entitled = (info) => ({ pro: !!info?.entitlements?.active?.[ENTITLEMENT] });
+const entitled = (info) => ({ pro: !!info?.entitlements?.active?.[ENTITLEMENT] && info.entitlements.active[ENTITLEMENT].isActive !== false });
 
 export function usePurchases() {
   const [ready, setReady] = useState(false);
@@ -24,6 +24,7 @@ export function usePurchases() {
   const [known, setKnown] = useState(false); // RevenueCat から購入の状態を受け取ったか
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [lock] = useState({ busy: false });
   const can = !!RC_KEY && Platform.OS !== "web";
 
   useEffect(() => {
@@ -32,10 +33,16 @@ export function usePurchases() {
       try {
         const P = load(); if (!P) return;
         P.configure({ apiKey: RC_KEY });
-        const o = await P.getOfferings();
-        const all = o.current?.availablePackages || [];
-        setPkg(all.find((p) => p.product?.identifier === PRODUCT.id) || null);
-        setOwn(entitled(await P.getCustomerInfo()));
+        // 商品一覧の失敗・遅延で既存購入の確認を妨げない。
+        const catalog = async () => {
+          const o = await P.getOfferings();
+          const all = o.current?.availablePackages || [];
+          setPkg(all.find((p) => p.product?.identifier === PRODUCT.id) || null);
+        };
+        catalog().catch(() => {});
+        const info = await P.getCustomerInfo();
+        if (!info?.entitlements?.active) { setMsg("proPending"); return; }
+        setOwn(entitled(info));
         setKnown(true);
         setReady(true);
       } catch {}
@@ -45,20 +52,33 @@ export function usePurchases() {
   // 結果は文言の鍵(proThanks など)で返す。画面側で日本語・英語にする
   const buy = useCallback(async () => {
     const P = load();
-    if (!pkg || !P || busy) return;
+    if (!pkg || !P || !ready || own.pro || lock.busy) return;
+    lock.busy = true;
     setBusy(true); setMsg("");
-    try { const r = await P.purchasePackage(pkg); setOwn(entitled(r?.customerInfo)); setKnown(true); setMsg("proThanks"); }
+    try {
+      const r = await P.purchasePackage(pkg);
+      const next = entitled(r?.customerInfo);
+      if (next.pro) { setOwn(next); setKnown(true); setMsg("proThanks"); }
+      else { setReady(false); setMsg("proPending"); }
+    }
     catch (e) { if (!e?.userCancelled) setMsg("proFailed"); }
-    setBusy(false);
-  }, [pkg, busy]);
+    lock.busy = false; setBusy(false);
+  }, [pkg, ready, own.pro, lock]);
 
   const restore = useCallback(async () => {
-    const P = load(); if (!P || busy) return;
+    const P = load(); if (!P || lock.busy) return;
+    lock.busy = true;
     setBusy(true); setMsg("");
-    try { const e = entitled(await P.restorePurchases()); setOwn(e); setKnown(true); setMsg(e.pro ? "proRestored" : "proNothing"); }
+    try {
+      const info = await P.restorePurchases();
+      if (!info?.entitlements?.active) throw new Error();
+      const next = entitled(info);
+      setOwn(next); setKnown(true); setReady(true);
+      setMsg(next.pro ? "proRestored" : "proNothing");
+    }
     catch { setMsg("proRestoreFailed"); }
-    setBusy(false);
-  }, [busy]);
+    lock.busy = false; setBusy(false);
+  }, [lock]);
 
   const price = (lang) => pkg?.product?.priceString || (lang === "ja" ? PRODUCT.priceJa : PRODUCT.priceUs);
   return { can, ready: ready && !!pkg, own, known, busy, msg, buy, restore, price };

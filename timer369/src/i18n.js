@@ -29,6 +29,7 @@ export const STRINGS = {
     ok: "やり直す",
     startBreakEarly: "休憩を切り上げて集中する",
     notifHint: "終わりの時刻はお知らせでも伝えます(アプリを閉じていても届きます)。",
+    notifHint_android: "終わりの時刻はお知らせでも伝えます(アプリを閉じていても届きます)。画面を消していると、スマホの省電力のために少し遅れることがあります。残り時間はずれません。",
 
     cheer3: "3回目。いい流れです。",
     cheer6: "6回目。ここまでよく続けました。",
@@ -78,6 +79,8 @@ export const STRINGS = {
     rhythmGoal: "1日のゴール",
     unitMin: "分",
     unitTimes: "回",
+    more: "{name}を増やす",
+    less: "{name}を減らす",
     rhythmDefault: "3・6・9 のリズムに戻す",
     rhythmLockedNote: "リズムの自由設定は「369 プロ」で使えます。無料版は 3・6・9 のリズムです。",
     themeTitle: "テーマ色",
@@ -91,7 +94,14 @@ export const STRINGS = {
     notifTitle: "終わりのお知らせ",
     notifOn: "お知らせする",
     notifOff: "お知らせしない",
-    notifDenied: "お知らせが許可されていません。iPhone の「設定」→「通知」から変えられます。",
+    exactHint: "画面を消しても時刻どおりに知らせるには「アラームとリマインダー」を許可してください。ステータスバーにアラームが表示されます。許可しなくても使えますが、通知が遅れることがあります。",
+    openExact: "アラームの設定を開く",
+    exactUnavailable: "設定から「アラームとリマインダー」を確認してください。",
+    notifDenied: "お知らせが許可されていません。スマホの設定から変えられます。",
+    notifDenied_ios: "お知らせが許可されていません。iPhone の「設定」→「通知」から変えられます。",
+    notifDenied_android: "お知らせが許可されていません。スマホの「設定」→「アプリ」→「みろく自習室」→「通知」から変えられます。",
+
+    openSettings: "スマホの設定を開く",
 
     theme_night: "夜の藍",
     theme_ink: "墨",
@@ -108,6 +118,7 @@ export const STRINGS = {
     proRestore: "購入を復元",
     proOwned: "ご購入ありがとうございます。すべての機能が使えます。",
     proNotReady: "購入の準備中です。もうしばらくお待ちください。",
+    proPending: "購入を確認できません。再購入せず、通信が戻ったら購入の復元をお試しください。",
     proThanks: "ありがとうございます。369 プロが使えるようになりました。",
     proFailed: "購入できませんでした。時間をおいてもう一度お試しください。",
     proRestored: "購入を復元しました。",
@@ -115,15 +126,25 @@ export const STRINGS = {
     proRestoreFailed: "復元できませんでした。時間をおいてもう一度お試しください。",
     proLocked: "プロ",
 
+    loadFailedTitle: "記録を読み込めませんでした",
+    loadFailedBody: "記録は消えていません。守るために、読めるまでは何も書きこみません。もう一度読み込むか、アプリを閉じて開き直してください。",
+    loadRetry: "もう一度読み込む",
+    restoredFromBackup: "保存がこわれていたため、記録を控えから戻しました。",
+    recordsLost: "保存がこわれていて、これまでの記録を読めませんでした。使える控えも無かったため、記録は0件から始まります。",
+    saveFailed: "記録を保存できませんでした。スマホの空き容量を確かめてください。",
+    exportFailed: "書き出せませんでした。時間をおいてもう一度お試しください。",
+    contactTitle: "お問い合わせ先",
+
     aboutTitle: "このアプリについて",
     privacy: "プライバシーポリシー",
     terms: "利用規約",
     contact: "お問い合わせ",
     privacySummary: "記録や設定は、このスマホの中だけに保存します。名前・メールアドレス・位置情報などは集めず、会社にも送りません。",
     eraseTitle: "記録を全部消す",
-    eraseConfirm: "これまでの記録と札を全部消します。元に戻せません。消しますか?",
+    eraseConfirm: "途中のタイマーを止め、記録と札を全部消します。共有先のCSVは残ります。元に戻せません。消しますか?",
     eraseOk: "消す",
     erased: "記録を消しました。",
+    eraseFailed: "記録を全部は消せませんでした。スマホの空き容量を確かめて、もう一度お試しください。",
     company: "リュウライド株式会社",
     version: "バージョン {v}",
 
@@ -157,6 +178,7 @@ export const STRINGS = {
     ok: "Start over",
     startBreakEarly: "End the break and focus",
     notifHint: "We'll also send a notification when time is up, even if the app is closed.",
+    notifHint_android: "We'll also send a notification when time is up, even if the app is closed. With the screen off, battery saving may make it a little late. The remaining time stays correct.",
 
     cheer3: "Session 3. Nice rhythm.",
     cheer6: "Session 6. You've kept at it well.",
@@ -206,6 +228,8 @@ export const STRINGS = {
     rhythmGoal: "Daily goal",
     unitMin: "min",
     unitTimes: "sessions",
+    more: "Increase: {name}",
+    less: "Decrease: {name}",
     rhythmDefault: "Back to the 3-6-9 rhythm",
     rhythmLockedNote: "Custom rhythms are part of 369 Pro. The free version uses the 3-6-9 rhythm.",
     themeTitle: "Theme color",
@@ -219,7 +243,14 @@ export const STRINGS = {
     notifTitle: "Time-up notifications",
     notifOn: "On",
     notifOff: "Off",
-    notifDenied: "Notifications are not allowed. You can change this in the iPhone Settings app under Notifications.",
+    exactHint: "Allow Alarms & reminders for timely alerts with the screen off. An alarm icon will appear. You can continue without access, but alerts may arrive late.",
+    openExact: "Open alarm settings",
+    exactUnavailable: "Check Alarms & reminders in your device settings.",
+    notifDenied: "Notifications are not allowed. You can change this in your phone's settings.",
+    notifDenied_ios: "Notifications are not allowed. You can change this in the iPhone Settings app under Notifications.",
+    notifDenied_android: "Notifications are not allowed. You can change this in your phone's Settings under Apps, Miroku Study Room, Notifications.",
+
+    openSettings: "Open phone settings",
 
     theme_night: "Night Indigo",
     theme_ink: "Ink",
@@ -236,6 +267,7 @@ export const STRINGS = {
     proRestore: "Restore purchase",
     proOwned: "Thank you for your purchase. All features are unlocked.",
     proNotReady: "Purchases are being prepared. Please check back soon.",
+    proPending: "Purchase unconfirmed. Do not buy again. Reconnect and restore purchases.",
     proThanks: "Thank you. 369 Pro is now unlocked.",
     proFailed: "The purchase could not be completed. Please try again later.",
     proRestored: "Your purchase has been restored.",
@@ -243,15 +275,25 @@ export const STRINGS = {
     proRestoreFailed: "Could not restore. Please try again later.",
     proLocked: "Pro",
 
+    loadFailedTitle: "Your records could not be loaded",
+    loadFailedBody: "They have not been erased. To protect them, nothing is written until they can be read. Try loading again, or close and reopen the app.",
+    loadRetry: "Load again",
+    restoredFromBackup: "The saved data was damaged, so your records were restored from the backup copy.",
+    recordsLost: "The saved data was damaged, so your past records could not be read. There was no usable backup copy, so your records start from zero.",
+    saveFailed: "Your records could not be saved. Please check the free space on your phone.",
+    exportFailed: "The export did not work. Please try again later.",
+    contactTitle: "Contact address",
+
     aboutTitle: "About",
     privacy: "Privacy Policy",
     terms: "Terms of Use",
     contact: "Contact",
     privacySummary: "Your records and settings are stored only on this phone. We do not collect your name, email address or location, and nothing is sent to us.",
     eraseTitle: "Erase all records",
-    eraseConfirm: "This erases all your records and cards. It cannot be undone. Erase?",
+    eraseConfirm: "This stops the timer and erases all records and cards. Shared CSV copies remain. It cannot be undone. Erase?",
     eraseOk: "Erase",
     erased: "Your records have been erased.",
+    eraseFailed: "Not all of your records could be erased. Please check the free space on your phone and try again.",
     company: "Ryuride Inc.",
     version: "Version {v}",
 
@@ -273,7 +315,9 @@ export function deviceLocale() {
 }
 
 // 文言を取り出して {n} などを差し込む。鍵がなければ日本語、それもなければ鍵そのもの
-export function t(lang, key, vars) {
+// os("ios"・"android")を渡すと、「鍵_ios」「鍵_android」があるときだけ、そちらを使う(設定の場所などがOSで違うため)
+export function t(lang, key, vars, os) {
+  if (os && STRINGS.ja[`${key}_${os}`]) key = `${key}_${os}`;
   const s = STRINGS[lang]?.[key] ?? STRINGS.ja[key] ?? key;
   return vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s;
 }
