@@ -14,7 +14,11 @@ import {trial,report} from './src/local';
 import {deal} from './src/quiz.mjs';
 import {discard} from './src/discard';
 
+import {Book,useDay,copy} from './src/Book';
+
 export default function App(){
+ const today=useDay();
+ const [query,setQuery]=useState('');
  const [lang,setLang]=useState(()=>getLocales()[0]?.languageCode==='ja'?'ja':'en');
  const [rounds,setRounds]=useState([]);
  const [picks,setPicks]=useState([]);
@@ -81,11 +85,6 @@ export default function App(){
    <Text style={s.h2}>{stone(x)}</Text>
    {near&&<Text style={s.h3}>{t[near]}</Text>}
    <Text style={s.body}>{t.character} · {x.name}</Text>
-   {!near&&<>
-    <View style={s.notice}><Text style={s.note}>{t.frame}</Text></View>
-    <Text style={s.body}>{t.desc} · {t.later}</Text>
-    <Text style={s.body}>{t.line} · {t.later}</Text>
-   </>}
   </View>;
  }
  return <SafeAreaProvider><SafeAreaView style={s.root}>
@@ -94,7 +93,9 @@ export default function App(){
    {page==='intro'&&<>
     <Text style={s.h1}>{t.play}</Text>
     <Text style={s.body}>{t.offline}</Text>
-    {button(t.start,startQuiz,true)}
+     {button(t.start,startQuiz,true)}
+    {button(copy[lang].today+' · '+stone(today),()=>{setQuery(today.en);navigate('guideTitle')})}
+    {button(t.guide,()=>{setQuery('');navigate('guideTitle')})}
    </>}
    {!['quiz','finish'].includes(page)&&<Text style={s.note}>{t.demo}</Text>}
    <Text style={s.h1} accessibilityRole="header">{t[page]}</Text>
@@ -149,10 +150,10 @@ export default function App(){
    {busy&&<Text accessibilityLiveRegion="polite" style={s.body}>{t.wait}</Text>}
    {!!message&&<Text accessibilityLiveRegion="polite" style={s.body}>{t[message]}</Text>}
    {!['choose','intro','quiz','finish'].includes(page)&&page!=='confirm'&&button(t.home,home)}
-   {!['guideTitle','quiz'].includes(page)&&button(t.guide,()=>navigate('guideTitle'))}
+   {!['intro','guideTitle','quiz'].includes(page)&&button(t.guide,()=>{setQuery('');navigate('guideTitle')})}
    {!['settings','quiz'].includes(page)&&button(t.settings,()=>navigate('settings'))}
    {button(t.language,()=>setLang(lang==='ja'?'en':'ja'))}
-   {page==='guideTitle'&&catalog.map(x=>card(x))}
+   {page==='guideTitle'&&<Book lang={lang} initial={query}/>}
   </ScrollView>
  </SafeAreaView></SafeAreaProvider>;
 }
