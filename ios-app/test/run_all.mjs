@@ -4,6 +4,7 @@ import { spawnSync } from "child_process";
 const dir = new URL("./", import.meta.url).pathname;
 const TZS = ["Asia/Tokyo", "UTC", "America/Los_Angeles", "Asia/Kolkata", "Pacific/Kiritimati", "Pacific/Pago_Pago"];
 const runs = [
+  ["check269.mjs", "Asia/Tokyo"],
   ["check_icons.mjs", "Asia/Tokyo"],
   ["check_recovery.mjs", "Asia/Tokyo"],
   ["check_mobile.mjs", "Asia/Tokyo"],

@@ -2,12 +2,14 @@ import { PRODUCTS, TERMS_URL, SUBSCRIPTION_NOTE, PRIVACY_SUMMARY } from "./texts
 
 export function pickPackages(packages, os) {
   return Object.fromEntries(Object.entries(PRODUCTS).map(([kind, {id}]) => {
-    const match = packages.find(p => {
+    const matches = packages.filter(p => {
       const sku = p?.product?.identifier;
       if (typeof sku !== "string") return false;
-      return os === "android" && kind !== "deep" ? sku.split(":")[0] === id : sku === id;
+      if (os !== "android" || kind === "deep") return sku === id;
+      const [product, plan, ...extra] = sku.split(":");
+      return product === id && !extra.length && (plan === undefined || /^[a-z0-9][a-z0-9-]*$/.test(plan));
     });
-    return [kind, match || null];
+    return [kind, matches.length === 1 ? matches[0] : null];
   }));
 }
 
