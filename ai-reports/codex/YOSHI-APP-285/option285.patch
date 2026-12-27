@@ -1,0 +1,48 @@
+--- a/kippoui-life/src/Compass.js
++++ b/kippoui-life/src/Compass.js
+@@ -9,21 +9,32 @@
+ function Log({value}){
+   const [place,name]=useState(''),[angle,edit]=useState(''),[rows,setRows]=useState([]);
+   const [busy,setBusy]=useState(true),[error,setError]=useState('');
++  const [blocked,block]=useState(true);
+   const slots=Array.from({length:10},(_,i)=>entry(i));
+   useEffect(()=>{
+     Promise.all(slots.map(k=>SecureStore.getItemAsync(k))).then(all=>{
+-      setRows(all.filter(Boolean).map(x=>JSON.parse(x)));
++      setRows(all.filter(x=>x!=null).map(x=>JSON.parse(x)));block(false);
+     }).catch(()=>setError('記録を読み込めません。')).finally(()=>setBusy(false));
+   },[]);
+   async function save(clear){
+-    if(busy)return;
++    if(busy||(!clear&&blocked))return;
+     const item=record(value,place,angle);
+     if(!clear&&!item)return setError('測定中に場所と地図の角度（0以上360未満）を入力してください。');
+     setBusy(true);
+     try{
+-      if(clear){await Promise.all(slots.map(k=>SecureStore.deleteItemAsync(k)));setRows([])}
++      if(clear){
++        block(true);
++        const results=await Promise.allSettled(slots.map(k=>SecureStore.deleteItemAsync(k)));
++        if(results.some(r=>r.status==='rejected'))throw Error('partial');
++        setRows([]);block(false);
++      }
+       else{
+-        await SecureStore.setItemAsync(entry(rows.length),JSON.stringify(item),{keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY});
++        const saved=await Promise.all(slots.map(k=>SecureStore.getItemAsync(k)));
++        const free=saved.findIndex(s=>s==null);
++        if(free===-1||saved.filter(s=>s!=null).length!==rows.length){
++          block(true);throw Error('reload');
++        }
++        await SecureStore.setItemAsync(slots[free],JSON.stringify(item),{keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY});
+         setRows([...rows,item]);
+       }
+       setError('');name('');edit('');
+@@ -34,7 +45,7 @@
+     <Text>試験用の記録　{rows.length}/10　この端末だけに保存</Text>
+     <Field label="場所の呼び名（例 屋外1）" maxLength={24} value={place} onChangeText={name}/>
+     <Field label="地図の真北から時計回りの角度" keyboardType="decimal-pad" value={angle} onChangeText={edit}/>
+-    <Action disabled={busy||rows.length>=10||value.angle==null} onPress={()=>save(false)}>今の向きと差を記録</Action>
++    <Action disabled={busy||blocked||rows.length>=10||value.angle==null} onPress={()=>save(false)}>今の向きと差を記録</Action>
+     {!!error&&<Text accessibilityRole="alert">{error}</Text>}
+     {rows.map((r,i)=><Text key={i}>{r.name}　端末 {degrees(r.angle)}　地図 {degrees(r.map)}　差 {Math.round(r.diff*10)/10}°　{r.mode}・精度{r.accuracy}</Text>)}
+     <Action disabled={busy} onPress={()=>save(true)}>試験の記録を全件消す</Action>
