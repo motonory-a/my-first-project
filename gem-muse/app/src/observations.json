@@ -1,0 +1,302 @@
+[
+ {
+  "group": "Diamond",
+  "ja": "無色のほか色つきも。細かな白い反射と虹色のきらめき",
+  "en": "Look for small white flashes and rainbow sparks. Diamonds also come in colors.",
+  "source": "https://www.gia.edu/diamond"
+ },
+ {
+  "group": "Ruby",
+  "ja": "赤から紫みの赤。細い針を含む例も",
+  "en": "Red to purplish red. Some rubies contain fine needles.",
+  "source": "https://www.gia.edu/ruby"
+ },
+ {
+  "group": "Sapphire",
+  "ja": "代表は青。桃色や黄色もある",
+  "en": "Blue is familiar, but sapphires can be pink or yellow too.",
+  "source": "https://www.gia.edu/sapphire"
+ },
+ {
+  "group": "Emerald",
+  "ja": "緑から青緑。細かな内包物が見えることも",
+  "en": "Green to bluish green, sometimes with tiny inclusions.",
+  "source": "https://www.gia.edu/emerald"
+ },
+ {
+  "group": "Aquamarine",
+  "ja": "淡い水色から緑がかった青。透明な例が多い",
+  "en": "Often transparent, from pale sky blue to greenish blue.",
+  "source": "https://www.gia.edu/aquamarine"
+ },
+ {
+  "group": "Morganite",
+  "ja": "淡い桃色から橙みのあるピンク",
+  "en": "A delicate pink that can shade into peach.",
+  "source": "https://www.gia.edu/morganite"
+ },
+ {
+  "group": "Alexandrite",
+  "ja": "代表例は昼光で緑系、白熱灯で赤系",
+  "en": "Some stones look green in daylight and red under incandescent light.",
+  "source": "https://www.gia.edu/alexandrite"
+ },
+ {
+  "group": "Amethyst",
+  "ja": "淡い藤色から濃い紫。帯状の濃淡も",
+  "en": "Pale lilac to deep purple, sometimes in bands.",
+  "source": "https://www.gia.edu/amethyst"
+ },
+ {
+  "group": "Citrine",
+  "ja": "レモン色から褐色がかった橙",
+  "en": "Lemon yellow through brownish orange.",
+  "source": "https://www.gia.edu/citrine"
+ },
+ {
+  "group": "Ametrine",
+  "ja": "同じ水晶の中に紫と黄〜橙が並ぶ",
+  "en": "Purple and yellow or orange share a single quartz crystal.",
+  "source": "https://www.gia.edu/ametrine"
+ },
+ {
+  "group": "Rose Quartz",
+  "ja": "白くかすんだような淡い桃色が代表的",
+  "en": "Often a soft, hazy pink.",
+  "source": "https://www.gia.edu/rose-quartz"
+ },
+ {
+  "group": "Lapis Lazuli",
+  "ja": "深い青の中に白い筋や金色の粒が見える例",
+  "en": "Deep blue, sometimes crossed by white veins or flecked with gold.",
+  "source": "https://www.gia.edu/lapis-lazuli"
+ },
+ {
+  "group": "Moonstone",
+  "ja": "白や灰色などの地に、光が浮かぶように動く",
+  "en": "A soft glow seems to float across a white or gray surface.",
+  "source": "https://www.gia.edu/moonstone"
+ },
+ {
+  "group": "Sunstone",
+  "ja": "橙系など。傾けると粒状にきらめくものがある",
+  "en": "Look for tiny flashes as you tilt the stone. Orange is one possible color.",
+  "source": "https://www.gia.edu/sunstone"
+ },
+ {
+  "group": "Garnet",
+  "ja": "深い赤のほか緑や橙の仲間もある",
+  "en": "The garnet family includes deep reds, greens and oranges.",
+  "source": "https://www.gia.edu/garnet"
+ },
+ {
+  "group": "Opal",
+  "ja": "地色の上に、角度で変わる色の斑が現れるものも",
+  "en": "Patches of color may shift as the viewing angle changes.",
+  "source": "https://www.gia.edu/opal"
+ },
+ {
+  "group": "Pearl",
+  "ja": "丸形や不定形。表面に柔らかな光沢が重なる",
+  "en": "Round or irregular, with a soft layered luster.",
+  "source": "https://www.gia.edu/pearl"
+ },
+ {
+  "group": "Peridot",
+  "ja": "黄緑からオリーブ色。奥の稜線が二重に見えることも",
+  "en": "Yellow-green to olive. Facet edges at the back may look doubled.",
+  "source": "https://www.gia.edu/peridot"
+ },
+ {
+  "group": "Turquoise",
+  "ja": "空色から青緑。網のような暗い筋が入ることも",
+  "en": "Sky blue to blue-green, sometimes crossed by dark lines like a net.",
+  "source": "https://www.gia.edu/turquoise"
+ },
+ {
+  "group": "Tanzanite",
+  "ja": "青から青紫。角度で紫みが変わる",
+  "en": "Blue to violet-blue. The violet tones can shift as you turn the stone.",
+  "source": "https://www.gia.edu/tanzanite"
+ },
+ {
+  "group": "Zircon",
+  "ja": "無色・青・褐色など。強い輝きと二重に見える稜線が手掛かり",
+  "en": "Bright reflections and doubled facet edges can be clues. Some are colorless, blue or brown.",
+  "source": "https://www.gia.edu/zircon"
+ },
+ {
+  "group": "Topaz",
+  "ja": "無色、青、黄、桃色など。透明で澄んだ例が多い",
+  "en": "Often clear. Examples include colorless, blue, yellow and pink stones.",
+  "source": "https://www.gia.edu/topaz"
+ },
+ {
+  "group": "Tourmaline",
+  "ja": "緑・桃色など。一本の結晶で複数の色を示すことも",
+  "en": "Tourmaline can be pink or green. A single crystal may show several colors.",
+  "source": "https://www.gia.edu/tourmaline"
+ },
+ {
+  "group": "Spinel",
+  "ja": "赤、桃色、青など。透明で鮮やかな石もある",
+  "en": "Red, pink or blue, sometimes transparent and vivid.",
+  "source": "https://www.gia.edu/spinel"
+ },
+ {
+  "group": "Jadeite",
+  "ja": "緑以外に白や薄紫も。細かな粒が集まった質感",
+  "en": "A fine-grained texture. Look for white and lavender as well as green.",
+  "source": "https://www.gia.edu/jade"
+ },
+ {
+  "group": "Amber",
+  "ja": "黄から褐色。透明なものや小さな気泡を含むものも",
+  "en": "Yellow to brown, sometimes transparent or dotted with tiny bubbles.",
+  "source": "https://www.gia.edu/amber"
+ },
+ {
+  "group": "Bloodstone",
+  "ja": "典型は濃緑の地に赤い斑点",
+  "en": "Look for red spots against a dark green background.",
+  "source": "https://www.gia.edu/birthstones/march-birthstones"
+ },
+ {
+  "group": "Iolite",
+  "ja": "見る方向で青紫、淡色などに見え方が変わる",
+  "en": "Turn it to see blue-violet change to a paler shade.",
+  "source": "https://www.gia.edu/iolite"
+ },
+ {
+  "group": "Kunzite",
+  "ja": "淡い桃〜ライラック色。見る方向で濃さが違う",
+  "en": "Pale pink to lilac. Its depth of color depends on the viewing angle.",
+  "source": "https://www.gia.edu/kunzite"
+ },
+ {
+  "group": "Sardonyx",
+  "ja": "赤褐色〜濃い橙と白や黒の層が交互に並ぶ",
+  "en": "Reddish brown or deep orange alternates with layers of white or black.",
+  "source": "https://www.gia.edu/birthstones/august-birthstones"
+ },
+ {
+  "group": "Blue Lace Agate",
+  "ja": "淡い青と白が細かな波状に重なる",
+  "en": "Look for delicate waves of pale blue and white.",
+  "source": "https://www.minerals.net/gemstone/agate"
+ },
+ {
+  "group": "Rock Crystal",
+  "ja": "無色透明。原石では六角柱状のものがある",
+  "en": "Clear and colorless. Some rough crystals have six sides.",
+  "source": "https://www.minerals.net/gemstone/quartz"
+ },
+ {
+  "group": "Agate",
+  "ja": "色や濃淡の違う縞が曲線を描く例が多い",
+  "en": "Agates often show curved bands of different colors or tones.",
+  "source": "https://www.minerals.net/gemstone/agate"
+ },
+ {
+  "group": "Chalcedony",
+  "ja": "半透明でろうのような光沢。淡い青や白など",
+  "en": "Chalcedony may be white or pale blue, with a translucent, waxy look.",
+  "source": "https://www.minerals.net/gemstone/chalcedony"
+ },
+ {
+  "group": "Carnelian",
+  "ja": "赤橙から褐赤色。薄い端が透けるものも",
+  "en": "Orange-red to brownish red. Thin edges may let light through.",
+  "source": "https://www.minerals.net/gemstone/carnelian"
+ },
+ {
+  "group": "Chrysoprase",
+  "ja": "リンゴを思わせる緑の玉髄。半透明の例も",
+  "en": "Apple-green chalcedony that may be translucent.",
+  "source": "https://www.minerals.net/gemstone/chrysoprase"
+ },
+ {
+  "group": "Jasper",
+  "ja": "不透明で赤・黄・褐色など。斑や縞もある",
+  "en": "Jasper is opaque and may be red, yellow or brown, with spots or bands.",
+  "source": "https://www.minerals.net/gemstone/jasper"
+ },
+ {
+  "group": "Onyx",
+  "ja": "黒と白の平行な縞。黒一色の流通品もある",
+  "en": "Look for parallel black and white stripes. Solid black stones are also sold as onyx.",
+  "source": "https://www.minerals.net/gemstone/onyx"
+ },
+ {
+  "group": "Tiger’s Eye",
+  "ja": "金茶色の繊維に沿った模様。傾けると明るい帯が動く",
+  "en": "A bright band moves across golden-brown fibers as you tilt the stone.",
+  "source": "https://www.minerals.net/gemstone/tiger-s-eye"
+ },
+ {
+  "group": "Smoky Quartz",
+  "ja": "煙を通したような淡褐色から黒褐色",
+  "en": "From light brown to nearly black, as if seen through smoke.",
+  "source": "https://www.minerals.net/gemstone/smoky-quartz"
+ },
+ {
+  "group": "Rutilated Quartz",
+  "ja": "透明な石英に金色などの細い針が走る",
+  "en": "Fine needles, sometimes golden, run through clear quartz.",
+  "source": "https://www.minerals.net/gemstone/rutilated-quartz"
+ },
+ {
+  "group": "Malachite",
+  "ja": "濃淡の緑が輪や波のように並ぶ",
+  "en": "Light and dark greens form rings or waves.",
+  "source": "https://www.minerals.net/gemstone/malachite"
+ },
+ {
+  "group": "Azurite",
+  "ja": "濃い青の結晶や塊。緑のマラカイトを伴う例",
+  "en": "Deep blue crystals or masses, sometimes alongside green malachite.",
+  "source": "https://www.minerals.net/mineral/azurite"
+ },
+ {
+  "group": "Rhodochrosite",
+  "ja": "桃色と白の層、または赤みの強い結晶",
+  "en": "Pink and white layers or crystals of a deeper red.",
+  "source": "https://www.minerals.net/gemstone/rhodochrosite"
+ },
+ {
+  "group": "Fluorite",
+  "ja": "緑・紫・無色など。色が層に分かれることも",
+  "en": "Green, purple or colorless, sometimes with layers of color.",
+  "source": "https://www.minerals.net/gemstone/fluorite"
+ },
+ {
+  "group": "Hematite",
+  "ja": "鋼のような灰黒色の光沢。赤褐色のものも",
+  "en": "A steely dark gray sheen. Some specimens look reddish brown.",
+  "source": "https://www.minerals.net/mineral/hematite"
+ },
+ {
+  "group": "Pyrite",
+  "ja": "黄銅色の金属光沢。立方体に細い線が並ぶ例",
+  "en": "Brassy and metallic. Fine lines may run across the faces of a cube.",
+  "source": "https://www.minerals.net/gemstone/pyrite"
+ },
+ {
+  "group": "Sodalite",
+  "ja": "濃い青に白い筋や斑が走ることが多い",
+  "en": "White streaks or spots often stand out against deep blue.",
+  "source": "https://www.minerals.net/gemstone/sodalite"
+ },
+ {
+  "group": "Amazonite",
+  "ja": "青緑から緑。白い筋や格子状の模様が見えることも",
+  "en": "Blue-green to green, sometimes with white streaks or a grid pattern.",
+  "source": "https://www.minerals.net/gemstone/amazonite"
+ },
+ {
+  "group": "Labradorite",
+  "ja": "灰色系などの地に角度で青や緑の光が浮かぶ",
+  "en": "Blue or green may flash against a gray background as you turn the stone.",
+  "source": "https://www.minerals.net/gemstone/labradorite"
+ }
+]
