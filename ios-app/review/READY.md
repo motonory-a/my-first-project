@@ -22,3 +22,6 @@ OS／機種／版・ビルド／操作番号／期待との違い／匿名の画
 3. 通知を拒否して鑑定を続ける。許可後の予約と解除を確認。全消去して再起動し記録・通知予約が残らないことを確認。
 4. 許可後に担当者がストア試験環境で購入取消・復元・期間終了・解約先を確認する。端末の入力削除で契約を解除したとは表示しない。
 5. npm test、node scripts/ready.cjs --strict と本番設定の検査を実施。全合格後も上表の待ちを消すまでは提出しない。
+
+## 399 一括照合
+ios-appで node scripts/readiness399.mjs を実行。1〜6を一度に表示し、不足時は終了1。review/evidence399.json を管理外の端末にコピーし、実施した項目だけtrueにする。date は YYYY-MM-DD、reviewer は担当記号、build は署名版の番号、evidence は社内記録番号。個人情報、購入票、設定値は記入しない。node scripts/readiness399.mjs /path/to/record.json で再検査。月額・年額はAndroidでは基本プラン単位で確認し、deepは買い切り。5の4石は掲載承認または非掲載の確認を記録。機械検査は欠落検出だけ。内容・承認・署名の真正性は担当が元記録と照合する。npm run check:release と node scripts/ready.cjs --strict も必要。

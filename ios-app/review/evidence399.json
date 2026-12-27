@@ -1,0 +1,64 @@
+{
+  "1": {
+    "date": "",
+    "reviewer": "",
+    "build": "",
+    "evidence": "",
+    "monthly": false,
+    "yearly": false,
+    "deep": false,
+    "restore": false
+  },
+  "2": {
+    "date": "",
+    "reviewer": "",
+    "build": "",
+    "evidence": "",
+    "monthlyPlan": false,
+    "yearlyPlan": false,
+    "deep": false,
+    "restore": false
+  },
+  "3": {
+    "date": "",
+    "reviewer": "",
+    "build": "",
+    "evidence": "",
+    "iosSigning": false,
+    "androidSigning": false
+  },
+  "5": {
+    "date": "",
+    "reviewer": "",
+    "build": "",
+    "evidence": "",
+    "terms": false,
+    "privacy": false,
+    "googleTerms": false,
+    "contact": false,
+    "quartz": false,
+    "onyx": false,
+    "amazonite": false,
+    "hokutolite": false
+  },
+  "6": {
+    "date": "",
+    "reviewer": "",
+    "build": "",
+    "evidence": "",
+    "iosDevice": false,
+    "androidDevice": false,
+    "purchase": false,
+    "cancel": false,
+    "restore": false,
+    "timezone": false,
+    "save": false,
+    "delete": false,
+    "back": false,
+    "imagePrivacy": false,
+    "listing": false,
+    "data": false,
+    "age": false
+  },
+  "version": "1.0.0"
+}
