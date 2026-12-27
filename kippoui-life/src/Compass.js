@@ -6,37 +6,69 @@ import {Action,Field,gap} from './controls';
 const {watch,record,degrees}=require('./compassLogic');
 const trial=process.env.EXPO_PUBLIC_COMPASS_TRIAL==='1';
 const entry=i=>'kippoui.test.'+i;
+const slots=Array.from({length:10},(_,i)=>entry(i));
+// Keep a single queue across tab changes. A new Log may mount while a delete is pending.
+let pending=Promise.resolve();
+function serial(task){
+  const run=pending.then(task);
+  pending=run.catch(()=>{});
+  return run;
+}
+async function readLog(){
+  const saved=await Promise.all(slots.map(key=>SecureStore.getItemAsync(key)));
+  const rows=saved.filter(s=>s!=null).map(s=>{
+    const row=JSON.parse(s);
+    if(typeof row?.name!=='string'||typeof row.mode!=='string'||typeof row.accuracy!=='string'||
+       ![row.angle,row.map,row.diff].every(Number.isFinite))throw Error('invalid record');
+    return row;
+  });
+  return {rows,free:saved.findIndex(s=>s==null)};
+}
 function Log({value}){
-  const [place,name]=useState(''),[angle,edit]=useState(''),[rows,setRows]=useState([]);
+  const [place,name]=useState(''),[angle,edit]=useState(''),[rows,setRows]=useState(null);
   const [busy,setBusy]=useState(true),[error,setError]=useState('');
-  const slots=Array.from({length:10},(_,i)=>entry(i));
-  useEffect(()=>{
-    Promise.all(slots.map(k=>SecureStore.getItemAsync(k))).then(all=>{
-      setRows(all.filter(Boolean).map(x=>JSON.parse(x)));
-    }).catch(()=>setError('記録を読み込めません。')).finally(()=>setBusy(false));
-  },[]);
+  const locked=useRef(false);
+  function reload(){
+    setBusy(true);
+    serial(readLog).then(data=>{setRows(data.rows);setError('')})
+      .catch(()=>setError('記録を読み込めません。')).finally(()=>setBusy(false));
+  }
+  useEffect(reload,[]);
   async function save(clear){
-    if(busy)return;
+    if(locked.current||busy||(!clear&&!rows))return;
     const item=record(value,place,angle);
     if(!clear&&!item)return setError('測定中に場所と地図の角度（0以上360未満）を入力してください。');
+    locked.current=true;
     setBusy(true);
     try{
-      if(clear){await Promise.all(slots.map(k=>SecureStore.deleteItemAsync(k)));setRows([])}
-      else{
-        await SecureStore.setItemAsync(entry(rows.length),JSON.stringify(item),{keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY});
-        setRows([...rows,item]);
-      }
-      setError('');name('');edit('');
-    }catch{setError('端末の記録を更新できませんでした。')}
-    finally{setBusy(false)}
+      const result=await serial(async()=>{
+        if(clear){
+          const results=await Promise.allSettled(slots.map(key=>SecureStore.deleteItemAsync(key)));
+          if(results.some(r=>r.status==='rejected'))throw Error('partial delete');
+          return [];
+        }
+        // A failed delete can leave holes. Only an absent key is writable.
+        const {rows:current,free}=await readLog();
+        if(free<0)throw Error('full');
+        await SecureStore.setItemAsync(slots[free],JSON.stringify(item),{keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY});
+        current.splice(free,0,item);
+        return current;
+      });
+      setRows(result);setError('');name('');edit('');
+    }catch{
+      try{setRows((await serial(readLog)).rows)}
+      catch{setRows(null)}
+      setError('端末の記録を更新できませんでした。');
+    }finally{locked.current=false;setBusy(false)}
   }
   return <View style={gap}>
-    <Text>試験用の記録　{rows.length}/10　この端末だけに保存</Text>
+    <Text>試験用の記録　{rows?.length??'–'}/10　この端末だけに保存</Text>
     <Field label="場所の呼び名（例 屋外1）" maxLength={24} value={place} onChangeText={name}/>
     <Field label="地図の真北から時計回りの角度" keyboardType="decimal-pad" value={angle} onChangeText={edit}/>
-    <Action disabled={busy||rows.length>=10||value.angle==null} onPress={()=>save(false)}>今の向きと差を記録</Action>
+    <Action disabled={busy||!rows||rows.length>=10||value.angle==null} onPress={()=>save(false)}>今の向きと差を記録</Action>
     {!!error&&<Text accessibilityRole="alert">{error}</Text>}
-    {rows.map((r,i)=><Text key={i}>{r.name}　端末 {degrees(r.angle)}　地図 {degrees(r.map)}　差 {Math.round(r.diff*10)/10}°　{r.mode}・精度{r.accuracy}</Text>)}
+    {!busy&&!rows&&<Action onPress={reload}>記録を読み直す</Action>}
+    {rows?.map((r,i)=><Text key={i}>{r.name}　端末 {degrees(r.angle)}　地図 {degrees(r.map)}　差 {Math.round(r.diff*10)/10}°　{r.mode}・精度{r.accuracy}</Text>)}
     <Action disabled={busy} onPress={()=>save(true)}>試験の記録を全件消す</Action>
   </View>;
 }
