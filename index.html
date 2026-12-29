@@ -807,10 +807,69 @@ body:has(.result-a)::before{width:110px;height:100px;left:auto;background-positi
 .result-a details[open]>#detail{margin-inline:-4px}
 .result-a .rbox .tab canvas{max-width:100%}
 </style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://motonory-a.github.io/my-first-project/#faq",
+  "url": "https://motonory-a.github.io/my-first-project/#faq",
+  "inLanguage": "ja",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "無料鑑定はどう始めますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "「無料で開運鑑定をはじめる」から生年月日を入力し、質問ごとに自分に近い答えを選びます。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "結果には何が表示されますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "全94種から選ばれた魂の系統と、今年と来年の運勢、天然石を使ったブレスレットの提案が表示されます。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "天然石を選ぶときに相談できますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "鑑定結果のデザインから相談に進めます。実物の石を見ながら選ぶ方法はブレスレットの案内をご覧ください。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "贈り物のために入れた生年月日は保存されますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "贈り物用の入力はこの画面でだけ使い、再読み込みすると消えます。ご自身の鑑定用に保存した内容はそのまま残ります。"
+      }
+    }
+  ]
+}</script>
+<style>
+body:has(#app > *):not(:has(#app .cover)) #faq{display:none}
+#faq{box-sizing:border-box;max-width:46rem;margin:2rem auto;padding:1rem 5%;line-height:1.8;text-align:left;font-size:16px;overflow-wrap:anywhere}
+#faq h2{font-size:1.2em;margin:0 0 .65em}
+#faq details{border:0;border-top:1px solid currentColor;margin:0;padding:.25rem 0;background:none}
+#faq summary{cursor:pointer;display:list-item;font-weight:600;padding:.6em 0}
+#faq p{font-size:1em;margin:.2em 0 1em;line-height:1.8}
+#faq .faq-links{display:flex;flex-wrap:wrap;gap:.3rem 1.1rem;margin-top:1rem}
+#faq a{color:inherit;text-decoration:underline;text-underline-offset:.2em;padding:.35em 0}
+</style>
 </head>
 <body>
 
 <div class="wrap"><main id="app" aria-live="polite"></main></div>
+<section id="faq" aria-labelledby="faq-heading">
+<h2 id="faq-heading">よくある質問</h2>
+<details><summary>無料鑑定はどう始めますか？</summary><p>「無料で開運鑑定をはじめる」から生年月日を入力し、質問ごとに自分に近い答えを選びます。</p></details>
+<details><summary>結果には何が表示されますか？</summary><p>全94種から選ばれた魂の系統と、今年と来年の運勢、天然石を使ったブレスレットの提案が表示されます。</p></details>
+<details><summary>天然石を選ぶときに相談できますか？</summary><p>鑑定結果のデザインから相談に進めます。実物の石を見ながら選ぶ方法はブレスレットの案内をご覧ください。</p></details>
+<details><summary>贈り物のために入れた生年月日は保存されますか？</summary><p>贈り物用の入力はこの画面でだけ使い、再読み込みすると消えます。ご自身の鑑定用に保存した内容はそのまま残ります。</p></details>
+<div class="faq-links"><a href="#app">鑑定の先頭へ</a><a href="bracelet/">ブレスレットの案内</a><a href="privacy/">プライバシーポリシー</a></div>
+</section>
 <script>
 /* ---------- 天然石データ ---------- */
 const STONES = {
