@@ -1644,11 +1644,32 @@ function decodeDesign(str){
 const SOUL_IMG={"プレアデス星人": "soul/t01.webp", "シリウス星人": "soul/t02.webp", "オリオン星人": "soul/t03.webp", "アルクトゥルス星人": "soul/t04.webp", "アンドロメダ星人": "soul/t05.webp", "リラ星人": "soul/t06.webp", "ベガ星人": "soul/t07.webp", "アルデバラン星人": "soul/t08.webp", "ケンタウルス星人": "soul/t09.webp", "タウ・セチ星人": "soul/t10.webp", "プロキオン星人": "soul/t11.webp", "アンタレス星人": "soul/t12.webp", "ポラリス星人": "soul/t13.webp", "エササニ星人": "soul/t14.webp", "ヤイエル": "soul/t15.webp", "ハトホル": "soul/t16.webp", "ブルー・エイビアン": "soul/t17.webp", "スフィア・ビーイング": "soul/t18.webp", "アシュター": "soul/t19.webp", "ノルディック": "soul/t20.webp", "トールホワイト": "soul/t21.webp", "グレイ(ゼータ・レチクル星人)": "soul/t22.webp", "アヌンナキ": "soul/t23.webp", "金星人": "soul/t24.webp", "マンティス": "soul/t25.webp", "火星人": "soul/t26.webp", "マルデック人": "soul/t27.webp", "レオニン(獅子族)": "soul/t28.webp", "フェライン(猫族)": "soul/t29.webp", "ドラコニアン": "soul/t30.webp", "レプティリアン": "soul/t31.webp", "ライト・ドラコニアン": "soul/t32.webp", "ニギハヤヒ": "soul/t33.webp", "天照大御神": "soul/t34.webp", "素戔嗚尊": "soul/t35.webp", "月読命": "soul/t36.webp", "大国主命": "soul/t37.webp", "瀬織津姫": "soul/t38.webp", "木花咲耶姫": "soul/t39.webp", "菊理媛": "soul/t40.webp", "龍神": "soul/t41.webp", "稲荷大神": "soul/t42.webp", "弁財天": "soul/t43.webp", "毘沙門天": "soul/t44.webp", "大黒天": "soul/t45.webp", "恵比寿": "soul/t46.webp", "福禄寿": "soul/t47.webp", "寿老人": "soul/t48.webp", "布袋": "soul/t49.webp", "ガネーシャ": "soul/t50.webp", "ラクシュミー": "soul/t51.webp", "シヴァ": "soul/t52.webp", "イシス": "soul/t53.webp", "トート": "soul/t54.webp", "ホルス": "soul/t55.webp", "アテナ": "soul/t56.webp", "アフロディーテ": "soul/t57.webp", "アポロン": "soul/t58.webp", "大天使ミカエル": "soul/t59.webp", "大天使ガブリエル": "soul/t60.webp", "大天使ラファエル": "soul/t61.webp", "大天使ウリエル": "soul/t62.webp", "大天使メタトロン": "soul/t63.webp", "大天使サンダルフォン": "soul/t64.webp", "大天使ラジエル": "soul/t65.webp", "大天使チャミュエル": "soul/t66.webp", "大天使ジョフィエル": "soul/t67.webp", "大天使ザドキエル": "soul/t68.webp", "メフィストフェレス": "soul/t69.webp", "ルシファー": "soul/t70.webp", "リリス": "soul/t71.webp", "アスモデウス": "soul/t72.webp", "ベルゼブブ": "soul/t73.webp", "マモン": "soul/t74.webp", "アスタロト": "soul/t75.webp", "バアル": "soul/t76.webp", "レヴィアタン": "soul/t77.webp", "レムリア人": "soul/t78.webp", "アンシャール": "soul/t79.webp", "イシャ": "soul/t80.webp", "ドビョン": "soul/t81.webp", "オメガ": "soul/t82.webp", "トラモイヤ": "soul/t83.webp", "ノルデモ": "soul/t84.webp", "ミリン": "soul/t85.webp", "アガルタ人": "soul/t86.webp", "シャンバラ": "soul/t87.webp", "テロス人": "soul/t88.webp", "ラセルタ": "soul/t89.webp", "マヤの地底グループ": "soul/t90.webp", "プレ・アダマイト": "soul/t91.webp", "アトランティス人": "soul/t92.webp", "ムー人": "soul/t93.webp", "ヒュペルボレア人": "soul/t94.webp"};
 const SOUL_BUST={"プレアデス星人": "soul/b01.webp", "シリウス星人": "soul/b02.webp", "オリオン星人": "soul/b03.webp", "アルクトゥルス星人": "soul/b04.webp", "アンドロメダ星人": "soul/b05.webp", "リラ星人": "soul/b06.webp", "ベガ星人": "soul/b07.webp", "アルデバラン星人": "soul/b08.webp", "ケンタウルス星人": "soul/b09.webp", "タウ・セチ星人": "soul/b10.webp", "プロキオン星人": "soul/b11.webp", "アンタレス星人": "soul/b12.webp", "ポラリス星人": "soul/b13.webp", "エササニ星人": "soul/b14.webp", "ヤイエル": "soul/b15.webp", "ハトホル": "soul/b16.webp", "ブルー・エイビアン": "soul/b17.webp", "スフィア・ビーイング": "soul/b18.webp", "アシュター": "soul/b19.webp", "ノルディック": "soul/b20.webp", "トールホワイト": "soul/b21.webp", "グレイ(ゼータ・レチクル星人)": "soul/b22.webp", "アヌンナキ": "soul/b23.webp", "金星人": "soul/b24.webp", "マンティス": "soul/b25.webp", "火星人": "soul/b26.webp", "マルデック人": "soul/b27.webp", "レオニン(獅子族)": "soul/b28.webp", "フェライン(猫族)": "soul/b29.webp", "ドラコニアン": "soul/b30.webp", "レプティリアン": "soul/b31.webp", "ライト・ドラコニアン": "soul/b32.webp", "ニギハヤヒ": "soul/b33.webp", "天照大御神": "soul/b34.webp", "素戔嗚尊": "soul/b35.webp", "月読命": "soul/b36.webp", "大国主命": "soul/b37.webp", "瀬織津姫": "soul/b38.webp", "木花咲耶姫": "soul/b39.webp", "菊理媛": "soul/b40.webp", "龍神": "soul/b41.webp", "稲荷大神": "soul/b42.webp", "弁財天": "soul/b43.webp", "毘沙門天": "soul/b44.webp", "大黒天": "soul/b45.webp", "恵比寿": "soul/b46.webp", "福禄寿": "soul/b47.webp", "寿老人": "soul/b48.webp", "布袋": "soul/b49.webp", "ガネーシャ": "soul/b50.webp", "ラクシュミー": "soul/b51.webp", "シヴァ": "soul/b52.webp", "イシス": "soul/b53.webp", "トート": "soul/b54.webp", "ホルス": "soul/b55.webp", "アテナ": "soul/b56.webp", "アフロディーテ": "soul/b57.webp", "アポロン": "soul/b58.webp", "大天使ミカエル": "soul/b59.webp", "大天使ガブリエル": "soul/b60.webp", "大天使ラファエル": "soul/b61.webp", "大天使ウリエル": "soul/b62.webp", "大天使メタトロン": "soul/b63.webp", "大天使サンダルフォン": "soul/b64.webp", "大天使ラジエル": "soul/b65.webp", "大天使チャミュエル": "soul/b66.webp", "大天使ジョフィエル": "soul/b67.webp", "大天使ザドキエル": "soul/b68.webp", "メフィストフェレス": "soul/b69.webp", "ルシファー": "soul/b70.webp", "リリス": "soul/b71.webp", "アスモデウス": "soul/b72.webp", "ベルゼブブ": "soul/b73.webp", "マモン": "soul/b74.webp", "アスタロト": "soul/b75.webp", "バアル": "soul/b76.webp", "レヴィアタン": "soul/b77.webp", "レムリア人": "soul/b78.webp", "アンシャール": "soul/b79.webp", "イシャ": "soul/b80.webp", "ドビョン": "soul/b81.webp", "オメガ": "soul/b82.webp", "トラモイヤ": "soul/b83.webp", "ノルデモ": "soul/b84.webp", "ミリン": "soul/b85.webp", "アガルタ人": "soul/b86.webp", "シャンバラ": "soul/b87.webp", "テロス人": "soul/b88.webp", "ラセルタ": "soul/b89.webp", "マヤの地底グループ": "soul/b90.webp", "プレ・アダマイト": "soul/b91.webp", "アトランティス人": "soul/b92.webp", "ムー人": "soul/b93.webp", "ヒュペルボレア人": "soul/b94.webp"};
 const SOUL_FULL={"プレアデス星人": "soul/f01.webp", "シリウス星人": "soul/f02.webp", "オリオン星人": "soul/f03.webp", "アルクトゥルス星人": "soul/f04.webp", "アンドロメダ星人": "soul/f05.webp", "リラ星人": "soul/f06.webp", "ベガ星人": "soul/f07.webp", "アルデバラン星人": "soul/f08.webp", "ケンタウルス星人": "soul/f09.webp", "タウ・セチ星人": "soul/f10.webp", "プロキオン星人": "soul/f11.webp", "アンタレス星人": "soul/f12.webp", "ポラリス星人": "soul/f13.webp", "エササニ星人": "soul/f14.webp", "ヤイエル": "soul/f15.webp", "ハトホル": "soul/f16.webp", "ブルー・エイビアン": "soul/f17.webp", "スフィア・ビーイング": "soul/f18.webp", "アシュター": "soul/f19.webp", "ノルディック": "soul/f20.webp", "トールホワイト": "soul/f21.webp", "グレイ(ゼータ・レチクル星人)": "soul/f22.webp", "アヌンナキ": "soul/f23.webp", "金星人": "soul/f24.webp", "マンティス": "soul/f25.webp", "火星人": "soul/f26.webp", "マルデック人": "soul/f27.webp", "レオニン(獅子族)": "soul/f28.webp", "フェライン(猫族)": "soul/f29.webp", "ドラコニアン": "soul/f30.webp", "レプティリアン": "soul/f31.webp", "ライト・ドラコニアン": "soul/f32.webp", "ニギハヤヒ": "soul/f33.webp", "天照大御神": "soul/f34.webp", "素戔嗚尊": "soul/f35.webp", "月読命": "soul/f36.webp", "大国主命": "soul/f37.webp", "瀬織津姫": "soul/f38.webp", "木花咲耶姫": "soul/f39.webp", "菊理媛": "soul/f40.webp", "龍神": "soul/f41.webp", "稲荷大神": "soul/f42.webp", "弁財天": "soul/f43.webp", "毘沙門天": "soul/f44.webp", "大黒天": "soul/f45.webp", "恵比寿": "soul/f46.webp", "福禄寿": "soul/f47.webp", "寿老人": "soul/f48.webp", "布袋": "soul/f49.webp", "ガネーシャ": "soul/f50.webp", "ラクシュミー": "soul/f51.webp", "シヴァ": "soul/f52.webp", "イシス": "soul/f53.webp", "トート": "soul/f54.webp", "ホルス": "soul/f55.webp", "アテナ": "soul/f56.webp", "アフロディーテ": "soul/f57.webp", "アポロン": "soul/f58.webp", "大天使ミカエル": "soul/f59.webp", "大天使ガブリエル": "soul/f60.webp", "大天使ラファエル": "soul/f61.webp", "大天使ウリエル": "soul/f62.webp", "大天使メタトロン": "soul/f63.webp", "大天使サンダルフォン": "soul/f64.webp", "大天使ラジエル": "soul/f65.webp", "大天使チャミュエル": "soul/f66.webp", "大天使ジョフィエル": "soul/f67.webp", "大天使ザドキエル": "soul/f68.webp", "メフィストフェレス": "soul/f69.webp", "ルシファー": "soul/f70.webp", "リリス": "soul/f71.webp", "アスモデウス": "soul/f72.webp", "ベルゼブブ": "soul/f73.webp", "マモン": "soul/f74.webp", "アスタロト": "soul/f75.webp", "バアル": "soul/f76.webp", "レヴィアタン": "soul/f77.webp", "レムリア人": "soul/f78.webp", "アンシャール": "soul/f79.webp", "イシャ": "soul/f80.webp", "ドビョン": "soul/f81.webp", "オメガ": "soul/f82.webp", "トラモイヤ": "soul/f83.webp", "ノルデモ": "soul/f84.webp", "ミリン": "soul/f85.webp", "アガルタ人": "soul/f86.webp", "シャンバラ": "soul/f87.webp", "テロス人": "soul/f88.webp", "ラセルタ": "soul/f89.webp", "マヤの地底グループ": "soul/f90.webp", "プレ・アダマイト": "soul/f91.webp", "アトランティス人": "soul/f92.webp", "ムー人": "soul/f93.webp", "ヒュペルボレア人": "soul/f94.webp"};
-function track(n,p){try{if(window.gtag)gtag("event",n,p||{})}catch(e){}}
+function track(n,p){try{if(!window.gtag)return;
+  // 贈答時は固定の完了イベントだけ。質問の分岐、性別、鑑定結果や予算を渡さない。
+  if(S.gift){
+    if(n==="kantei_complete")gtag("event",n,{});
+    if(n==="conversion")gtag("event",n,{send_to:p.send_to});
+    return;
+  }
+  gtag("event",n,p||{})}catch(e){}}
 const soulImg=(s,cls)=>SOUL_IMG[s.name]?`<img class="simg ${cls}" src="${SOUL_IMG[s.name]}" alt="${s.name}のイメージ" loading="lazy" decoding="async">`:"";
 /* ---------- 状態 ---------- */
 const BLANK=()=>({step:0,gift:false,birth:"",gender:"",lineDone:false,theme:null,ans:{},likeColors:[],avoidColors:[],vibes:[],liked:[],likedOther:"",avoidStones:"",budget:null,free:"",result:null,sel:0,wrist:null,wristUnknown:false,name:"",zip:"",addr:"",note:""});
 const S=BLANK();
+// 本人の回答と贈答の回答は、配列・自由記述・相談画面まで分けて扱う。
+let personal=null;
+function switchGift(gift){
+  if(gift===S.gift)return;
+  clearTimeout(advanceTimer);
+  const step=S.step;
+  if(gift){
+    personal={...S};
+    Object.assign(S,BLANK(),{step,gift:true});
+  }else{
+    Object.assign(S,BLANK(),personal,{step,gift:false,result:null});
+    personal=null;
+  }
+}
 const app=document.getElementById("app");
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const $=id=>document.getElementById(id);
@@ -1676,7 +1697,7 @@ const qScreen=(cur,title,sub,body,bar)=>`<div class="q">${header(cur)}<div class
 const STORE="kaiun-stone-v1";
 const XMAS=(()=>{const n=new Date(Date.now()+9*3600e3); return n.getUTCFullYear()===2026&&n.getUTCMonth()===10||n.getUTCFullYear()===2026&&n.getUTCMonth()===11&&n.getUTCDate()<=20})();
 function loadSaved(){try{return JSON.parse(localStorage.getItem(STORE)||"{}")}catch(e){return {}}}
-function saveSaved(o){try{localStorage.setItem(STORE,JSON.stringify(Object.assign(loadSaved(),o)))}catch(e){}}
+function saveSaved(o){if(S.gift)return;try{localStorage.setItem(STORE,JSON.stringify(Object.assign(loadSaved(),o)))}catch(e){}}
 (function(){const sv=loadSaved(); if(sv.birth) S.birth=sv.birth; if(sv.gender) S.gender=sv.gender; if(sv.lineDone) S.lineDone=true;})();
 const STONE_KW={crystal:"浄化・万能",rutile:"金運・仕事運",hokuto:"癒やし・健やかさ",apatite:"直感・前進",onyx:"守り・意志",amethyst:"癒やし・直感",rose:"愛・恋愛",lapis:"幸運・守護"};
 const fmtBirth=b=>{const [y,m,d]=b.split("-").map(Number); return `${y}年${m}月${d}日`};
@@ -1697,7 +1718,7 @@ function render(){
     ${bdHTML("bd",S.birth,S.gift?2025:2015)}
     <div class="gsel"><b>${S.gift?"相手の性別":"性別"}</b><div class="seg" role="group" aria-label="性別">${[["f","女性"],["m","男性"],["x","答えない"]].map(g=>`<button type="button" data-g="${g[0]}" aria-pressed="${S.gender===g[0]}">${g[1]}</button>`).join("")}</div></div>
     
-    <p class="note">${S.gift?"相手の方の生年月日は、どこにも保存されません。":"生年月日はこのスマホの中だけに記憶され、次回から入力不要になります。"}</p><div class="err" id="err"></div>`,nextBtn(true,"鑑定をはじめる"));
+    <p class="note">${S.gift?"贈り物の入力はこの画面だけで使います。再読み込みすると消えます。":"生年月日はこのスマホの中だけに記憶され、次回から入力不要になります。"}</p><div class="err" id="err"></div>`,nextBtn(true,"鑑定をはじめる"));
   else if(cur.k==="theme"){const sel=THEMES.findIndex(t=>t.id===S.theme);
     h=qScreen(cur,S.gift?"どんな願いを込めて贈りますか？":"今いちばん気になることは？","",optsHTML(THEMES.map(t=>t.label),sel),tapHint(sel>=0))}
   else if(cur.k==="branch"){const b=BRANCH[S.theme][cur.idx];
@@ -1716,7 +1737,9 @@ function render(){
   else if(cur.k==="result") h=resultHTML();
   else if(cur.k==="order") h=orderHTML();
   const showFoot=["intro","result","order"].includes(cur.k);
-  app.innerHTML=h+(showFoot?footer():""); bind(cur);
+  app.innerHTML=h+(showFoot?footer():"");
+  if(S.gift)app.querySelectorAll("input,select,textarea").forEach(el=>el.autocomplete="off");
+  bind(cur);
   if(cur.k==="result"){ fillWorks(); app.querySelectorAll("#deep canvas[data-bead]").forEach(c=>drawSingle(c,c.dataset.bead)); }
 }
 
@@ -1794,10 +1817,10 @@ function moreHTML0(F){
     <div class="yrpanel" data-yp="0">${yearPanelHTML(F,true)}</div><div class="yrpanel" data-yp="1" hidden>${yearPanelHTML(F2,false)}</div>`})()}
     </section></details>
     <details><summary>あの人との相性を調べる</summary>${soulExtrasHTML(SO)}</details>
-    <details><summary>友だちに鑑定結果を送る</summary>
+    ${S.gift?"":`<details><summary>友だちに鑑定結果を送る</summary>
         <div class="sharebox"><b>友だちと魂の系統をくらべよう</b><p class="small">あなたの結果をLINEで送ると、受け取った人が鑑定したときに、あなたとの相性が表示されます。生年月日は送られません。</p>
           <a class="btn line" data-track="share_friend" href="${shareSoulURL(SO)}" target="_blank" rel="noopener">LINEで友だちに送る</a><a class="btn xpost" data-track="share_x" href="${shareXURL(SO)}" target="_blank" rel="noopener">𝕏 でシェアする</a></div>
-    </details>
+    </details>`}
   </section>
   <section class="rbox connection">
     <div class="latin">Soul Connection</div><h2>あなたと縁のある魂</h2>
@@ -2103,7 +2126,7 @@ function resultHTML(){
     <a class="xban" href="https://motonory-a.github.io/japan-power-spots/?utm_source=bracelet&utm_medium=banner&utm_content=result" target="_blank" rel="noopener" data-track="ps_banner"><picture><source type="image/webp" srcset="banners/powerspot-banner-800.webp 800w, banners/powerspot-banner-1200.webp 1200w" sizes="(max-width:720px) 100vw, 640px"><img src="banners/powerspot-banner-1200.jpg" srcset="banners/powerspot-banner-800.jpg 800w, banners/powerspot-banner-1200.jpg 1200w" sizes="(max-width:720px) 100vw, 640px" width="1200" height="600" loading="lazy" decoding="async" alt="開運パワースポット巡り　次のお休み、どこに行こうか?　あなたに合う聖地を探す"></picture></a>
     <a class="xban" href="https://motonory-a.github.io/kippoui-hikkoshi/?utm_source=bracelet&utm_medium=banner&utm_content=result" target="_blank" rel="noopener" data-track="kh_banner"><picture><source type="image/webp" srcset="banners/kippoui-banner-800.webp 800w, banners/kippoui-banner-1200.webp 1200w" sizes="(max-width:720px) 100vw, 640px"><img src="banners/kippoui-banner-1200.jpg" srcset="banners/kippoui-banner-800.jpg 800w, banners/kippoui-banner-1200.jpg 1200w" sizes="(max-width:720px) 100vw, 640px" width="1200" height="600" loading="lazy" decoding="async" alt="開運！吉方位　引越しナビ　いつ、どの方位へ動くか。引越しの吉方位を調べる"></picture></a>
     <a class="xban" href="https://motonory-a.github.io/aki-reishi/?utm_source=bracelet&utm_medium=banner&utm_content=result" target="_blank" rel="noopener" data-track="aki_banner"><picture><source type="image/webp" srcset="banners/aki-wide-banner-800.webp?v=4 800w, banners/aki-wide-banner-1200.webp?v=4 1200w" sizes="(max-width:720px) 100vw, 640px"><img src="banners/aki-wide-banner-1200.jpg?v=4" srcset="banners/aki-wide-banner-800.jpg?v=4 800w, banners/aki-wide-banner-1200.jpg?v=4 1200w" sizes="(max-width:720px) 100vw, 640px" width="1200" height="600" loading="lazy" decoding="async" alt="琉球ユタ家系　あき　霊視鑑定　相談内容を守護存在に聞いてお伝えします　オンライン/対面(新宿)・60分　詳しく見る"></picture></a>
-    <button class="linkbtn" id="restart" type="button">最初からやり直す</button>${TEST_MODE?feedbackHTML():""}</div>`;
+    <button class="linkbtn" id="restart" type="button">最初からやり直す</button>${TEST_MODE&&!S.gift?feedbackHTML():""}</div>`;
 }
 function detailHTML(D){
   return `<div class="dname"><h3>${D.mode.name}デザイン</h3><span class="small muted">${D.mode.sub}</span></div>
@@ -2131,16 +2154,16 @@ function orderHTML(){
     <div class="card stack">
       <label class="f">ご希望の価格帯<select id="bg">${BUDGETS.map((b,i)=>`<option value="${i}"${S.budget===i?" selected":""}>${b}</option>`).join("")}</select></label>
       <label class="f">アッキーへのご要望(任意)<textarea id="nt" style="min-height:80px" placeholder="例:誕生日までに欲しいです/苦手な色・石があれば教えてください/ビデオ通話は平日の夜が希望です">${esc(S.note)}</textarea></label>
-      <p class="note">入力内容は端末に一時保存されます。LINEが開いたら、内容を確認して送信してください。</p>
+      <p class="note">${S.gift?"贈り物の入力は保存されません。相談文を確認し、必要ならコピーしてからLINEを開いてください。リンクに入力内容は含めません。":"入力内容は端末に一時保存されます。LINEが開いたら、内容を確認して送信してください。"}</p>
     </div>
     ${XMAS?`<p class="xmasnote">🎄 クリスマスに間に合わせたい方は、<b>12月20日まで</b>にご相談ください。</p>`:""}
     <div class="err" id="err"></div>
     <p class="relief">送っても、まだ注文にはなりません。<br>内容を見て、アッキーが直接お返事します。<br>気軽にご相談ください。</p>
-    <a class="btn line" id="send" href="#" target="_blank" rel="noopener">LINEで相談文を確認する</a>
+    <a class="btn line" id="send" href="#" target="_blank" rel="noopener">${S.gift?"LINEを開く":"LINEで相談文を確認する"}</a>
     <button class="btn ghost" id="saveimg" type="button">完成図の画像を保存・送る</button>
     <div class="toast" id="msg"></div>
     <img class="shareimg" id="shareimg" alt="ブレスレット完成図" hidden>
-    <details><summary class="small muted" style="cursor:pointer">LINEが開かないときは(文章をコピーして送る)</summary>
+    <details${S.gift?" open":""}><summary class="small muted" style="cursor:pointer">${S.gift?"相談文を確認してコピー":"LINEが開かないときは(文章をコピーして送る)"}</summary>
       <div class="stack" style="margin-top:10px"><pre class="out" id="out"></pre><button class="btn ghost small" id="copy" type="button">文章をコピー</button>
       <p class="note">公式LINE(${LINE_ID})のトーク画面に貼り付けて送ってください。<a href="${LINE_ADD}" data-track="line_add" target="_blank" rel="noopener">友だち追加はこちら</a></p></div></details>
     <div class="card stack"><div class="eyebrow">送ったあとの流れ</div><ol class="flowsteps">
@@ -2179,7 +2202,7 @@ function orderText(){
   const D=S.result.designs[S.sel], sp=specText(D.d);
   const theme=THEMES.find(t=>t.id===S.theme)?.label||"";
   const first=S.theme&&S.ans[BRANCH[S.theme][0].id]!=null?BRANCH[S.theme][0].opts[S.ans[BRANCH[S.theme][0].id]][0]:"";
-  const link=siteURL()?`${siteURL()}?d=${encodeDesign(D.d,D.mode.name)}`:"";
+  const link=!S.gift&&siteURL()?`${siteURL()}?d=${encodeDesign(D.d,D.mode.name)}`:"";
   return [`【${SITE_TITLE}】ご相談`,
     `■デザイン:${D.mode.name}デザイン`,
     `■石:${D.items.map(i=>`${i.role} ${STONES[i.id].name}`).join("/")}`,
@@ -2212,12 +2235,12 @@ async function makeCard(D){
 
 /* ---------- 操作 ---------- */
 function bind(cur){
-  $("back")&&($("back").onclick=()=>go(-1));
-  if(cur.k==="intro"){ $("start").onclick=()=>go(1); app.querySelectorAll("[data-giftstart]").forEach(b=>b.onclick=()=>{S.gift=true; S.birth=""; S.gender=""; S.result=null; track("gift_mode"); go(1)}); $("again")&&($("again").onclick=()=>{S.result=null; S.step=2; render(); window.scrollTo({top:0})});
+  $("back")&&($("back").onclick=()=>{if(cur.k==="birth"&&S.gift)switchGift(false);go(-1)});
+  if(cur.k==="intro"){ $("start").onclick=()=>go(1); app.querySelectorAll("[data-giftstart]").forEach(b=>b.onclick=()=>{switchGift(true); go(1)}); $("again")&&($("again").onclick=()=>{S.result=null; S.step=2; render(); window.scrollTo({top:0})});
     const main=$("again")||$("start"), bar=$("ctabar"); $("ctago").onclick=()=>main.click();
     if("IntersectionObserver" in window){ new IntersectionObserver(es=>es.forEach(e=>bar.classList.toggle("hide",e.isIntersecting))).observe(main) } }
   if(cur.k==="birth"){
-    app.querySelectorAll("[data-gift]").forEach(b=>b.onclick=()=>{const g=b.dataset.gift==="1"; if(g===S.gift) return; S.gift=g; const sv=loadSaved(); S.birth=g?"":(sv.birth||""); S.gender=g?"":(sv.gender||""); S.result=null; if(g) track("gift_mode"); render()});
+    app.querySelectorAll("[data-gift]").forEach(b=>b.onclick=()=>{const g=b.dataset.gift==="1"; if(g===S.gift) return; switchGift(g); render()});
     app.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{S.gender=b.dataset.g; S.result=null; app.querySelectorAll("[data-g]").forEach(z=>z.setAttribute("aria-pressed",z===b))});
     
     
@@ -2271,8 +2294,8 @@ function bindResult(){
     const me=R.F.soul, him=SOULS[soulIndexOf(v)], sc=soulMatch(me,him);
     $("pres").innerHTML=`<div class="pcard" style="--sc:${EL_COLOR[him.el]}">${soulImg(him,"md")}<small>あの人の魂の系統</small><b>${him.name}</b><span class="small">${him.g}・${him.stance}・${him.trait}</span>
       <div class="pscore"><span>二人の相性</span><b>${sc}%</b></div><p>${matchMessage(sc)}</p>${(()=>{try{const a=shukuOf(R.F.birth||S.birth), b=shukuOf(v), r=shukuRel(a,b), T=SHUKU_REL[r]; return `<div class="shuku"><small>宿曜で見るふたり</small><b>「${r}」の関係</b><p class="small muted">あなた：${SHUKU[a]}宿 ／ あの人：${SHUKU[b]}宿</p><p class="small"><b>${T[0]}</b>。${T[1]}</p><p class="akkiline"><b>アッキーより</b>「${T[2]}」</p></div>`}catch(e){return ""}})()}</div>`;};
-  $("restart").onclick=()=>{const sv=loadSaved(), b=S.gift?(sv.birth||""):S.birth,l=S.lineDone,g=S.gift?(sv.gender||""):S.gender; Object.assign(S,BLANK(),{birth:b,lineDone:l,gender:g}); render(); window.scrollTo({top:0})};
-  if(TEST_MODE) bindFeedback();
+  $("restart").onclick=()=>{switchGift(false);const b=S.birth,l=S.lineDone,g=S.gender; Object.assign(S,BLANK(),{birth:b,lineDone:l,gender:g}); render(); window.scrollTo({top:0})};
+  if(TEST_MODE&&!S.gift) bindFeedback();
 }
 function bindDetail(){
   const D=S.result.designs[S.sel], d=D.d;
@@ -2298,7 +2321,7 @@ function bindOrder(){
   const sync=()=>{
     S.budget=+$("bg").value; S.note=$("nt").value.trim();
     drawBracelet($("br2"),D.d); const sp=specText(D.d); $("spec2").innerHTML=`${esc(sp.line1)}<br>${esc(sp.line2)}`;
-    const t=orderText(); $("out").textContent=t; $("send").href=lineURL(t);
+    const t=orderText(); $("out").textContent=t; $("send").href=lineURL(S.gift?"プレゼント用のブレスレットについて相談したいです。":t);
   };
   sync(); const edit=()=>{$("err").textContent=""; sync()}; ["bg","nt"].forEach(id=>{$(id).addEventListener("input",edit); $(id).addEventListener("change",edit)});
   $("send").addEventListener("click",e=>{sync(); track("line_send",{budget:BUDGETS[S.budget]||""});
@@ -2332,11 +2355,15 @@ function viewShared(){
   return true;
 }
 /* ---------- LINEから戻ったときに鑑定結果を復元 ---------- */
-function saveSession(){try{const c=Object.assign({},S,{result:null}); sessionStorage.setItem("kstate",JSON.stringify({t:Date.now(),y:window.scrollY||0,s:c}))}catch(e){}}
+function saveSession(){if(S.gift)return;try{const c=Object.assign({},S,{result:null}); sessionStorage.setItem("kstate",JSON.stringify({t:Date.now(),y:window.scrollY||0,s:c}))}catch(e){}}
 const _renderOrig=render; render=function(){_renderOrig(); saveSession();};
-window.addEventListener("pagehide",saveSession); document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden") saveSession()});
+window.addEventListener("pagehide",()=>{
+  if(!S.gift){saveSession();return}
+  // 戻る・進むキャッシュに贈答のフォームを残さない。本人の保存済み状態には書き込まない。
+  switchGift(false); S.step=0; _renderOrig();
+}); document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden") saveSession()});
 let RESTORE_Y=0;
-{try{const o=JSON.parse(sessionStorage.getItem("kstate")||"null"); if(o&&o.s&&o.s.step>0&&Date.now()-o.t<3*3600e3){Object.assign(S,o.s,{result:null}); try{ if(S.birth&&flow()[S.step]&&["result","order"].includes(flow()[S.step].k)) S.result=makeDesigns(); }catch(e){S.result=null} RESTORE_Y=o.y||1;}}catch(e){}}
+{try{const o=JSON.parse(sessionStorage.getItem("kstate")||"null"); if(o&&o.s&&o.s.gift===false&&o.s.step>0&&Date.now()-o.t<3*3600e3){Object.assign(S,o.s,{result:null}); try{ if(S.birth&&flow()[S.step]&&["result","order"].includes(flow()[S.step].k)) S.result=makeDesigns(); }catch(e){S.result=null} RESTORE_Y=o.y||1;}}catch(e){}}
 /* パソコンではLINEのページ(QRコードだけの画面)に飛ばさず、このサイトの中でQRコードを出す */
 const LINE_QR="https://qr-official.line.me/gs/M_425vvwoh_GW.png?oat__id=7325745&oat_content=qr";
 function pcLineDialog(kind,text){ let d=$("pcline"); if(!d){d=document.createElement("dialog"); d.id="pcline"; d.className="pcline"; document.body.appendChild(d); d.addEventListener("click",e=>{if(e.target===d) d.close()});}

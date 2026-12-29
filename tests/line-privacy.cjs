@@ -23,8 +23,12 @@ const html=require('node:fs').readFileSync(path.join(__dirname,'../index.html'),
      a.scrollIntoView({block:'center'});
      return texts;
     },{gift,scale});
-    for(const t of output){
-     assert(t.includes('青の希望')&&t.includes('■完成図')&&t.includes('プレゼント用')===gift);
+    for(const [index,t] of output.entries()){
+     if(gift){
+      assert(t.includes('プレゼント用')&&!t.includes('■完成図'));
+      assert.equal(t.includes('青の希望'),index===0); // only the local copy preview
+      if(index>0)assert(!/性別|価格帯|テーマ|デザイン/.test(t));
+     }else assert(t.includes('青の希望')&&t.includes('■完成図')&&!t.includes('プレゼント用'));
      if(/1987|生年月日|ライフパス/.test(t))failures.push({width,scale,gift});
     }
     if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,'line-'+width+'-'+scale+'-'+gift+'.png')});
