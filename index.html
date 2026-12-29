@@ -2234,9 +2234,37 @@ async function makeCard(D){
 }
 
 /* ---------- 操作 ---------- */
+// 入口と鑑定の間だけに履歴を1段置く。回答を履歴にもURLにも渡さない。
+let entryButton = "#start";
+function enterKantei(button){
+  entryButton = button;
+  try {
+    if (history.state?.kanteiForm) return;
+    history.replaceState({...history.state, kanteiIntro:true}, "");
+    history.pushState({kanteiForm:true}, "");
+  } catch (_) {} // 履歴を制限するブラウザでも画面内の戻るは使える
+}
+function leaveKantei(){
+  if(history.state?.kanteiForm) history.back();
+}
+window.addEventListener("popstate", e=>{
+  if(e.state?.kanteiIntro){
+    if(S.step>0){
+      switchGift(false);
+      S.step=0;
+      render();
+    }
+    (app.querySelector(entryButton)||$("start"))?.focus({preventScroll:true});
+  }else if(e.state?.kanteiForm && S.step===0){
+    // 進むで再び開くときも、贈答用の入力済みの値は復元しない。
+    if(entryButton==="[data-giftstart]")switchGift(true);
+    S.step=entryButton==="#again" && S.birth ? 2 : 1;
+    render();
+  }
+});
 function bind(cur){
-  $("back")&&($("back").onclick=()=>{if(cur.k==="birth"&&S.gift)switchGift(false);go(-1)});
-  if(cur.k==="intro"){ $("start").onclick=()=>go(1); app.querySelectorAll("[data-giftstart]").forEach(b=>b.onclick=()=>{switchGift(true); go(1)}); $("again")&&($("again").onclick=()=>{S.result=null; S.step=2; render(); window.scrollTo({top:0})});
+  $("back")&&($("back").onclick=()=>{if(cur.k==="birth"){switchGift(false);leaveKantei()}go(-1)});
+  if(cur.k==="intro"){ $("start").onclick=()=>{enterKantei("#start");go(1)}; app.querySelectorAll("[data-giftstart]").forEach(b=>b.onclick=()=>{enterKantei("[data-giftstart]");switchGift(true);go(1)}); $("again")&&($("again").onclick=()=>{enterKantei("#again");S.result=null; S.step=2; render(); window.scrollTo({top:0})});
     const main=$("again")||$("start"), bar=$("ctabar"); $("ctago").onclick=()=>main.click();
     if("IntersectionObserver" in window){ new IntersectionObserver(es=>es.forEach(e=>bar.classList.toggle("hide",e.isIntersecting))).observe(main) } }
   if(cur.k==="birth"){
@@ -2294,7 +2322,7 @@ function bindResult(){
     const me=R.F.soul, him=SOULS[soulIndexOf(v)], sc=soulMatch(me,him);
     $("pres").innerHTML=`<div class="pcard" style="--sc:${EL_COLOR[him.el]}">${soulImg(him,"md")}<small>あの人の魂の系統</small><b>${him.name}</b><span class="small">${him.g}・${him.stance}・${him.trait}</span>
       <div class="pscore"><span>二人の相性</span><b>${sc}%</b></div><p>${matchMessage(sc)}</p>${(()=>{try{const a=shukuOf(R.F.birth||S.birth), b=shukuOf(v), r=shukuRel(a,b), T=SHUKU_REL[r]; return `<div class="shuku"><small>宿曜で見るふたり</small><b>「${r}」の関係</b><p class="small muted">あなた：${SHUKU[a]}宿 ／ あの人：${SHUKU[b]}宿</p><p class="small"><b>${T[0]}</b>。${T[1]}</p><p class="akkiline"><b>アッキーより</b>「${T[2]}」</p></div>`}catch(e){return ""}})()}</div>`;};
-  $("restart").onclick=()=>{switchGift(false);const b=S.birth,l=S.lineDone,g=S.gender; Object.assign(S,BLANK(),{birth:b,lineDone:l,gender:g}); render(); window.scrollTo({top:0})};
+  $("restart").onclick=()=>{leaveKantei();switchGift(false);const b=S.birth,l=S.lineDone,g=S.gender; Object.assign(S,BLANK(),{birth:b,lineDone:l,gender:g}); render(); window.scrollTo({top:0})};
   if(TEST_MODE&&!S.gift) bindFeedback();
 }
 function bindDetail(){
