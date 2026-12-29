@@ -6,9 +6,12 @@
 // ・裏に回っている間に終わった集中・休憩は、戻ったとき(tick)に、本当に終わった時刻で順番に片づける。
 // ・スマホの時計が手で変えられたとき:
 //   - 画面を開いている間は、1秒ごとの tick で「時計の進み」と「経過時間(mono)」を比べ、ずれた分だけ終わる時刻を動かす。
+//     (裏に回ってから止まるまでの数秒も、経過時間は渡さない。止まっていた時間を「時計が変えられた」とまちがえるため)
 //   - 裏に回っていた・アプリを閉じていたときは経過時間が使えないので、時計が戻った場合だけ「その間は時間が進まなかった」とみなす。
 //     (時計を先へ進められた場合は、iPhone のお知らせと同じく時計に合わせる。記録が多めに付くことがある。)
 // 時刻はすべてミリ秒の数。ここでは日付や時間帯(タイムゾーン)を一切使わない。
+
+import { MIN_RECORD_MS } from "./stats.js";
 
 export const MIN = 60 * 1000;
 export const JUMP_TOL = 2000;      // これより大きいずれを「時計が変えられた」とみなす(ミリ秒)
@@ -36,9 +39,11 @@ export const breakLenMs = (r, round) => (round > 0 && round % r.longEvery === 0 
 export const focusLenMs = (r) => r.focusMin * MIN;
 
 // phase: "ready"(次の集中を待っている)/"focus"(集中)/"break"(休憩)
+// today: その日に終えた回数/round: そのうち、長い休憩までの数え。どちらも画面側が、記録から数えて入れる(src/stats.js の withRounds)
+// cycleFrom: 最後に「やり直す」を押した時刻(長い休憩までの数えは、そのあとの分だけ)
 // status: "idle"(止まっている)/"running"(動いている)/"paused"(一時停止)
 export function initialState() {
-  return { phase: "ready", status: "idle", round: 0, endsAt: null, remaining: null, phaseLen: null, segStart: null, lastWall: null, lastMono: null, monoOk: false };
+  return { phase: "ready", status: "idle", round: 0, today: 0, cycleFrom: null, endsAt: null, remaining: null, phaseLen: null, segStart: null, lastWall: null, lastMono: null, monoOk: false };
 }
 
 const stamp = (st, wall, mono) => ({ ...st, lastWall: wall, lastMono: mono ?? null, monoOk: mono != null });
@@ -70,8 +75,15 @@ export function pause(st, wall, mono) {
   const ev = [];
   if (st.status !== "running") return { state: st, events: ev };
   const rem = Math.max(0, st.endsAt - wall);
-  if (st.phase === "focus") ev.push({ type: "focus", s: st.segStart, e: wall, done: false });
-  return { state: stamp({ ...st, status: "paused", remaining: rem, endsAt: null, segStart: null }, wall, mono), events: ev };
+  // 5秒ちょうどを含む短い区間は、この回を完走したときだけ記録する。
+  // 再開までの待ち時間を含めず、日付をまたぐ場合も元の区間に付ける。
+  let pending = st.pending ?? [];
+  if (st.phase === "focus" && wall > st.segStart) {
+    const part = { s: st.segStart, e: wall };
+    if (wall - st.segStart <= MIN_RECORD_MS) pending = [...pending, part];
+    else ev.push({ type: "focus", ...part, done: false });
+  }
+  return { state: stamp({ ...st, pending, status: "paused", remaining: rem, endsAt: null, segStart: null }, wall, mono), events: ev };
 }
 
 export function resume(st, wall, mono) {
@@ -85,7 +97,7 @@ export function skip(st, r, wall, mono) {
   if (st.phase === "focus") {
     if (st.status === "running") ev.push({ type: "focus", s: st.segStart, e: wall, done: false });
     const len = r.breakMin * MIN; // 集中を終えていないので、回数は増やさず、ふつうの休憩にする
-    return { state: stamp({ ...st, phase: "break", status: "running", endsAt: wall + len, remaining: null, phaseLen: len, segStart: null }, wall, mono), events: ev };
+    return { state: stamp({ ...st, pending: [], phase: "break", status: "running", endsAt: wall + len, remaining: null, phaseLen: len, segStart: null }, wall, mono), events: ev };
   }
   if (st.phase === "break") {
     ev.push({ type: "breakSkipped", at: wall });
@@ -94,11 +106,21 @@ export function skip(st, r, wall, mono) {
   return { state: st, events: ev };
 }
 
-// はじめからやり直す(回数も 0 に戻す)。集中の途中なら、そこまでの時間は記録に残す。
+// はじめからやり直す(長い休憩までの回数も 0 に戻す)。集中の途中なら、そこまでの時間は記録に残す。
 export function reset(st, wall, mono) {
   const ev = [];
   if (st.phase === "focus" && st.status === "running") ev.push({ type: "focus", s: st.segStart, e: wall, done: false });
-  return { state: stamp(initialState(), wall, mono), events: ev };
+  return { state: stamp({ ...initialState(), today: st.today, cycleFrom: wall }, wall, mono), events: ev };
+}
+
+// ボタンを押したとき:先に tick で「もう終わっていた分」を片づけてから、押した動き(fn)をする。
+// 終わった直後(画面はまだ集中のまま)に押したときは、やり切った1回を守るため、押した分は無かったことにする。
+// ただし「開始」(休憩を切り上げて次へ)は、休憩がちょうど終わっていてもそのまま始める。
+export function press(st, r, wall, mono, fn) {
+  const a = tick(st, r, wall, mono);
+  if (a.state.phase !== st.phase && fn !== start) return a;
+  const b = fn(a.state, r, wall, mono);
+  return { state: b.state, events: [...a.events, ...b.events] };
 }
 
 // 裏に回る・画面が消えるときに呼ぶ(経過時間 mono が当てにならなくなるため)
@@ -128,11 +150,15 @@ export function tick(st, r, wall, mono) {
   for (let guard = 0; s.status === "running" && s.endsAt <= wall && guard < 10; guard++) {
     const end = s.endsAt;
     if (s.phase === "focus") {
+      for (const part of s.pending ?? []) {
+        ev.push({ type: "focus", s: part.s, e: part.e, done: false, completedPart: true });
+      }
+      s.pending = [];
       ev.push({ type: "focus", s: s.segStart, e: end, done: true });
       const round = s.round + 1;
       const len = breakLenMs(r, round);
-      ev.push({ type: "focusDone", at: end, round });
-      s = { ...s, round, phase: "break", status: "running", endsAt: end + len, phaseLen: len, segStart: null };
+      ev.push({ type: "focusDone", at: end, round, today: s.today + 1 });
+      s = { ...s, round, today: s.today + 1, phase: "break", status: "running", endsAt: end + len, phaseLen: len, segStart: null };
     } else {
       ev.push({ type: "breakDone", at: end });
       s = { ...s, phase: "ready", status: "idle", endsAt: null, remaining: null, phaseLen: null, segStart: null };
@@ -148,10 +174,20 @@ export function sanitizeState(x) {
   const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const phase = ["ready", "focus", "break"].includes(x.phase) ? x.phase : "ready";
   const status = ["idle", "running", "paused"].includes(x.status) ? x.status : "idle";
-  const s = { ...base, phase, status, round: Math.max(0, Math.floor(num(x.round) ?? 0)), endsAt: num(x.endsAt), remaining: num(x.remaining),
+  const s = { ...base, phase, status, round: Math.max(0, Math.floor(num(x.round) ?? 0)), today: Math.max(0, Math.floor(num(x.today) ?? 0)), cycleFrom: num(x.cycleFrom), endsAt: num(x.endsAt), remaining: num(x.remaining),
     phaseLen: num(x.phaseLen), segStart: num(x.segStart), lastWall: num(x.lastWall), lastMono: null, monoOk: false };
   const okRun = status === "running" && phase !== "ready" && s.endsAt != null && s.phaseLen != null && (phase !== "focus" || s.segStart != null);
   const okPause = status === "paused" && phase !== "ready" && s.remaining != null && s.phaseLen != null;
+  if (phase === "focus" && (okRun || okPause) && Array.isArray(x.pending)) {
+    let available = s.phaseLen - (okPause ? s.remaining : s.endsAt - s.segStart);
+    s.pending = [];
+    for (const part of x.pending) {
+      const a = num(part?.s), b = num(part?.e);
+      if (a == null || b == null || a >= b || b - a > MIN_RECORD_MS || b - a > available) continue;
+      s.pending.push({ s: a, e: b });
+      available -= b - a;
+    }
+  }
   const okIdle = status === "idle" && phase === "ready";
-  return okRun || okPause || okIdle ? s : { ...base, round: s.round, lastWall: s.lastWall };
+  return okRun || okPause || okIdle ? s : { ...base, round: s.round, today: s.today, cycleFrom: s.cycleFrom, lastWall: s.lastWall };
 }

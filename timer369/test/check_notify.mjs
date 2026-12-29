@@ -1,7 +1,7 @@
 // お知らせの予約と取り消しを、偽物の expo-notifications で確かめる。 node test/check_notify.mjs
 import fs from "fs";
 import * as T from "../src/timer.js";
-import { planNotifications, syncNotifications, IDS } from "../src/notify_core.js";
+import { planNotifications, syncNotifications, ringFor, IDS } from "../src/notify_core.js";
 
 let ok = true;
 const check = (n, c, extra = "") => { console.log((c ? "OK  " : "NG  ") + n + extra); ok &&= !!c; };
@@ -82,11 +82,20 @@ const flaky = fakeApi(); flaky.cancelScheduledNotificationAsync = async () => { 
 const done = await syncNotifications(flaky, planNotifications(T.start(T.initialState(), R, t0, null).state, R, t0, "ja"), ON);
 check("取り消しで失敗が起きても止まらない", done.length === 2);
 
+// 1件の予約が失敗しても、もう1件は入る
+const half = fakeApi(); const orig = half.scheduleNotificationAsync; half.scheduleNotificationAsync = async (x) => { if (x.identifier === IDS.focusEnd) throw new Error("x"); return orig(x); };
+const doneHalf = await syncNotifications(half, planNotifications(T.start(T.initialState(), R, t0, null).state, R, t0, "ja"), ON);
+check("片方の予約が失敗しても、もう片方は入る", doneHalf.join() === IDS.breakEnd && half.q.size === 1);
+// 終わって間もないときだけ、その場で鳴らす対象になる
+const endEv = [{ type: "focus", s: t0, e: t0 + 30 * M, done: true }, { type: "focusDone", at: t0 + 30 * M, round: 3, today: 7 }];
+check("終わって5秒以内なら鳴らす対象。長い休憩の分数も正しい", ringFor(endEv, R, t0 + 30 * M + 900, "ja")?.id === IDS.focusEnd && ringFor(endEv, R, t0 + 30 * M + 900, "ja").body.includes("18分") && ringFor(endEv, R, t0 + 30 * M + 900, "ja").body.startsWith("7回目"));
+check("ずっと前に終わった分・とばした分は、鳴らす対象にしない", ringFor(endEv, R, t0 + 40 * M, "ja") === null && ringFor([{ type: "breakSkipped", at: t0 }], R, t0, "ja") === null && ringFor([], R, t0, "ja") === null);
+
 // 画面側の約束:起動直後に許可を聞かない・状態が変わるたびに入れ直す
 const app = fs.readFileSync(new URL("../App.js", import.meta.url), "utf8");
 check("お知らせの許可は「開始」を押したとき・オンにしたときだけ聞く(起動直後に聞かない)",
   /const onStart = async[\s\S]{0,200}askPermission/.test(app) && !/useEffect\(\(\) => \{\s*\(async \(\) => \{[\s\S]{0,400}askPermission/.test(app));
-check("状態が変わるたび(commit)にお知らせを入れ直す", /if \(notify\) resync\(d\)/.test(app) && /applyPlan\(planNotifications\(/.test(app));
+check("状態が変わるたび(commit)にお知らせを入れ直す", /if \(notify\) resync\(d, events\)/.test(app) && /applyPlan\(\{ plan: planNotifications\(/.test(app));
 check("サーバーから送るお知らせ(プッシュ通知の宛先の取得)を使っていない", !/getExpoPushTokenAsync|getDevicePushTokenAsync/.test(app + fs.readFileSync(new URL("../src/notify.js", import.meta.url), "utf8")));
 
 console.log(ok ? "\nすべて合格" : "\n不合格あり");

@@ -1,6 +1,7 @@
 // タイマーの計算を確かめる。 node test/check_timer.mjs
 // スリープ・裏に回る・アプリを閉じる・時計を手で変える、のどれでも残り時間と記録がずれないこと。
 import { createHash } from "crypto";
+import { applyEvents, totals, dailyTotals, dayKey } from "../src/stats.js";
 import * as T from "../src/timer.js";
 
 let ok = true;
@@ -8,6 +9,27 @@ const check = (n, c, extra = "") => { console.log((c ? "OK  " : "NG  ") + n + ex
 const R = T.DEFAULT_RHYTHM, M = T.MIN, S = 1000;
 const t0 = Date.UTC(2027, 0, 15, 10, 0, 0); // 2027-01-15 19:00 日本時間(どの時間帯でも同じ数)
 const focusEvents = (evs) => evs.filter((e) => e.type === "focus");
+
+// 短い一時停止を2回。日付をまたいで再起動しても、休止時間は入れない。
+{
+  const midnight = new Date(2027, 0, 16).getTime();
+  let st = T.start(T.initialState(), R, midnight - 5000, null).state;
+  let rows = [];
+  const step = res => {
+    rows = applyEvents(rows, res.events);
+    st = T.sanitizeState(JSON.parse(JSON.stringify(res.state)));
+  };
+  step(T.pause(st, midnight, null));
+  step(T.resume(st, midnight + M, null));
+  step(T.pause(st, midnight + M + 4999, null));
+  check("完走前の短い区間は仮置き", !rows.length);
+  step(T.resume(st, midnight + 2*M, null));
+  step(T.tick(st, R, st.endsAt, null));
+  step(T.tick(st, R, midnight + 33*M, null));
+  const days = dailyTotals(rows);
+  check("再起動・連続一時停止で合計30分、完走は1回だけ", totals(rows).done === 1 && totals(rows).minutes === 30);
+  check("日付をまたぐと前日に5秒、翌日に残りだけ", days[dayKey(midnight-1)]?.ms === 5000 && days[dayKey(midnight)]?.ms === 30*M-5000);
+}
 
 // --- 3・6・9 のリズム ---
 check("初期のリズムは 集中30分・休憩6分・3回ごとに18分・1日9回", R.focusMin === 30 && R.breakMin === 6 && R.longBreakMin === 18 && R.longEvery === 3 && R.dailyGoal === 9);
