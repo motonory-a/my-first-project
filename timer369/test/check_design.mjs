@@ -6,6 +6,7 @@
 //   調べないもの:node_modules・test/・scripts/(アイコンを作る道具)・assets/・locales/(文字だけ)・legal/(ウェブのページ)
 import fs from "fs";
 import path from "path";
+import { THEMES, effectiveTheme } from "../src/access.js";
 
 const ROOT = new URL("../", import.meta.url).pathname;
 let ok = true;
@@ -49,6 +50,12 @@ check(`ソースで使っている色が見つかる(${used.size}色)`, used.siz
 const missing = [...used].filter(([h]) => !d?.colors.has(h));
 check("ソースで使っている色が、全部 DESIGN.md の colors に書いてある", missing.length === 0,
   missing.map(([h, fs_]) => `\n    ${h}(${[...new Set(fs_)].join("・")})→ DESIGN.md の colors に足すこと`).join(""));
+
+// 「記録を全部消す」の赤が、どのテーマの暗い画面・明るい画面でも読める(文字と地の差が 4.5 以上)
+const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const pale = THEMES.flatMap((x) => ["dark", "light"].map((m) => effectiveTheme({ pro: true }, x.id, m))).filter((x) => !(contrast(x.danger, x.bg) >= 4.5));
+check("消す操作の赤と地の差が、どのテーマでも 4.5 以上", !pale.length, pale.map((x) => `\n    ${x.id}/${x.mode} ${contrast(x.danger, x.bg).toFixed(2)}`).join(""));
 
 // 点検そのものの点検:書いていない色をわざと混ぜると見つかるか・3桁の色を6桁にそろえるか
 check("点検の点検:書いていない色(#123456)は「書いていない」と判定される", !d?.colors.has(norm("#123456")) && hexes("x: '#123456'").length === 1);

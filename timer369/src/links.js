@@ -3,5 +3,5 @@ export const LEGAL_BASE = "https://motonory-a.github.io/my-first-project/timer36
 export const PRIVACY_URL = LEGAL_BASE + "privacy.html";
 export const TERMS_URL = LEGAL_BASE + "terms.html";
 export const CONTACT_EMAIL = "info@ryuride.co.jp";
-export const CONTACT_URL = "mailto:" + CONTACT_EMAIL + "?subject=369%20Focus%20Timer";
+export const CONTACT_URL = "mailto:" + CONTACT_EMAIL + "?subject=Miroku%20Study%20Room";
 export const COMPANY_URL = "https://ryuride.co.jp/";

@@ -29,4 +29,5 @@ export function parseSaved(text) {
   return { timer: sanitizeState(o?.timer), sessions: sanitizeSessions(o?.sessions), settings: sanitizeSettings(o?.settings) };
 }
 
-export const serialize = ({ timer, sessions, settings }) => JSON.stringify({ v: 1, timer, sessions, settings });
+// rev は、時計だけの保存と本体が合っているかを見る印(src/store.js)
+export const serialize = ({ timer, sessions, settings }, rev) => JSON.stringify({ v: 1, rev, timer, sessions, settings });

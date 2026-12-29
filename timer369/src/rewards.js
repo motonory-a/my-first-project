@@ -1,6 +1,6 @@
 // 369シリーズらしい小さなごほうび(文字と色だけ。絵は使わない)。
 // 「3・6・9」にちなんだ節目で、ことばと色の札がもらえる。言葉は src/i18n.js の reward_* にある。
-import { totals, longestStreak, todayDone } from "./stats.js";
+import { totals, longestStreak } from "./stats.js";
 
 export const REWARD_COLORS = Object.freeze({ 3: "#7FA7C9", 6: "#8DBF9A", 9: "#D9B45A", 36: "#B39DDB", 69: "#E59A8C", 369: "#F2D16B" });
 
@@ -31,8 +31,7 @@ export function newlyUnlocked(before, after) {
 }
 
 // 今日の回数に合わせた、タイマー画面の小さなひとこと(3・6・9・ゴールの時だけ)
-export function todayCheer(sessions, now, goal) {
-  const n = todayDone(sessions, now);
+export function todayCheer(n, goal) {
   if (n >= goal) return { key: "cheerGoal", n, color: colorOf(9) };
   if (n === 6 || n === 3) return { key: "cheer" + n, n, color: colorOf(n) };
   return null;
