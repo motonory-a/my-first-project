@@ -6,11 +6,15 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "platforms": ["ios"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1B1F4B"
+      "backgroundColor": "#F9D7DA"
     },
     "ios": {
       "bundleIdentifier": "jp.co.ryuride.tamashii",
@@ -19,7 +23,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDisplayName": "魂の系統鑑定"
-      }
+      },
+      "buildNumber": "1"
     },
     "owner": "ryuride",
     "plugins": [
@@ -27,10 +32,37 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/icon.png",
-          "color": "#1B1F4B"
+          "icon": "./assets/notification.png",
+          "color": "#1B1F4B",
+          "defaultChannel": "daily"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#F9D7DA",
+          "imageWidth": 160
         }
       ]
-    ]
+    ],
+    "android": {
+      "package": "jp.co.ryuride.tamashii",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "backgroundImage": "./assets/adaptive-background.png",
+        "backgroundColor": "#F9D7DA",
+        "monochromeImage": "./assets/adaptive-monochrome.png"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.RECORD_AUDIO"
+      ],
+      "versionCode": 1
+    }
   }
 }

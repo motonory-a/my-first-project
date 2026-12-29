@@ -3,42 +3,9 @@
 // サイトのコードは手書きの期待値ではなく、index.html の本体をそのまま node の中で動かして比べる。
 // 1900-01-01〜2030-12-31 の全日付で比べる。1件でも違えば不合格。
 // 端末の時差でずれないかは run_all.mjs が TZ を変えて何度も実行して確かめる。
-import vm from "vm";
-import fs from "fs";
 import * as E from "../src/engine.js";
-
-const html = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8");
-const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-const siteSrc = scripts.sort((a, b) => b.length - a.length)[0];
-
-// 画面の部品(document など)は、何をしても何も起きない作り物で置き換える
-const mk = () => {
-  const f = function () {};
-  return new Proxy(f, {
-    get: (t, k) => (k === Symbol.toPrimitive ? () => "" : k === "length" ? 0 : k === Symbol.iterator ? function* () {} : mk()),
-    apply: () => mk(), construct: () => mk(), set: () => true, has: () => true,
-  });
-};
-const stub = mk();
-const mem = {};
-const ctx = {
-  document: stub, window: stub, history: stub,
-  navigator: { userAgent: "node" },
-  location: { search: "", hash: "", href: "https://example.invalid/", pathname: "/" },
-  localStorage: { getItem: (k) => mem[k] ?? null, setItem: (k, v) => (mem[k] = String(v)), removeItem: (k) => delete mem[k] },
-  sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  matchMedia: () => ({ matches: false, addEventListener() {} }),
-  setTimeout: () => 0, clearTimeout() {}, requestAnimationFrame: () => 0, gtag() {}, addEventListener() {}, scrollTo() {},
-  Image: function () {}, IntersectionObserver: function () { return { observe() {} }; },
-  URLSearchParams, console: { log() {}, warn() {}, error() {} }, Math, Date, JSON, Intl,
-  fetch: () => new Promise(() => {}), performance: { now: () => 0 }, screen: { width: 400 }, innerWidth: 400, innerHeight: 800,
-};
-ctx.self = ctx;
-vm.createContext(ctx);
+import {site as S} from "./site_fixture.mjs";
 const names = Object.keys(E);
-vm.runInContext(siteSrc + `\n;globalThis.__site={${names.join(",")}};`, ctx, { timeout: 20000 });
-const S = ctx.__site;
-
 let ok = true, n = 0;
 const fails = [];
 const same = (label, a, b) => {

@@ -59,8 +59,9 @@ for (const [label, path] of [["アイコン(expo.icon)", app.icon], ["アイコ�
   }
   check(`${label} が白い四角ではない(白っぽい所 ${Math.round((white / n) * 100)}%)`, white / n < 0.5);
   check(`${label} が一色だけの絵ではない(色の数 ${colors.size})`, colors.size > 20);
-  const c = [0, 1023 * im.bpp, 1023 * 1024 * im.bpp, (1024 * 1024 - 1) * im.bpp].map((i) => im.px[i] + im.px[i + 1] + im.px[i + 2]);
-  check(`${label} の四隅が白くない(角が丸く切られても白が出ない)`, c.every((v) => v < 600));
+  // 明るい桃色は合計値だけだと白と誤判定する。納品版Bの四隅をRGBで厳密に照合。
+  const corners = [0, 1023, 1024*1023, 1024*1024-1].map(i => im.px.toString("hex", i*im.bpp, i*im.bpp+3));
+  check(label+" の四隅が正式Bの桃色", corners.join(",")==="facfc4,edc0b8,f6d5d2,f6d2cb");
 }
 check("起動画面の絵(splash)がある", !!app.splash?.image && fs.existsSync(new URL(app.splash.image, ROOT)));
 console.log(ok ? "\nすべて合格" : "\n不合格あり");
