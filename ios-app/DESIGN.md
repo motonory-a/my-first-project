@@ -15,7 +15,7 @@ colors:
   surface-cream: "#fff8ec"
   hairline: "#ecdde6"
   line-green: "#06c755"
-  splash-background: "#1b1f4b"
+  splash-background: "#f9d7da"
   # ---- その他の色(個別用途):src/engine.js(サイトから写した鑑定データ)の中の色。画面の部品には使わない ----
   element-light: "#c9a15a"
   element-water: "#5e93c9"
@@ -229,7 +229,7 @@ components:
 - 大事なボタンは濃い紺(`primary` #1B1F4B)の、角が完全に丸いボタン。見出しは深い赤紫(`plum` #6E2E5E)で中央ぞろえ。
 - 星(★)・ラッキー表示・選んでいるタブ・英字の飾り見出しは金(`accent-gold` #C9993F)。
 - 影は使わない。カードや入力欄は 1px の細い線(`hairline` #ECDDE6)で区切る。落ち着いた、やさしい、占いの「ていねいさ」を感じる画面。
-- 起動画面とお知らせのアイコン色は紺(#1B1F4B)。明るい画面だけ(`userInterfaceStyle: light`)。
+- 起動画面の背景は薄桃色(#F9D7DA)。お知らせの色は紺(#1B1F4B)。明るい画面だけ(`userInterfaceStyle: light`)。
 
 ## 2. 色(Color Palette & Roles)
 
@@ -237,7 +237,7 @@ components:
 
 | 役割 | 色番号 | 使う場所 |
 |---|---|---|
-| primary(紺) | #1B1F4B | 主ボタンの背景、選んだチップ、チェック欄の枠と中、系統バッジ、起動画面の背景、お知らせの色 |
+| primary(紺) | #1B1F4B | 主ボタンの背景、選んだチップ、チェック欄の枠と中、系統バッジ、お知らせの色 |
 | on-primary(白) | #FFFFFF | 紺・緑・属性色の上の文字、チェックの ✓ |
 | plum(深い赤紫) | #6E2E5E | 見出し(`s.h`)、リンク、白いボタンの文字と枠、強調したい一言。コードの変数名は `rose` だが色は赤紫 |
 | accent-gold(金) | #C9993F | 英字の飾り見出し、★、ラッキー表示、相性の種類、選んでいるタブの文字 |
@@ -248,7 +248,7 @@ components:
 | surface-cream(クリーム) | #FFF8EC | お知らせ・同意・アッキーのひとことのカード |
 | hairline(線) | #ECDDE6 | カード・入力欄・チップの枠線、タブの帯の上の線 |
 | line-green(LINEの緑) | #06C755 | 「LINEで…」ボタンだけ |
-| splash-background | #1B1F4B | app.json の起動画面・お知らせの色(primary と同じ) |
+| splash-background | #F9D7DA | 起動時とAndroidアイコンの背景代替色 |
 
 ### その他の色(個別用途)
 
@@ -322,7 +322,7 @@ components:
 - 魂の絵は `assets/soul/` の webp(サイトの絵と同じもの)。大きい絵 `b**`(240×320、角 14)と、丸い顔 `t**`(150×150 または 56×56、丸く切る)。表示は `expo-image` の `contentFit="cover"`。
 - 絵には必ず `accessibilityLabel`(「◯◯のイメージ」)をつける。
 - アイコンの絵(アイコンフォント)は使っていない。記号は文字(✓・★・☆)で出す。
-- アプリのアイコン・起動画面は `assets/icon.png`・`assets/splash-icon.png`。起動画面の背景は紺。
+- アプリのアイコン・起動画面は `assets/icon.png`・`assets/splash-icon.png`。起動時の背景はB案の薄桃色。Android用は前景・背景・単色の3枚を分ける。
 
 ## 9. やってはいけないこと(Don'ts)
 
