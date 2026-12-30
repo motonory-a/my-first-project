@@ -2003,6 +2003,42 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-deepopen]"
   },b.tagName==="A"?600:0);
 },true);
 
+// 立春・節入り・暦年の切替は fortune に任せる。選んだ石や入力欄は作り直さない。
+let readingTimer,readingPeriod;
+function checkReading(){
+  clearTimeout(readingTimer);
+  const now=new Date(), y=now.getFullYear(), m=now.getMonth()+1, d=now.getDate();
+  readingTimer=setTimeout(checkReading,new Date(y,m-1,d+1)-now+50);
+  const period=[y,m,kigakuMonth(y,m,d).sm].join("-");
+  if(period===readingPeriod)return;
+  readingPeriod=period;
+  const R=S.result;
+  if(!R || !R.F || !R.F.birth)return;
+  const F=R.F;
+  Object.assign(F,fortune(F.birth,now));
+  const {reasonOf}=needTags();
+  R.designs.forEach(D=>D.items.forEach(it=>{it.why=reasonFor(D.mode.key,it.id,reasonOf,F)}));
+  const tabs=document.querySelector(".yrtabs");
+  if(!tabs)return;
+  [F,nextYearFortune(F)].forEach((f,i)=>{
+    const panel=document.querySelector('[data-yp="'+i+'"]');
+    const open=panel.querySelector("details.more")?.open;
+    const focus=panel.contains(document.activeElement);
+    tabs.querySelector('[data-yr="'+i+'"] b').textContent=f.kigakuYear+"年";
+    panel.innerHTML=gtext(yearPanelHTML(f,i===0));
+    panel.querySelector("details.more").open=!!open;
+    if(focus)panel.querySelector("summary").focus({preventScroll:true});
+  });
+  document.querySelectorAll(".why").forEach((el,i)=>{
+    const item=R.designs[S.sel].items[i];
+    if(item)el.innerHTML=gtext(item.why);
+  });
+}
+window.addEventListener("pageshow",checkReading);
+window.addEventListener("focus",checkReading);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkReading()});
+checkReading();
+
 function nextYearFortune(F){ const G=fortune(F.birth,new Date(F.kigakuYear+1,2,15)); G.birth=F.birth; return G }
 function yearPanelHTML(F,isNow){
   const Y=YEAR_READ[F.yearPal.k], L=STAR_LUCKY[F.hon], LD=luckyDays(F), W=isNow?"今年":"来年";
@@ -2018,7 +2054,7 @@ function yearPanelHTML(F,isNow){
       <p class="small">数秘術でみると、${W}は<mark>${F.pyInfo[0]}</mark>。${F.pyInfo[1]}です。</p>
       <ul class="cats">${CATS.map((c,i)=>`<li><div class="ch"><b>${c}</b>${starsOf(Y.sc[i])}</div><p>${Y.cat[i]}</p></li>`).join("")}</ul>
       ${isNow?`<h3>これから3か月</h3>
-      <div class="months">${F.months.map((m,i)=>{const R=MONTH_READ[m.palace.k];return `<div class="month"><b>${m.label}</b><div><div class="ch"><em>${m.palace.theme}</em>${starsOf(R[0])}</div><p>${R[1]}</p>${i===0&&LD.days.length?`<p class="lday">ラッキーデー：${LD.days.map(d=>LD.month+"/"+d).join("・")}</p>`:""}</div></div>`}).join("")}</div>`:""}
+      <div class="months">${F.months.map((m,i)=>{const R=MONTH_READ[m.palace.k];return `<div class="month"><b>${m.label}</b><div><div class="ch"><em>${m.palace.theme}</em>${starsOf(R[0])}</div><p>${R[1]}</p>${m.label===LD.month+"月"&&LD.days.length?`<p class="lday">ラッキーデー：${LD.days.map(d=>LD.month+"/"+d).join("・")}</p>`:""}</div></div>`}).join("")}</div>`:""}
       <h3>ラッキーアイテム</h3>
       <div class="lucky">
         <div class="lk"><small>LUCKY ITEM</small><b>${L.item}</b></div>
