@@ -1813,7 +1813,8 @@ function moreHTML0(F){
     <section class="fortune">
     <div class="stack" style="gap:2px"><div class="latin">Your Star</div><h2>今年と来年の運勢</h2>
       <p class="small muted">${F.honName}・ライフパス${F.lp}(${F.lpInfo[0]})</p></div>
-    ${(()=>{const F2=nextYearFortune(F); return `<div class="yrtabs" role="tablist">${[F,F2].map((x,i)=>`<button type="button" role="tab" data-yr="${i}" aria-selected="${i===0}">${i?"来年":"今年"}<b>${x.kigakuYear}年</b></button>`).join("")}</div>
+    <p id="year-boundary" class="small muted">この鑑定では、立春の目安となる2月4日に「今年」と「来年」が切り替わります。</p>
+    ${(()=>{const F2=nextYearFortune(F); return `<div class="yrtabs" role="tablist" aria-describedby="year-boundary">${[F,F2].map((x,i)=>`<button type="button" role="tab" data-yr="${i}" aria-selected="${i===0}">${i?"来年":"今年"}<b>${x.kigakuYear}年</b></button>`).join("")}</div>
     <div class="yrpanel" data-yp="0">${yearPanelHTML(F,true)}</div><div class="yrpanel" data-yp="1" hidden>${yearPanelHTML(F2,false)}</div>`})()}
     </section></details>
     <details><summary>あの人との相性を調べる</summary>${soulExtrasHTML(SO)}</details>
