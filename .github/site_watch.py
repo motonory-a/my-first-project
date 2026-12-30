@@ -17,6 +17,8 @@ LIMIT = 500 * 1024
 REPO = subprocess.check_output(['git','remote','get-url','origin'], text=True).strip().split('/')[-1].removesuffix('.git')
 HOST = 'motonory-a.github.io'
 PREFIX = '/' if REPO == HOST else '/' + REPO + '/'
+if REPO in {'ishiken369', 'my-first-project'}:
+    HOST = 'nigihayahi03.com'
 if REPO == 'kaiun-site':
     HOST, PREFIX = 'kaiun.nigihayahi03.com', '/'
 FILES = set(subprocess.check_output(['git','ls-files','-z']).decode().split('\0')[:-1])
