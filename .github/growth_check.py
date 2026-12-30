@@ -14,6 +14,8 @@ name = subprocess.check_output(['git','remote','get-url','origin'], text=True).s
 portal = name == 'motonory-a.github.io'
 town = name == 'kaiun-site'
 base = 'https://kaiun.nigihayahi03.com/' if town else 'https://motonory-a.github.io/' + ('' if portal else name+'/')
+if name in {'ishiken369', 'my-first-project'}:
+    base = 'https://nigihayahi03.com/' + name + '/'
 files = set(subprocess.check_output(['git','ls-files','-z']).decode().split('\0')[:-1])
 counts, examples = Counter(), defaultdict(list)
 listed, checked, peers, fingerprints = set(), set(), {}, {}
