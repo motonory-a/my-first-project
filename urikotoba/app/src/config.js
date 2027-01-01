@@ -11,8 +11,6 @@ export const PRIVACY_URL = `${SITE}privacy.html`;
 export const TERMS_URL = `${SITE}terms.html`;
 export const TOKUSHOHO_URL = `${SITE}tokushoho.html`;
 export const CONTACT_MAIL = "info@ryuride.co.jp";
-// サブスクリプションの管理(Apple)
-export const MANAGE_URL = "https://apps.apple.com/account/subscriptions";
 // 月額・年額(App Store Connect と RevenueCat で同じ名前で作る)。どちらも権利の名前は pro
 export const PRODUCTS = {
   monthly: { id: "jp.co.ryuride.urikotoba.monthly", price: "980円", period: "1か月" },
@@ -23,4 +21,10 @@ export const ENTITLEMENT = "pro";
 export const FREE_PER_DAY = 3;
 export const PAID_PER_DAY = 50;
 // 同意の版。同意の中身を変えたら上げる(もう一度同意を取り直す)
-export const CONSENT_V = 1;
+//   2:AIへ送る物を1つずつ書いた(2026-12-25)
+export const CONSENT_V = 2;
+// 写す前の確認で、1つずつ「本当」を押してもらう文の種類(effect=効き目・言い切り / food=原材料・アレルギー / keep=日持ち・保存)。
+// ★変えるのはここだけ。[] にすると、この形が切れて、1回押すだけに戻る(文は並んだまま)
+export const ASK_EACH = ["effect", "food", "keep"];
+// 確認の中のボタンを押した後、次のボタンを受け付けない長さ(ミリ秒)。二度押しで、読まずに先へ進まないため
+export const TAP_LOCK_MS = 1000;

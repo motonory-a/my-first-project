@@ -2,5 +2,5 @@
   "name": "urikotoba-api",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node test/run.mjs" }
+  "scripts": { "test": "node test/run.mjs && node test/report.mjs" }
 }
